@@ -7,7 +7,7 @@ import {
   BANDAS_NOTA, CRITERIOS, ORDENS, corPotencia, TIPOS_POKEMON, buscar, buscarSufixo, categoriasDoCatalogo, faixaNota, fmtDecimal, fmtGemas, fmtOuro, fmtPreco, norm, rotuloCategoria, rotuloItem,
   textoIdade, textoLiberacao, urlIcone, vivo,
 } from '../mercadoUtils';
-import '../../sniper/SniperPanel/SniperPanel.css';   // mesma aparência do Sniper (moldura, abas, botões, inputs)
+import '../../sniper/SniperPanel/SniperPanel.css';
 import './MercadoPanel.css';
 
 const CHAVE_CENTRO = 'rmt:centralizado';
@@ -220,7 +220,7 @@ function FiltrarPor({ valor, onChange }) {
   );
 }
 
-// "29/11/2026, 10:11" como no histórico do jogo
+// "xx/xx/xxx, xx:xx" como no histórico do jogo
 const fmtData = (ms) => {
   const d = new Date(Number(ms));
   if (Number.isNaN(d.getTime())) return '—';
@@ -371,8 +371,22 @@ function Historico({ hist, agora, onMoeda, onPagina }) {
   );
 }
 
+// Normaliza o texto de moeda que o jogo manda ('gold'/'coins' -> 'gold'; 'orb'/'gemas' -> 'orb'); '' se não vier
+const moedaDe = (m) => {
+  const x = String(m || '').toLowerCase();
+  if (['gold', 'coins', 'coin'].includes(x)) return 'gold';
+  if (['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(x)) return 'orb';
+  return '';
+};
+
 function Ofertas({ oferta, dados, desde, agora, hist, onHistorico, onHistMoeda, onHistPagina, onTrocarMoeda, onVoltar, onEscolher }) {
-  const linhas = dados && dados.itemId === oferta.itemId && dados.em >= desde ? dados.linhas : null;
+  // Só vale resposta do MESMO item E da MESMA moeda que está marcada. Uma resposta atrasada da outra moeda
+  // (pedida antes do clique em Ouro/Gemas) não pode ser desenhada com o rótulo da moeda nova.
+  const moedaDados = moedaDe(dados?.moeda);
+  const doItem = dados && dados.itemId === oferta.itemId && dados.em >= desde && (!moedaDados || moedaDados === oferta.moeda);
+  const linhas = doItem ? dados.linhas.filter((l) => { const m = moedaDe(l.moeda); return !m || m === oferta.moeda; }) : null;
+  // Se a resposta veio inteira de outra moeda, trata como "ainda carregando" (e não como "nenhuma oferta")
+  const linhasAtuais = linhas && dados.linhas.length > 0 && linhas.length === 0 ? null : linhas;
   return (
     <div className="merc__ofertas-vista">
       <div className="merc__ofertas-topo">
@@ -402,14 +416,14 @@ function Ofertas({ oferta, dados, desde, agora, hist, onHistorico, onHistMoeda, 
 
       {hist.aberto && <Historico hist={hist} agora={agora} onMoeda={onHistMoeda} onPagina={onHistPagina} />}
 
-      {!hist.aberto && linhas === null && <p className="sniper__vazio">Carregando ofertas…</p>}
-      {!hist.aberto && linhas && linhas.length === 0 && <p className="sniper__vazio">Nenhuma oferta nesta moeda.</p>}
-      {!hist.aberto && linhas && linhas.length > 0 && (
+      {!hist.aberto && linhasAtuais === null && <p className="sniper__vazio">Carregando ofertas…</p>}
+      {!hist.aberto && linhasAtuais && linhasAtuais.length === 0 && <p className="sniper__vazio">Nenhuma oferta nesta moeda.</p>}
+      {!hist.aberto && linhasAtuais && linhasAtuais.length > 0 && (
         <div className="merc__tabela" role="table">
           <div className="merc__linha merc__linha--cab" role="row">
             <span>Vendedor</span><span>Qtd</span><span>Preço</span><span>Detalhe</span>
           </div>
-          {linhas.map((l) => {
+          {linhasAtuais.map((l) => {
             const lib = textoLiberacao(l.compravelEm, agora);
             const det = [l.ficha?.numero != null ? `#${l.ficha.numero}` : '', l.ficha?.casaRaridade || '', lib].filter(Boolean).join(' · ');
             return (
