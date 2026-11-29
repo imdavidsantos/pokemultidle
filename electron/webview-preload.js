@@ -47,7 +47,7 @@ function dentroDaPagina() {
   // Fila dos pedidos de leitura do mercado enviados ao jogo. O jogo responde com pacotes "market" sem dizer a qual pedido
   // pertencem, então guardamos QUEM pediu ('sniper' ou 'rmt') e casamos cada resposta com o pedido mais antigo do mesmo tipo.
   // Assim a resposta do sniper não vai para a aba RMT e a resposta do RMT não vai para o sniper.
-  const TIPO_PEDIDO_MERCADO = { 'market.itens': 'itens', 'market.item': 'item', 'market.especies': 'especies', 'market.listar': 'listar' };
+  const TIPO_PEDIDO_MERCADO = { 'market.itens': 'itens', 'market.item': 'item', 'market.especies': 'especies', 'market.listar': 'listar', 'market.historicoGlobal': 'historico' };
   const VALIDADE_PEDIDO = 6000;           // pedido sem resposta depois disso é descartado (resposta perdida não desalinha a fila)
   const VALIDADE_PEDIDO_RMT = 20000;      // o painel RMT pede uma página por vez e o servidor demora: espera mais pela resposta
   const pedidosMercado = [];              // { tipo, origem, itemId, t }
@@ -297,9 +297,18 @@ function dentroDaPagina() {
   // ---------- painel RMT (leitura do mercado) ----------
   // O app (painel RMT) manda pedidos de LEITURA; aqui só deixamos passar os 3 que o próprio jogo usa para mostrar o mercado.
   // Só as respostas dos pedidos feitos pelo painel RMT seguem para o app (origem 'rmt'); fechou o painel, não há mais pedidos e para sozinho.
-  const PEDIDOS_RMT = { 'market.itens': 1, 'market.item': 1, 'market.especies': 1, 'market.listar': 1 };
+  const PEDIDOS_RMT = { 'market.itens': 1, 'market.item': 1, 'market.especies': 1, 'market.listar': 1, 'market.historicoGlobal': 1 };
   function pedirMercado(msg) {
     if (!msg || typeof msg !== 'object' || !PEDIDOS_RMT[msg.t]) return;
+    if (msg.t === 'market.historicoGlobal') {
+      // histórico de vendas de um item (a mesma aba "Histórico" do Mercado da Comunidade): monta só os campos que o jogo usa
+      const itemId = Math.floor(Number(msg.itemId));
+      if (!(itemId > 0)) return;
+      const pedido = { t: 'market.historicoGlobal', pagina: Math.max(0, Math.floor(Number(msg.pagina)) || 0), tipo: 'item', itemId };
+      if (msg.moeda === 'gold' || msg.moeda === 'orb') pedido.moeda = msg.moeda;   // sem moeda = todas
+      enviar(pedido, 'rmt');
+      return;
+    }
     enviar(msg, 'rmt');
   }
 
@@ -458,6 +467,7 @@ function dentroDaPagina() {
     if (aba === 'itens') tipo = 'itens';
     else if (aba === 'item') tipo = 'item';
     else if (aba === 'especies') tipo = 'especies';
+    else if (aba === 'historicoGlobal') tipo = 'historico';
     else if (!aba.startsWith('historico') && aba !== 'meus' && aba !== 'cancelado' && (Array.isArray(p.anuncios) || Array.isArray(p.linhas))) tipo = 'listar';
     if (!tipo) return 'jogo';
     const agora = Date.now();
@@ -495,6 +505,17 @@ function dentroDaPagina() {
   }
   function encaminharMercado(p) {
     const aba = String(p.aba || '');
+    if (aba === 'historicoGlobal') {
+      // histórico de vendas: { pagina, porPagina, temMais, linhas: [{ id, descricao, moeda, bruto, vendedor, comprador, em }] }
+      emitir('mercadoHistorico', {
+        pagina: Number(p.pagina) || 0, porPagina: Number(p.porPagina) || 0, temMais: p.temMais === true,
+        linhas: (Array.isArray(p.linhas) ? p.linhas : []).slice(0, 100).map((l) => ({
+          id: l.id, descricao: String(l.descricao || ''), moeda: String(l.moeda || ''), bruto: Number(l.bruto) || 0,
+          vendedor: l.vendedor, comprador: l.comprador, em: Number(l.em) || 0,
+        })),
+      });
+      return;
+    }
     if (aba === 'itens' && p.resumo) {
       emitir('mercadoItens', { resumo: p.resumo });
     } else if (aba === 'item' && Array.isArray(p.linhas)) {

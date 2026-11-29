@@ -6,7 +6,8 @@ import { createStore } from '../../shared/createStore';
 //   especies: { moeda, total, porPagina, paginas: { [n]: { itens, em } }, em }   (uma entrada por página que o jogo devolveu)
 //   ofertas:  { itemId, moeda, linhas: [...], em }
 //   pokemons: idem, com itens = [{ id, vendedor, preco, moeda, qtd, compravelEm, campos }]   (anúncios de Pokémon)
-const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null });
+//   historico: { pagina, porPagina, temMais, linhas: [{ id, descricao, moeda, bruto, vendedor, comprador, em }], em }   (vendas recentes de um item)
+const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null, historico: null });
 const store = createStore({});
 
 const enviadores = {};   // slot -> (pedido) => void   (o GameView registra: manda ao webview)
@@ -85,6 +86,8 @@ export function registrarMercado(slot, ev) {
     atualizar(slot, (m) => ({ ...m, especies: juntarPagina(m.especies, dados, dados.lista || [], em) }));
   } else if (tipo === 'mercadoPokemons') {
     atualizar(slot, (m) => ({ ...m, pokemons: juntarPagina(m.pokemons, dados, dados.linhas || [], em) }));
+  } else if (tipo === 'mercadoHistorico') {
+    atualizar(slot, (m) => ({ ...m, historico: { pagina: dados.pagina, porPagina: dados.porPagina, temMais: !!dados.temMais, linhas: dados.linhas || [], em } }));
   } else if (tipo === 'mercadoOfertas') {
     atualizar(slot, (m) => ({ ...m, ofertas: { itemId: dados.itemId, moeda: dados.moeda, linhas: dados.linhas || [], em } }));
   }

@@ -15,6 +15,7 @@ const INTERVALO_MS = 3000;       // Igual o sniper; só roda com este painel abe
 const ESCALONAR_MS = 250;        // "Todas": uma categoria por vez, sem mandar tudo no mesmo instante
 const RESPOSTA_MAX_MS = 8000;    // espera pela resposta de uma página antes de pedir de novo
 const MAX_PAGINAS = 200;         // trava de segurança no pedido de páginas (200 × 24 = 4.800 itens)
+const HIST_INTERVALO_MS = 5000;   // histórico de vendas: relê a página aberta enquanto a aba Histórico está aberta
 const BLOCO_ANUNCIOS = 100;      // a lista de anúncios aparece em blocos (botão "Mostrar mais") para não pesar
 
 // Junta as páginas de uma resposta que ainda valem (pedidas depois da última troca de filtro e recentes). Tira repetidos (a lista anda enquanto lê).
@@ -219,7 +220,158 @@ function FiltrarPor({ valor, onChange }) {
   );
 }
 
-function Ofertas({ oferta, dados, desde, agora, onTrocarMoeda, onVoltar, onEscolher }) {
+// "29/11/2026, 10:11" como no histórico do jogo
+const fmtData = (ms) => {
+  const d = new Date(Number(ms));
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleDateString('pt-BR')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+};
+const fmtHora = (ms) => new Date(Number(ms)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+// "há 12 s", "há 5 min", "há 3 h", "há 2 d"
+function haQuanto(ms, agora) {
+  const s = Math.max(0, Math.round((agora - Number(ms)) / 1000));
+  if (s < 60) return `há ${s} s`;
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  return `há ${Math.floor(s / 86400)} d`;
+}
+
+// "Hoje", "Ontem" ou a data
+function rotuloDia(ms, agora) {
+  const dia = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dif = Math.round((dia(agora) - dia(ms)) / 86400000);
+  if (dif === 0) return 'Hoje';
+  if (dif === 1) return 'Ontem';
+  return new Date(Number(ms)).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+// "3× Bicycle Fragment" -> { qtd: 3, nome: 'Bicycle Fragment' }
+function lerDescricao(txt) {
+  const m = /^\s*(\d+)\s*[×x]\s*(.+)$/i.exec(txt || '');
+  return m ? { qtd: Number(m[1]) || 1, nome: m[2] } : { qtd: 1, nome: txt || '—' };
+}
+
+// nome do jogador (sem avatar)
+function Jogador({ nome }) {
+  const s = String(nome || '?');
+  return <span className="merc__jog" title={s}><span className="merc__jog-nome">{s}</span></span>;
+}
+
+// Resumo das vendas da página: último, média, menor e maior preço (por unidade), uma faixa por moeda
+function ResumoHistorico({ linhas, moeda: filtro }) {
+  const grupos = ['gold', 'orb'].filter((m) => !filtro || filtro === m).map((moeda) => {
+    const un = linhas.filter((l) => (l.moeda === 'orb') === (moeda === 'orb')).map((l) => ({ v: l.bruto / lerDescricao(l.descricao).qtd, em: l.em }));
+    if (!un.length) return { moeda, n: 0 };
+    const vals = un.map((x) => x.v);
+    return {
+      moeda,
+      ultimo: un[0].v,
+      media: vals.reduce((a, b) => a + b, 0) / vals.length,
+      menor: Math.min(...vals),
+      maior: Math.max(...vals),
+      n: vals.length,
+    };
+  });
+  return (
+    <div className="merc__resumo">
+      {grupos.map((g) => (
+        <div key={g.moeda} className={`merc__resumo-grupo ${g.moeda === 'orb' ? 'is-gema' : 'is-ouro'}`}>
+          <div className="merc__resumo-moeda">{g.moeda === 'orb' ? <Gema /> : <Ouro />}{g.moeda === 'orb' ? 'Gemas' : 'Ouro'}<small>{g.n} vendas</small></div>
+          {[['Último', g.ultimo], ['Média', g.media], ['Menor', g.menor], ['Maior', g.maior]].map(([rot, v]) => (
+            <div key={rot} className="merc__resumo-n"><span>{rot}</span><b>{g.n ? fmtPreco(Math.round(v), g.moeda) : '—'}</b></div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Vendas recentes do item (mesma lista da aba Histórico do jogo): data, item, vendedor, comprador e valor pago. 30 por página.
+function Historico({ hist, agora, onMoeda, onPagina }) {
+  const d = hist.dados && hist.dados.em >= hist.desde && hist.dados.pagina === hist.pagina ? hist.dados : null;
+  const demora = !d && agora - hist.desde > 8000;
+
+  // varia em relação à venda anterior (mais antiga) na mesma moeda, por unidade
+  const linhas = useMemo(() => {
+    if (!d) return [];
+    const un = (l) => l.bruto / lerDescricao(l.descricao).qtd;
+    return d.linhas.map((l, i) => {
+      const ant = d.linhas.slice(i + 1).find((o) => (o.moeda === 'orb') === (l.moeda === 'orb'));
+      const pct = ant && un(ant) > 0 ? ((un(l) - un(ant)) / un(ant)) * 100 : null;
+      return { ...l, pct };
+    });
+  }, [d]);
+
+  let diaAtual = null;
+  return (
+    <div className="merc__hist">
+      <div className="merc__hist-filtros">
+        <span className="merc__hist-rot">Moeda</span>
+        <div className="merc__seg" role="group" aria-label="Moeda do histórico">
+          {[['', 'Todas'], ['gold', 'Ouro'], ['orb', 'Gemas']].map(([id, rot]) => (
+            <button key={id || 'todas'} type="button" aria-pressed={hist.moeda === id} className={`merc__seg-btn ${hist.moeda === id ? 'is-on' : ''}`} onClick={() => onMoeda(id)}>{rot}</button>
+          ))}
+        </div>
+        {d && <span className="merc__hist-ao-vivo"><i aria-hidden="true" />atualiza a cada 5 s</span>}
+      </div>
+
+      {!d && <p className="sniper__vazio">{demora ? 'O jogo não respondeu ao pedido do histórico. Tente de novo.' : 'Carregando histórico…'}</p>}
+      {d && d.linhas.length === 0 && <p className="sniper__vazio">Nenhuma venda registrada.</p>}
+      {d && d.linhas.length > 0 && (
+        <>
+          <ResumoHistorico linhas={d.linhas} moeda={hist.moeda} />
+          <div className="merc__tabela merc__tabela--hist" role="table">
+            <div className="merc__linha merc__linha--hist merc__linha--cab" role="row">
+              <span>Quando</span><span>Item</span><span className="merc__trocas"><span>Vendedor</span><span>Comprador</span></span><span>Valor</span>
+            </div>
+            {linhas.map((l) => {
+              const rotDia = rotuloDia(l.em, agora);
+              const novoDia = rotDia !== diaAtual;
+              diaAtual = rotDia;
+              const { qtd, nome } = lerDescricao(l.descricao);
+              const gema = l.moeda === 'orb';
+              const sobe = l.pct !== null && Math.abs(l.pct) >= 0.5 ? l.pct > 0 : null;
+              return (
+                <React.Fragment key={l.id}>
+                  {novoDia && <div className="merc__dia" role="presentation">{rotDia}</div>}
+                  <div className={`merc__linha merc__linha--hist ${gema ? 'is-gema' : 'is-ouro'}`} role="row">
+                    <span className="merc__quando" title={fmtData(l.em)}>
+                      <b>{fmtHora(l.em)}</b>
+                      <small>{haQuanto(l.em, agora)}</small>
+                    </span>
+                    <span className="merc__item" title={l.descricao}>
+                      {qtd > 1 && <i className="merc__qtd">{qtd}×</i>}
+                      <span>{nome}</span>
+                    </span>
+                    <span className="merc__trocas">
+                      <Jogador nome={l.vendedor} />
+                      <Jogador nome={l.comprador} />
+                    </span>
+                    <span className="merc__valor">
+                      <b>{gema ? <Gema /> : <Ouro />}{fmtPreco(l.bruto, l.moeda)}</b>
+                      {sobe !== null && (
+                        <small className={sobe ? 'is-sobe' : 'is-desce'} title="Em relação à venda anterior">{sobe ? '▲' : '▼'} {Math.abs(l.pct).toFixed(1).replace('.', ',')}%</small>
+                      )}
+                    </span>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <div className="merc__hist-pag">
+        <button type="button" className="sniper__btn" disabled={hist.pagina <= 0} onClick={() => onPagina(hist.pagina - 1)} aria-label="Página anterior">‹</button>
+        <span>Página <b>{hist.pagina + 1}</b></span>
+        <button type="button" className="sniper__btn" disabled={!d || !d.temMais} onClick={() => onPagina(hist.pagina + 1)} aria-label="Próxima página">›</button>
+      </div>
+    </div>
+  );
+}
+
+function Ofertas({ oferta, dados, desde, agora, hist, onHistorico, onHistMoeda, onHistPagina, onTrocarMoeda, onVoltar, onEscolher }) {
   const linhas = dados && dados.itemId === oferta.itemId && dados.em >= desde ? dados.linhas : null;
   return (
     <div className="merc__ofertas-vista">
@@ -227,16 +379,32 @@ function Ofertas({ oferta, dados, desde, agora, onTrocarMoeda, onVoltar, onEscol
         <button type="button" className="sniper__btn" onClick={onVoltar}>← Voltar</button>
         <Icone src={urlIcone(oferta.icone)} nome={oferta.nome} />
         <b>{oferta.nome}</b>
-        <div className="merc__seg" role="radiogroup" aria-label="Moeda">
-          {[['gold', 'Ouro'], ['orb', 'Gemas']].map(([id, rot]) => (
-            <button key={id} type="button" role="radio" aria-checked={oferta.moeda === id} className={`merc__seg-btn ${oferta.moeda === id ? 'is-on' : ''}`} onClick={() => onTrocarMoeda(id)}>{rot}</button>
-          ))}
+        <div className="merc__ofertas-acoes">
+          <button
+            type="button"
+            className={`sniper__btn merc__hist-btn ${hist.aberto ? 'is-on' : ''}`}
+            aria-pressed={hist.aberto}
+            onClick={onHistorico}
+            title="Vendas recentes deste item"
+          >
+            Histórico
+          </button>
+          <div className="merc__seg" role="radiogroup" aria-label="Moeda">
+            {[['gold', 'Ouro'], ['orb', 'Gemas']].map(([id, rot]) => {
+              const ligado = !hist.aberto && oferta.moeda === id;   // com o histórico aberto nenhuma das duas fica marcada; clicar volta para as ofertas
+              return (
+                <button key={id} type="button" role="radio" aria-checked={ligado} className={`merc__seg-btn ${ligado ? 'is-on' : ''}`} onClick={() => onTrocarMoeda(id)}>{rot}</button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {linhas === null && <p className="sniper__vazio">Carregando ofertas…</p>}
-      {linhas && linhas.length === 0 && <p className="sniper__vazio">Nenhuma oferta nesta moeda.</p>}
-      {linhas && linhas.length > 0 && (
+      {hist.aberto && <Historico hist={hist} agora={agora} onMoeda={onHistMoeda} onPagina={onHistPagina} />}
+
+      {!hist.aberto && linhas === null && <p className="sniper__vazio">Carregando ofertas…</p>}
+      {!hist.aberto && linhas && linhas.length === 0 && <p className="sniper__vazio">Nenhuma oferta nesta moeda.</p>}
+      {!hist.aberto && linhas && linhas.length > 0 && (
         <div className="merc__tabela" role="table">
           <div className="merc__linha merc__linha--cab" role="row">
             <span>Vendedor</span><span>Qtd</span><span>Preço</span><span>Detalhe</span>
@@ -285,6 +453,10 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [especie, setEspecie] = useState(null);              // { speciesId, nome } aberta em "Ver anúncios"
   const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
   const [oferta, setOferta] = useState(null);          // { itemId, nome, icone, moeda } | null
+  const [histAberto, setHistAberto] = useState(false);   // dentro das ofertas de um item: mostra o histórico de vendas
+  const [histMoeda, setHistMoeda] = useState('');         // '' = todas | 'gold' | 'orb'
+  const [histPagina, setHistPagina] = useState(0);        // começa em 0, como no jogo
+  const [histDesde, setHistDesde] = useState(0);          // só vale resposta pedida depois da última troca de página/moeda
   const [agora, setAgora] = useState(() => Date.now());
   const [desde, setDesde] = useState(0);              // só vale resposta pedida depois da última troca de filtro
   const [centro, setCentro] = useState(() => {
@@ -369,7 +541,7 @@ export default function MercadoPanel({ accounts, onClose }) {
 
     const pedir = () => {
       if (oferta) {
-        pedirMercado(slotAtual, { t: 'market.item', itemId: oferta.itemId, moeda: oferta.moeda });
+        if (!histAberto) pedirMercado(slotAtual, { t: 'market.item', itemId: oferta.itemId, moeda: oferta.moeda });   // com o histórico aberto, não relê as ofertas
       } else {
         const lista = categoria ? [categoria] : (categorias.length ? categorias : ['']);
         lista.forEach((cat, i) => {
@@ -381,7 +553,20 @@ export default function MercadoPanel({ accounts, onClose }) {
     const t = setInterval(pedir, INTERVALO_MS);
     return () => { clearInterval(t); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slotAtual, conectado, tipo, categoria, oferta, moedaPoke, chaveCats, chaveFiltros]);
+  }, [slotAtual, conectado, tipo, categoria, oferta, histAberto, moedaPoke, chaveCats, chaveFiltros]);
+
+  // outro item (ou voltou para a lista): o histórico recomeça fechado, em todas as moedas e na página 1
+  useEffect(() => { setHistAberto(false); setHistMoeda(''); setHistPagina(0); }, [oferta?.itemId]);
+
+  // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 5 s, só enquanto esta aba estiver aberta.
+  useEffect(() => {
+    if (!oferta || !histAberto || !slotAtual || !conectado) return undefined;
+    const pedir = () => pedirMercado(slotAtual, { t: 'market.historicoGlobal', tipo: 'item', itemId: oferta.itemId, pagina: histPagina, moeda: histMoeda || undefined });
+    setHistDesde(Date.now());
+    pedir();
+    const t = setInterval(pedir, HIST_INTERVALO_MS);
+    return () => clearInterval(t);
+  }, [slotAtual, conectado, oferta?.itemId, histAberto, histMoeda, histPagina]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const itens = useMemo(() => {
     const q = norm(busca);
@@ -528,7 +713,11 @@ export default function MercadoPanel({ accounts, onClose }) {
                     dados={merc.ofertas}
                     desde={desde}
                     agora={agora}
-                    onTrocarMoeda={(m) => setOferta((o) => ({ ...o, moeda: m }))}
+                    hist={{ aberto: histAberto, moeda: histMoeda, pagina: histPagina, desde: histDesde, dados: merc.historico }}
+                    onHistorico={() => setHistAberto((v) => !v)}
+                    onHistMoeda={(m) => { setHistMoeda(m); setHistPagina(0); }}
+                    onHistPagina={setHistPagina}
+                    onTrocarMoeda={(m) => { setHistAberto(false); setOferta((o) => ({ ...o, moeda: m })); }}
                     onVoltar={() => setOferta(null)}
                     onEscolher={setMenu}
                   />
