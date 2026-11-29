@@ -62,6 +62,51 @@ const RARIDADE = [
   ['soTmElemental', 'Possui Z-Move'], ['soTmAoe', 'Possui TM AoE'],
 ];
 
+// Filtros que o painel confere sozinho nos anúncios que chegam (o servidor nem sempre aplica esses filtros na lista de anúncios)
+const ehVerdadeiro = (v) => v === true || v === 1 || (typeof v === 'string' && /^(true|1|sim)$/i.test(v));
+function ehShiny(c, nome) {
+  if (!c) return false;
+  for (const k of Object.keys(c)) if (k.split('.').pop().toLowerCase().includes('shiny') && ehVerdadeiro(c[k])) return true;
+  return /\bshiny\b/i.test(String(nome || ''));
+}
+const ehMega = (nome) => /\bmega\b/i.test(String(nome || ''));
+
+// Preço digitado: aceita 50000000, 50.000.000, 50m, 1,5m, 800k, 4b (0 = sem limite)
+function lerPreco(txt) {
+  const t = String(txt || '').toLowerCase().replace(/\s/g, '');
+  const mult = { k: 1e3, m: 1e6, b: 1e9 };
+  const dec = t.match(/^(\d+)[.,](\d{1,2})([kmb])$/);
+  if (dec) return Math.round(Number(`${dec[1]}.${dec[2]}`) * mult[dec[3]]);
+  const m = t.replace(/[.,]/g, '').match(/^(\d+)([kmb])?$/);
+  return m ? Number(m[1]) * (mult[m[2]] || 1) : 0;
+}
+const SEM_LIMITE = { gold: '', orb: '' };
+const dentroDoLimite = (min, max) => !(max > 0) || (Number(min) > 0 && Number(min) <= max);
+
+function PrecoMax({ moedas, valor, onChange }) {
+  return (
+    <>
+      <div className="merc__sec">Preço máximo</div>
+      {moedas.map((m) => {
+        const n = lerPreco(valor[m]);
+        return (
+          <label key={m} className="merc__preco-lim">
+            {m === 'orb' ? <Gema /> : <Ouro />}
+            <input
+              className="sniper__input"
+              placeholder="sem limite (ex.: 50m)"
+              value={valor[m]}
+              onChange={(e) => onChange({ ...valor, [m]: e.target.value.replace(/[^\d.,kmbKMB\s]/g, '') })}
+              aria-label={`Preço máximo em ${m === 'orb' ? 'gemas' : 'ouro'}`}
+            />
+            {n > 0 && <small className="merc__dica">até {n.toLocaleString('pt-BR')}</small>}
+          </label>
+        );
+      })}
+    </>
+  );
+}
+
 function useAtraso(valor, ms) {
   const [v, setV] = useState(valor);
   useEffect(() => { const t = setTimeout(() => setV(valor), ms); return () => clearTimeout(t); }, [valor, ms]);
@@ -147,7 +192,7 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const nivel = buscar(c, ['level', 'nivel']);
   const pot = buscar(c, ['potencia']);
   const nota = buscar(c, ['nota']);
-  const shiny = !!buscar(c, ['shiny', 'isShiny']);
+  const shiny = ehShiny(c, nome);
   const lib = textoLiberacao(l.compravelEm, agora);
   const ivs = IVS.map(([k, rot]) => [rot, buscarSufixo(c, `ivs.${k}`)]).filter(([, v]) => v != null);
   const ivTotal = buscar(c, ['ivTotal']);
@@ -472,6 +517,7 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [nivel, setNivel] = useEstadoRmt('nivel', { min: '', max: '' });
   const [ordem, setOrdem] = useEstadoRmt('ordem', 'recentes');
   const [criterios, setCriterios] = useEstadoRmt('criterios', []);           // "Filtrar por": ids na ordem de prioridade (ex.: ['iv'])
+  const [precoMax, setPrecoMax] = useEstadoRmt('precoMax', SEM_LIMITE);   // limite de preço por moeda (texto digitado)
   const [agregar, setAgregar] = useEstadoRmt('agregar', true);              // agrupar por espécie (desligado = lista de anúncios)
   const [especie, setEspecie] = useEstadoRmt('especie', null);              // { speciesId, nome } aberta em "Ver anúncios"
   const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
@@ -601,20 +647,29 @@ export default function MercadoPanel({ accounts, onClose }) {
     return merc.catalogo
       .filter((i) => !categoria || i.categoria === categoria)
       .map((i) => ({ ...i, lin: vivo(merc.resumo[i.id], agora) }))
-      .filter((i) => (!ocultar || i.lin) && (!q || norm(i.nome).includes(q)));
-  }, [merc.catalogo, merc.resumo, categoria, busca, ocultar, agora]);
+      .filter((i) => (!ocultar || i.lin) && (!q || norm(i.nome).includes(q)))
+      .filter((i) => {   // limite de preço: o item vale se o menor preço de ALGUMA moeda com limite cabe nele
+        const g = lerPreco(precoMax.gold); const o = lerPreco(precoMax.orb);
+        if (!(g > 0) && !(o > 0)) return true;
+        return !!i.lin && ((g > 0 && dentroDoLimite(i.lin.minGold, g)) || (o > 0 && dentroDoLimite(i.lin.minOrb, o)));
+      });
+  }, [merc.catalogo, merc.resumo, categoria, busca, ocultar, agora, precoMax]);
 
   const especiesJuntas = useMemo(() => juntarPaginas(merc.especies, desde, agora, 'speciesId'), [merc.especies, desde, agora]);
   const especies = useMemo(() => {
     if (!especiesJuntas) return null;
     const q = norm(busca);
-    return especiesJuntas.itens.filter((x) => !q || norm(x.nome).includes(q));
-  }, [especiesJuntas, busca]);
+    const max = lerPreco(precoMax[moedaPoke]);
+    return especiesJuntas.itens
+      .filter((x) => !q || norm(x.nome).includes(q))
+      .filter((x) => dentroDoLimite(moedaPoke === 'orb' ? x.minOrb : x.minGold, max));
+  }, [especiesJuntas, busca, precoMax, moedaPoke]);
 
   // Sem resposta útil 5 s depois de pedir = o jogo não achou nada nesse filtro (ele nem sempre manda a lista vazia): avisa em vez de ficar "Carregando"
   const semResposta = agora - desde > 5000;
   const mostraAnuncios = tipo === 'pokemon' && (!!especie || !agregar);
   const anunciosJuntos = useMemo(() => juntarPaginas(merc.pokemons, desde, agora, 'id'), [merc.pokemons, desde, agora]);
+  const limiteMax = lerPreco(precoMax[moedaPoke]);
   const anuncios = useMemo(() => {
     const d = anunciosJuntos;
     if (!d) return null;
@@ -626,6 +681,11 @@ export default function MercadoPanel({ accounts, onClose }) {
         const sid = buscar(c, ['speciesId']);
         if (sid != null ? Number(sid) !== Number(especie.speciesId) : norm(nm) !== norm(especie.nome)) return false;
       } else if (q && !norm(nm).includes(q)) return false;
+      // filtros conferidos aqui também (o servidor pode ignorá-los na lista de anúncios)
+      if (filtros.soShiny && !ehShiny(c, nm)) return false;
+      if (filtros.soP5 && !(Number(buscar(c, ['potencia'])) >= 5)) return false;
+      if (filtros.soMega && !ehMega(nm)) return false;
+      if (limiteMax > 0 && !(Number(l.preco) > 0 && Number(l.preco) <= limiteMax)) return false;
       const nv = buscar(c, ['level', 'nivel']);   // reserva caso o servidor ignore o filtro de nível
       if (nv != null) {
         if (nivelAplicado.min !== '' && Number(nv) < Number(nivelAplicado.min)) return false;
@@ -638,12 +698,12 @@ export default function MercadoPanel({ accounts, onClose }) {
     if (ordem === 'caros') return [...lista].sort((a, b) => (Number(b.preco) || 0) - (Number(a.preco) || 0));
     if (ordem === 'baratos') return [...lista].sort((a, b) => (Number(a.preco) || 0) - (Number(b.preco) || 0));
     return lista;
-  }, [anunciosJuntos, busca, especie, nivelAplicado, ordem, criterios]);
+  }, [anunciosJuntos, busca, especie, nivelAplicado, ordem, criterios, filtros, limiteMax]);
 
   // quantas páginas a lista atual tem e quantas já chegaram
   const juntas = mostraAnuncios ? anunciosJuntos : especiesJuntas;
   const [mostrando, setMostrando] = useState(BLOCO_ANUNCIOS);   // anúncios visíveis (cresce com "Mostrar mais")
-  useEffect(() => { setMostrando(BLOCO_ANUNCIOS); }, [chaveFiltros]);
+  useEffect(() => { setMostrando(BLOCO_ANUNCIOS); }, [chaveFiltros, limiteMax]);
 
   const ultimaAtualizacao = oferta ? merc.ofertas?.em : tipo === 'pokemon' ? (mostraAnuncios ? merc.pokemons?.em : merc.especies?.em)
     : Math.max(0, ...itens.map((i) => i.lin?.em || 0)) || null;
@@ -651,7 +711,7 @@ export default function MercadoPanel({ accounts, onClose }) {
   const escolherTipo = (t) => { setTipo(t); setOferta(null); setEspecie(null); setCategoria(''); };
   const limparFiltros = () => {
     setCategoria(''); setBusca(''); setOcultar(true); setOferta(null); setEspecie(null);
-    setFiltros(FILTROS_PADRAO); setElementos([]); setNivel({ min: '', max: '' }); setOrdem('recentes'); setCriterios([]); setAgregar(true);
+    setFiltros(FILTROS_PADRAO); setElementos([]); setNivel({ min: '', max: '' }); setOrdem('recentes'); setCriterios([]); setAgregar(true); setPrecoMax(SEM_LIMITE);
   };
   const alternar = (k) => setFiltros((f) => ({ ...f, [k]: !f[k] }));
   const alternarTipo = (t) => setElementos((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]));
@@ -695,6 +755,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                       <button key={c} type="button" className={`merc__filtro ${categoria === c ? 'is-on' : ''}`} onClick={() => { setCategoria(c); setOferta(null); }}>{rotuloCategoria(c)}</button>
                     ))}
                     <button type="button" className={`merc__filtro merc__filtro--opc ${ocultar ? 'is-on' : ''}`} aria-pressed={ocultar} onClick={() => setOcultar((o) => !o)}>Ocultar sem estoque</button>
+                    <PrecoMax moedas={['gold', 'orb']} valor={precoMax} onChange={setPrecoMax} />
                   </>
                 )}
 
@@ -705,6 +766,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                       <button type="button" className={`merc__filtro ${moedaPoke === 'gold' ? 'is-on' : ''}`} onClick={() => setMoedaPoke('gold')}>Ouro</button>
                       <button type="button" className={`merc__filtro ${moedaPoke === 'orb' ? 'is-on' : ''}`} onClick={() => setMoedaPoke('orb')}>Gemas</button>
                     </div>
+                    <PrecoMax moedas={[moedaPoke]} valor={precoMax} onChange={setPrecoMax} />
 
                     <div className="merc__sec">Raridade</div>
                     {RARIDADE.map(([k, rot]) => (

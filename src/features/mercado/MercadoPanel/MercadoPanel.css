@@ -328,3 +328,8 @@
   .merc__tabela--hist .merc__valor { order: 1; grid-column: 2; grid-row: 1 / span 2; justify-content: center; }
   .merc__tabela--hist .merc__trocas { order: 3; grid-column: 1 / -1; }
 }
+
+/* limite de preço */
+.merc__preco-lim { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.merc__preco-lim .sniper__input { flex: 1; min-width: 0; }
+.merc__dica { flex-basis: 100%; font-size: 11px; opacity: .7; }
