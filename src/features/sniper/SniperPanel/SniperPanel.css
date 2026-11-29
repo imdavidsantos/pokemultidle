@@ -280,7 +280,7 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .sniper__scan--dentro { color: #2e9e5b; }
 .sniper__scan--acima { color: var(--muted); }
 .sniper__scan--sem-id, .sniper__scan--sem-teto, .sniper__scan--limite, .sniper__scan--velho { color: var(--sn-warn); }
-.sniper__scan--fora-do-mercado { color: var(--sn-info); }
+.sniper__scan--fora-do-mercado, .sniper__scan--aguardando { color: var(--sn-info); }
 
 /* ---------- Mobile / janela estreita ---------- */
 @media (max-width: 520px) {

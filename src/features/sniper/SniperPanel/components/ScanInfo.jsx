@@ -12,6 +12,7 @@ export default function ScanInfo({ info, ligado }) {
   const textos = {
     'sem-id': 'Item não identificado: escolha na lista.',
     limite: 'Limite de quantidade atingido (use "zerar").',
+    aguardando: 'Compra agendada, aguardando o servidor confirmar.',
     'fora-do-mercado': 'Nenhum anúncio deste item no mercado agora.',
     'sem-teto': 'Defina um teto de preço.',
     acima: `${precos} Acima do teto.`,

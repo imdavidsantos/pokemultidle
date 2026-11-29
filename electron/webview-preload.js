@@ -29,11 +29,11 @@ function dentroDaPagina() {
   const catalogo = {};                  // itemId -> { id, name, cat, neg } (aprendido do jogo)
   const bloqueado = {};                 // idOferta -> ignorar até (ms)
   const timers = {};                    // idOferta -> [timeouts]
-  const confirmada = {};                // idOferta -> true
-  const usado = {};                     // chave da regra -> unidades já disparadas
+  const confirmada = {};                // idOferta -> true (o servidor confirmou a compra)
+  const compras = {};                   // idOferta -> compra do sniper em andamento: { id, qtd, chave, dados, enviadoEm, veredito }
+  const reservado = {};                 // chave da regra -> unidades de compras em andamento (só viram "usado" quando o servidor CONFIRMA)
+  const usado = {};                     // chave da regra -> unidades realmente compradas (confirmadas)
   const zerouEm = {};                   // chave da regra -> último carimbo "zerarEm" aplicado
-  let ultimaCompra = null;
-  const infoCompra = {};                // idOferta -> dados da compra (nome, preço, qtd) para o registro
   let ciclo = 0;
   let ultimoSaldo = '';
   let ultimoSaldoEm = 0;
@@ -305,15 +305,92 @@ function dentroDaPagina() {
 
   // ---------- compra manual / abrir no jogo (menu de clique do painel RMT) ----------
   // Compra UM anúncio escolhido pelo usuário (mesma mensagem que o sniper usa). Uma por vez; responde ao app com 'mercadoResposta'.
-  let manualPendente = null;   // { reqId, timer }
+  // Se o servidor não confirmar, descobre o MOTIVO e devolve { ok: false, motivo, erro }:
+  //   'liberacao' (ainda não liberado), 'vendido' (outra pessoa comprou / saiu do mercado), 'saldo' ou 'erro'.
+  let manualPendente = null;   // { reqId, id, qtd, preco, nome, tipo, itemId, moeda, faltaLiberar, saldoAntes, enviadoEm, erroServidor, timer }
   const responderApp = (reqId, dados) => emitir('mercadoResposta', Object.assign({ reqId }, dados));
-  function confirmarManual(descricao) {
-    if (!manualPendente) return;
-    const { reqId, timer } = manualPendente;
-    clearTimeout(timer);
+  function finalizarManual(m, dados) {
+    if (manualPendente !== m) return;
+    clearTimeout(m.timer);
     manualPendente = null;
-    responderApp(reqId, { ok: true, detalhe: descricao || 'compra confirmada pelo servidor' });
+    if (!dados.ok) console.log('[rmt] compra sem confirmação:', dados.motivo, '| tipos de pacote vistos:', Object.keys(m.vistos).join(', '));
+    responderApp(m.reqId, dados);
   }
+  const falhaManual = (m, motivo, erro) => finalizarManual(m, { ok: false, motivo, erro });
+  function confirmarManual(descricao) {
+    if (manualPendente) finalizarManual(manualPendente, { ok: true, detalhe: descricao || 'compra confirmada pelo servidor' });
+  }
+
+  const fmtTempo = (ms) => {
+    const s = Math.max(1, Math.ceil(ms / 1000));
+    if (s < 60) return s + ' s';
+    return Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '');
+  };
+
+  // Guarda erros que o servidor mande enquanto a compra manual espera (mesma detecção da loja) e os tipos de pacote vistos.
+  function registrarRespostaManual(p) {
+    const m = manualPendente;
+    if (!m) return;
+    const t = String(p.t || '');
+    if (Object.keys(m.vistos).length < 12) m.vistos[t || '(sem t)'] = true;
+    const erro = p.ok === false || !!p.erro || !!p.error || /^(erro|error)$/i.test(t) || /\.(erro|error|fail)/i.test(t);
+    if (erro && !m.erroServidor) m.erroServidor = String(p.msg || p.mensagem || p.erro || p.error || t);
+  }
+
+  // texto de erro do servidor -> motivo
+  function classificarErro(txt) {
+    const s = norm(txt);
+    if (/liber|carenc|carência|aguard|ainda n[aã]o|cooldown|bloquead/.test(s)) return { motivo: 'liberacao', erro: 'Ainda não estava liberado para compra. O jogo respondeu: ' + txt };
+    if (/vendid|comprad|outra pessoa|indispon|n[aã]o existe|n[aã]o encontr|cancelad|expirad|sold|j[aá] foi/.test(s)) return { motivo: 'vendido', erro: 'Outra pessoa comprou antes (ou o anúncio saiu do mercado). O jogo respondeu: ' + txt };
+    if (/saldo|insuficient|sem ouro|sem gemas|funds/.test(s)) return { motivo: 'saldo', erro: 'Saldo insuficiente. O jogo respondeu: ' + txt };
+    return { motivo: 'erro', erro: txt };
+  }
+
+  // Relê as ofertas do item e confere se o anúncio ainda está à venda: 'sumiu' | 'aberto' | 'desconhecido'.
+  let verificacao = null;   // { id, preco, cb, timer }
+  function verificarAnuncio(m, cb) {
+    if (m.tipo !== 'item' || !(m.itemId > 0)) return cb('desconhecido');   // anúncios de Pokémon não têm leitura por anúncio
+    const v = { id: m.id, preco: m.preco, cb, timer: 0 };
+    v.timer = setTimeout(() => { if (verificacao === v) { verificacao = null; cb('desconhecido'); } }, 3000);
+    verificacao = v;
+    if (!enviar({ t: 'market.item', itemId: m.itemId, moeda: m.moeda }, 'verificar')) {
+      clearTimeout(v.timer);
+      verificacao = null;
+      cb('desconhecido');
+    }
+  }
+  function resolverVerificacao(p) {
+    const v = verificacao;
+    if (!v || !Array.isArray(p.linhas)) return;
+    verificacao = null;
+    clearTimeout(v.timer);
+    const l = p.linhas.find((x) => x && Number(x.id) === v.id);
+    if (l) return v.cb((l.estado && l.estado !== 'aberto') || l.comprador ? 'sumiu' : 'aberto');
+    // A lista é das ofertas mais baratas: só vale dizer "sumiu" se o preço do anúncio caberia dentro do que a lista devolveu
+    const maior = p.linhas.reduce((mx, x) => Math.max(mx, Number(x && x.preco) || 0), 0);
+    v.cb(p.linhas.length === 0 || v.preco < maior ? 'sumiu' : 'desconhecido');
+  }
+
+  function diagnosticarManual(m) {
+    if (manualPendente !== m) return;
+    // 1) ainda em carência quando o pedido saiu (conta pelo relógio do servidor)
+    if (m.faltaLiberar > 1500) return falhaManual(m, 'liberacao', 'Ainda não estava liberado para compra (libera em ' + fmtTempo(m.faltaLiberar) + '). Tente de novo depois da liberação.');
+    // 2) saldo menor que o total
+    const total = m.preco * m.qtd;
+    if (m.saldoAntes >= 0 && m.saldoAntes < total) return falhaManual(m, 'saldo', 'Saldo insuficiente: a conta tinha ' + m.saldoAntes.toLocaleString('pt-BR') + ' e a compra custava ' + total.toLocaleString('pt-BR') + '.');
+    // 3) o servidor mandou um erro que dá para entender
+    const porTexto = m.erroServidor ? classificarErro(m.erroServidor) : null;
+    if (porTexto && porTexto.motivo !== 'erro') return falhaManual(m, porTexto.motivo, porTexto.erro);
+    // 4) confere no mercado se o anúncio ainda existe
+    verificarAnuncio(m, (res) => {
+      if (manualPendente !== m) return;   // a confirmação chegou durante a conferência
+      if (res === 'sumiu') return falhaManual(m, 'vendido', 'Outra pessoa comprou antes: o anúncio não está mais no mercado (ou o vendedor cancelou).');
+      const inicio = m.erroServidor ? 'O jogo respondeu com erro: ' + m.erroServidor + '.' : 'O jogo não confirmou a compra e não explicou o motivo.';
+      if (res === 'aberto') return falhaManual(m, 'erro', inicio + ' O anúncio continua à venda, então foi erro ou recusa do jogo. Confira o saldo, o inventário e tente de novo.');
+      falhaManual(m, 'erro', inicio + ' Não consegui conferir se o anúncio ainda existe. Confira o saldo e o inventário da conta.');
+    });
+  }
+
   function comprarManual(d) {
     const reqId = String(d.reqId || '');
     if (!reqId) return;
@@ -321,22 +398,24 @@ function dentroDaPagina() {
     const qtd = Math.floor(Number(d.qtd));
     const preco = Number(d.preco);
     const moedaRaw = String(d.moeda || '').toLowerCase();
-    if (!(id > 0) || !(qtd >= 1) || qtd > 1000000 || !(preco > 0)) return responderApp(reqId, { ok: false, erro: 'Anúncio, quantidade ou preço inválidos.' });
-    if (!ehOuro(moedaRaw) && !ehGema(moedaRaw)) return responderApp(reqId, { ok: false, erro: 'Moeda inválida.' });
-    if (manualPendente) return responderApp(reqId, { ok: false, erro: 'Já existe uma compra em andamento nesta conta.' });
-    manualPendente = {
-      reqId,
-      // sem confirmação do jogo: considera enviado e avisa (o usuário confere o saldo/estoque)
-      timer: setTimeout(() => {
-        manualPendente = null;
-        responderApp(reqId, { ok: true, semConfirmacao: true });
-      }, 5000),
+    if (!(id > 0) || !(qtd >= 1) || qtd > 1000000 || !(preco > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Anúncio, quantidade ou preço inválidos.' });
+    if (!ehOuro(moedaRaw) && !ehGema(moedaRaw)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Moeda inválida.' });
+    if (manualPendente) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Já existe uma compra em andamento nesta conta.' });
+    const moeda = ehOuro(moedaRaw) ? 'gold' : 'orb';
+    const compravelEm = Number(d.compravelEm) || 0;
+    const m = {
+      reqId, id, qtd, preco, moeda,
+      nome: norm(d.nome),
+      tipo: d.tipoAnuncio === 'pokemon' ? 'pokemon' : 'item',   // (não pode se chamar `tipo`: o spread do pedido sobrescreveria o `tipo: 'mercado'` da mensagem)
+      itemId: Math.floor(Number(d.itemId)) || 0,
+      faltaLiberar: compravelEm > 0 ? compravelEm - agoraSrv() : 0,
+      saldoAntes: moeda === 'gold' ? saldo.gold : saldo.gemas,
+      enviadoEm: Date.now(), erroServidor: null, vistos: {}, timer: 0,
     };
-    if (!enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw })) {
-      clearTimeout(manualPendente.timer);
-      manualPendente = null;
-      responderApp(reqId, { ok: false, erro: 'Sem conexão com o jogo.' });
-    }
+    // sem confirmação do jogo em 4 s: descobre por que não comprou
+    m.timer = setTimeout(() => diagnosticarManual(m), 4000);
+    manualPendente = m;
+    if (!enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw })) falhaManual(m, 'erro', 'Sem conexão com o jogo.');
   }
 
   // Abre o market da comunidade no jogo e tenta achar o anúncio (card com o botão de favorito data-fav=<id>) na lista que o jogo mostra.
@@ -455,6 +534,7 @@ function dentroDaPagina() {
 
   function processar(p) {
     if (pedidosLoja.length) tentarResponderLoja(p);
+    if (manualPendente) registrarRespostaManual(p);
     if (p.servidorAgora) desvio = Date.now() - Number(p.servidorAgora);
     const est = p.estado || (p.payload && p.payload.estado) || (p.t === 'estado' ? p : null);
     if (est && est.servidorAgora) desvio = Date.now() - Number(est.servidorAgora);
@@ -517,13 +597,14 @@ function dentroDaPagina() {
 
     if (p.t === 'batalha' && Array.isArray(p.ev)) {
       for (const e of p.ev) {
-        if (e && String(e.k || e.t || '') === 'marketComprado') { confirmar(e.descricao); confirmarManual(e.descricao); }
+        if (e && String(e.k || e.t || '') === 'marketComprado') tratarConfirmacao(e);
       }
     }
 
     if (p.t === 'market') {
       const origem = origemDaResposta(p);
       if (origem === 'rmt') encaminharMercado(p);   // resposta de um pedido da aba RMT: só o painel usa
+      else if (origem === 'verificar') resolverVerificacao(p);   // conferência de uma compra manual que não confirmou
       else tratarMercado(p);                        // resposta do sniper (ou pacote do próprio jogo): só o sniper usa
     }
   }
@@ -555,7 +636,9 @@ function dentroDaPagina() {
     }
   }
 
-  const restante = (regra, chave) => (Number(regra.maxQtd) > 0 ? Number(regra.maxQtd) : 1) - (usado[chave] || 0);
+  const limiteDe = (regra) => (Number(regra.maxQtd) > 0 ? Number(regra.maxQtd) : 1);
+  // o que ainda pode ser agendado: limite - comprado de verdade - já reservado por compras em andamento
+  const restante = (regra, chave) => limiteDe(regra) - (usado[chave] || 0) - (reservado[chave] || 0);
 
   // só nome EXATO (sem diferenciar maiúsculas): nome parcial poderia comprar o item errado
   function idPorNome(nome) {
@@ -577,7 +660,12 @@ function dentroDaPagina() {
       const id = idDoAlvo(r);
       if (!id) { emitir('varredura', Object.assign(info, { situacao: 'sem-id' })); continue; }
       info.itemId = id;
-      if (restante(r, String(r.id)) <= 0) { emitir('varredura', Object.assign(info, { situacao: 'limite' })); continue; }
+      if (restante(r, String(r.id)) <= 0) {
+        // 'limite': já comprou tudo. 'aguardando': o resto da quantidade está em compras agendadas, ainda sem confirmação
+        const esgotou = limiteDe(r) - (usado[String(r.id)] || 0) <= 0;
+        emitir('varredura', Object.assign(info, { situacao: esgotou ? 'limite' : 'aguardando' }));
+        continue;
+      }
       const lin = resumo[id] || resumo[String(id)];
       if (!lin) { emitir('varredura', Object.assign(info, { situacao: 'fora-do-mercado' })); continue; }
       info.minOuro = Number(lin.minGold || 0);
@@ -638,7 +726,7 @@ function dentroDaPagina() {
     for (const an of lista) {
       if (!an) continue;
       const id = Number(an.id);
-      if (!id || confirmada[id] || timers[id] || (bloqueado[id] && bloqueado[id] > agora)) continue;
+      if (!id || confirmada[id] || compras[id] || timers[id] || (bloqueado[id] && bloqueado[id] > agora)) continue;
       if (an.estado && an.estado !== 'aberto') continue;
       if (an.comprador) continue;
       if (an.tipo === 'diamante' || Number(an.itemId) === 999999) continue;
@@ -679,14 +767,16 @@ function dentroDaPagina() {
     }
 
     bloqueado[id] = Date.now() + 20000;
-    usado[alvo.chave] = (usado[alvo.chave] || 0) + qtd;
-    emitir('comprada', { chave: alvo.chave, qtd });
+    // Agendar NÃO é comprar: só reserva a quantidade. Ela passa a contar como comprada quando o servidor confirmar
+    // (e a reserva é devolvida se a compra for perdida ou cancelada).
+    reservado[alvo.chave] = (reservado[alvo.chave] || 0) + qtd;
+    const compra = { id, qtd, chave: alvo.chave, dados, enviadoEm: 0, veredito: 0 };
+    compras[id] = compra;
 
     // anúncio em carência: só dispara depois da liberação (relógio do servidor)
     const compravelEm = Number(an.compravelEm || an.compravelEmMs || 0);
     const espera = compravelEm - agoraSrv();
     const base = espera > 50 ? espera + 100 : 0;
-    infoCompra[id] = dados;
     log('AGENDADO', Object.assign({}, dados, { detalhe: base ? 'libera em ' + Math.ceil(espera / 1000) + 's' : 'comprando agora' }));
 
     const agendados = [];
@@ -697,28 +787,78 @@ function dentroDaPagina() {
       disparar(id, qtd, preco, moedaRaw, dados, true);
       delete timers[id];
     }, base + 1400));
-    // veredito: passou a última tentativa + folga e o servidor não confirmou a compra
-    agendados.push(setTimeout(() => {
-      if (!cfg.enabled || cfg.dryRun || confirmada[id]) return;
-      log('PERDIDO', Object.assign({}, dados, { detalhe: 'outra pessoa levou ou a compra não foi confirmada' }));
-    }, base + 3400));
     timers[id] = agendados;
+    // veredito: passou a última tentativa + folga e o servidor não confirmou ESTA compra
+    compra.veredito = setTimeout(() => perderCompra(compra), base + 3400);
   }
 
   function disparar(id, qtd, preco, moedaRaw, dados, reforco) {
-    if (!cfg.enabled || cfg.dryRun || confirmada[id]) return;
-    ultimaCompra = id;
+    const c = compras[id];
+    if (!c || !cfg.enabled || cfg.dryRun) return;   // sem compra em andamento (já confirmada, perdida ou cancelada): não envia
     const ok = enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw });
+    if (ok && !c.enviadoEm) c.enviadoEm = Date.now();
     if (!ok && !reforco) log('SEM_CONEXAO', dados);   // DISPARADO/REFORCO não vão mais para o registro
   }
 
-  function confirmar(descricao) {
-    if (!ultimaCompra) return;
-    const id = ultimaCompra;
-    confirmada[id] = true;
-    (timers[id] || []).forEach(clearTimeout);
-    delete timers[id];
-    log('CONFIRMADO', Object.assign({}, infoCompra[id], { id, detalhe: descricao || 'compra confirmada pelo servidor' }));
+  // encerra a compra em andamento (qualquer desfecho): para os timers e devolve a reserva
+  function liberarCompra(c) {
+    clearTimeout(c.veredito);
+    (timers[c.id] || []).forEach(clearTimeout);
+    delete timers[c.id];
+    if (compras[c.id] === c) delete compras[c.id];
+    reservado[c.chave] = Math.max(0, (reservado[c.chave] || 0) - c.qtd);
+  }
+
+  function perderCompra(c) {
+    if (compras[c.id] !== c) return;   // já foi confirmada ou cancelada
+    const enviou = !!c.enviadoEm;
+    liberarCompra(c);
+    bloqueado[c.id] = Date.now() + 20000;
+    if (enviou) log('PERDIDO', Object.assign({}, c.dados, { detalhe: 'outra pessoa levou ou a compra não foi confirmada' }));
+  }
+
+  function confirmarCompra(c, descricao) {
+    liberarCompra(c);
+    confirmada[c.id] = true;
+    usado[c.chave] = (usado[c.chave] || 0) + c.qtd;       // só agora conta como comprada
+    emitir('comprada', { chave: c.chave, qtd: c.qtd });
+    log('CONFIRMADO', Object.assign({}, c.dados, { id: c.id, detalhe: descricao || 'compra confirmada pelo servidor' }));
+  }
+
+  // ---------- quem é o dono de uma confirmação ----------
+  // O jogo avisa a compra com { k: 'marketComprado', descricao: '3× Bronze Boss Token' } e não diz de QUAL pedido foi.
+  // Antes a confirmação ia para "a última compra disparada", então uma compra manual (ou de outra conta/anúncio)
+  // marcava o agendamento errado como confirmado e o certo aparecia como PERDIDO. Agora só pode receber a confirmação
+  // quem JÁ ENVIOU o pedido ao servidor e bate com a descrição (nome e quantidade); se mais de um bate, vale o que foi
+  // enviado primeiro (o servidor atende na ordem). Agendado que ainda espera a liberação nunca recebe confirmação.
+  const norm = (t) => String(t == null ? '' : t).toLowerCase().replace(/\s+/g, ' ').trim();
+  const mesmoNome = (a, b) => !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0);
+  function lerDescricao(desc) {
+    const t = String(desc == null ? '' : desc).trim();
+    const m = t.match(/^([\d.,]+)\s*[×xX]\s*(.+)$/);
+    if (m) return { qtd: parseInt(m[1].replace(/[.,]/g, ''), 10) || 0, nome: norm(m[2]) };
+    return { qtd: 0, nome: norm(t) };
+  }
+  let eventoLogado = false;
+  function tratarConfirmacao(e) {
+    if (!eventoLogado) { eventoLogado = true; console.log('[sniper] exemplo de marketComprado:', JSON.stringify(e).slice(0, 400)); }
+    const desc = e && e.descricao;
+    const d = lerDescricao(desc);
+    const cands = [];
+    for (const id of Object.keys(compras)) {
+      const c = compras[id];
+      if (!c.enviadoEm) continue;
+      if ((!d.nome || mesmoNome(norm(c.dados.nome), d.nome)) && (!d.qtd || d.qtd === c.qtd)) cands.push({ quando: c.enviadoEm, compra: c });
+    }
+    const m = manualPendente;
+    if (m && (!m.nome || !d.nome || mesmoNome(m.nome, d.nome)) && (!d.qtd || d.qtd === m.qtd)) cands.push({ quando: m.enviadoEm, manual: true });
+    if (!cands.length && m && m.tipo === 'pokemon') cands.push({ quando: m.enviadoEm, manual: true });   // a descrição de Pokémon pode não trazer o nome
+    if (!cands.length) return;                     // compra feita fora do sniper e do painel RMT (ex.: direto no jogo)
+    if (!d.nome && cands.length > 1) return;       // descrição vazia e vários candidatos: não dá para saber de quem é
+    cands.sort((a, b) => a.quando - b.quando);
+    const dono = cands[0];
+    if (dono.manual) confirmarManual(desc);
+    else confirmarCompra(dono.compra, desc);
   }
 
   // ---------- loja: compra direta pelo socket ----------
@@ -791,6 +931,8 @@ function dentroDaPagina() {
     for (const k of ['shiny', 'p5', 'nota']) if (cfg.global[k]) sincronizar('g:' + k, cfg.global[k]);
     if (!cfg.enabled) {
       Object.keys(timers).forEach((id) => { timers[id].forEach(clearTimeout); delete timers[id]; });
+      // o que ainda nem foi enviado ao servidor é descartado (devolve a reserva); o que já saiu segue até o veredito
+      for (const id of Object.keys(compras)) if (!compras[id].enviadoEm) liberarCompra(compras[id]);
     }
     emitir('pronto', { enabled: cfg.enabled, dryRun: cfg.dryRun, socket: !!jogoWs });
   }

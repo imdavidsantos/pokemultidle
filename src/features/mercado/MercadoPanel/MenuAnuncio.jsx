@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { adicionarRegra, useSniperStatus } from '../../sniper/sniperStore';
+import { adicionarRegra, useSniperStatus, INFINITO } from '../../sniper/sniperStore';
 import { abrirAnuncioNoJogo, comprarAnuncio } from '../mercadoStore';
 import { fmtPreco, textoLiberacao } from '../mercadoUtils';
+import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
 
@@ -28,39 +29,58 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
   const gema = ehGema(alvo.moeda);
   const maxQtdAnuncio = Math.max(1, Number(alvo.qtd) || 1);
   const [qtd, setQtd] = useState(1);
-  const [confirmando, setConfirmando] = useState(null);       // slot da conta que espera o 2º clique para comprar
+  const [confirmando, setConfirmando] = useState(null);       // popup de confirmação aberto: { acao: 'comprar' | 'sniper', slot }
   const [teto, setTeto] = useState(String(Math.floor(Number(alvo.preco) || 0)));
   const [limite, setLimite] = useState('1');
+  const [infinito, setInfinito] = useState(false);              // sniper sem limite de quantidade
   const [msg, setMsg] = useState(null);                       // { tipo: 'ok' | 'erro' | 'aviso' | 'espera', texto }
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    // captura o Esc antes do painel RMT, para fechar só o menu
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } };
+    // captura o Esc antes do painel RMT: com o popup aberto fecha só o popup; senão fecha só o menu
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      if (confirmando) setConfirmando(null); else onFechar();
+    };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onFechar]);
+  }, [onFechar, confirmando]);
 
   const qtdOk = Math.min(maxQtdAnuncio, Math.max(1, Math.floor(Number(qtd)) || 1));
   const total = (Number(alvo.preco) || 0) * qtdOk;
   const lib = textoLiberacao(alvo.compravelEm, agora);
   const moedaTxt = gema ? 'gemas' : 'ouro';
 
+  const pedirConfirmacao = (conta) => { setConfirmando({ acao: 'comprar', slot: conta.slot }); setMsg(null); };   // abre o popup de confirmação
+
   const comprar = (conta) => {
-    if (confirmando !== conta.slot) { setConfirmando(conta.slot); setMsg(null); return; }   // 1º clique pede confirmação
     setOcupado(true);
     setConfirmando(null);
     setMsg({ tipo: 'espera', texto: `Comprando na ${conta.name}…` });
-    comprarAnuncio(conta.slot, { id: alvo.anuncioId, qtd: qtdOk, preco: alvo.preco, moeda: alvo.moeda })
-      .then((r) => setMsg(r.semConfirmacao
-        ? { tipo: 'aviso', texto: `Pedido enviado na ${conta.name}, mas o jogo não confirmou. Confira o saldo e o inventário da conta para saber se comprou.` }
-        : { tipo: 'ok', texto: `Compra confirmada na ${conta.name}.` }))
-      .catch((err) => setMsg({ tipo: 'erro', texto: err.message }))
+    comprarAnuncio(conta.slot, {
+      id: alvo.anuncioId, qtd: qtdOk, preco: alvo.preco, moeda: alvo.moeda,
+      nome: alvo.nome, tipo: alvo.tipo, itemId: alvo.itemId, compravelEm: alvo.compravelEm,
+    })
+      .then(() => setMsg({ tipo: 'ok', texto: `Compra confirmada na ${conta.name}.` }))
+      // não confirmou: a mensagem diz o motivo (ainda não liberado / outra pessoa comprou / saldo / erro do jogo)
+      .catch((err) => setMsg({
+        tipo: err.motivo === 'erro' || !err.motivo ? 'erro' : 'aviso',
+        texto: `Não comprou na ${conta.name}. ${err.message}`,
+      }))
       .finally(() => setOcupado(false));
+  };
+
+  // valida e abre o popup de confirmação do sniper
+  const pedirConfirmacaoSniper = (conta) => {
+    if (!(Math.floor(Number(teto)) > 0)) { setMsg({ tipo: 'erro', texto: 'Informe um preço máximo maior que zero.' }); return; }
+    setConfirmando({ acao: 'sniper', slot: conta.slot });
+    setMsg(null);
   };
 
   const configurarSniper = (conta) => {
     const max = Math.floor(Number(teto));
+    setConfirmando(null);
     if (!(max > 0)) { setMsg({ tipo: 'erro', texto: 'Informe um preço máximo maior que zero.' }); return; }
     const regra = alvo.tipo === 'pokemon'
       ? { tipo: 'pokemon', alvoNome: alvo.nome, alvoId: alvo.speciesId ?? null }
@@ -69,7 +89,8 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
       ...regra,
       maxOuro: gema ? 0 : max,
       maxGemas: gema ? max : 0,
-      maxQtd: Math.max(1, Math.floor(Number(limite)) || 1),
+      // sem limite: mesmo formato do botão ∞ do painel do sniper (Infinity não sobrevive ao JSON)
+      ...(infinito ? { infinito: true, maxQtd: INFINITO } : { infinito: false, maxQtd: Math.max(1, Math.floor(Number(limite)) || 1) }),
     });
     setMsg({ tipo: 'ok', texto: `Regra adicionada na ${conta.name}. Ligue o sniper dessa conta no painel do sniper para ela comprar.` });
   };
@@ -83,7 +104,10 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
       .finally(() => setOcupado(false));
   };
 
-  const contaConfirmando = contas.find((c) => c.slot === confirmando);
+  const contaConfirmando = confirmando ? contas.find((c) => c.slot === confirmando.slot) : null;
+  const ehSniper = confirmando?.acao === 'sniper';
+  const tetoOk = Math.floor(Number(teto)) || 0;
+  const limiteOk = Math.max(1, Math.floor(Number(limite)) || 1);
 
   return (
     <>
@@ -110,14 +134,9 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
           )}
           <div className="merc__menu-contas">
             {contas.map((c) => (
-              <BotaoConta key={c.slot} conta={c} precisaJogo desabilitar={ocupado} destaque={confirmando === c.slot} onClick={comprar}>
-                {confirmando === c.slot ? `Confirmar ${c.name}` : c.name}
-              </BotaoConta>
+              <BotaoConta key={c.slot} conta={c} precisaJogo desabilitar={ocupado} onClick={pedirConfirmacao} />
             ))}
           </div>
-          {contaConfirmando && (
-            <p className="merc__menu-aviso">Comprar {qtdOk > 1 ? `${qtdOk.toLocaleString('pt-BR')} × ` : ''}{alvo.nome} na {contaConfirmando.name} por {fmtPreco(total, gema ? 'orb' : 'gold')} {moedaTxt}? Clique de novo para confirmar.</p>
-          )}
         </section>
 
         <section className="merc__menu-sec">
@@ -127,13 +146,28 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
               Preço máx. ({moedaTxt})
               <input className="sniper__input" type="number" min={1} value={teto} onChange={(e) => setTeto(e.target.value)} />
             </label>
-            <label className="merc__menu-campo">
-              Quantidade
-              <input className="sniper__input" type="number" min={1} value={limite} onChange={(e) => setLimite(e.target.value)} />
-            </label>
+            <div className="merc__menu-campo">
+              <span>Quantidade</span>
+              <div className="merc__menu-qtd">
+                <input
+                  className="sniper__input" type="number" min={1} aria-label="Quantidade do sniper"
+                  value={infinito ? '' : limite} disabled={infinito} placeholder={infinito ? '∞' : ''}
+                  onChange={(e) => setLimite(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={`sniper__btn merc__inf ${infinito ? 'is-active' : ''}`}
+                  aria-pressed={infinito}
+                  onClick={() => setInfinito((v) => !v)}
+                  title={infinito ? 'Sem limite de quantidade. Clique para voltar a usar a quantidade.' : 'Clique para comprar sem limite de quantidade, até você desativar a regra.'}
+                >
+                  ∞
+                </button>
+              </div>
+            </div>
           </div>
           <div className="merc__menu-contas">
-            {contas.map((c) => <BotaoConta key={c.slot} conta={c} onClick={configurarSniper} />)}
+            {contas.map((c) => <BotaoConta key={c.slot} conta={c} onClick={pedirConfirmacaoSniper} />)}
           </div>
           {alvo.tipo === 'pokemon' && <p className="merc__menu-nota">A regra vale para qualquer {alvo.nome} até esse preço, não só para este anúncio.</p>}
         </section>
@@ -147,6 +181,29 @@ export default function MenuAnuncio({ alvo, contas, agora, onFechar }) {
 
         {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo}`}>{msg.texto}</p>}
       </div>
+
+      {contaConfirmando && (
+        <div className="merc__confirma" role="alertdialog" aria-modal="true" aria-label={ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setConfirmando(null); }}>
+          <div className="confirm__card">
+            <h3 className="confirm__titulo">{ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}</h3>
+            <div className="confirm__texto">
+              {ehSniper
+                ? <>Agendar no sniper com preço máximo de <b>{fmtPreco(tetoOk, gema ? 'orb' : 'gold')} {moedaTxt}</b> por unidade?</>
+                : <>Confirmar a compra pelo valor <b>{fmtPreco(total, gema ? 'orb' : 'gold')} {moedaTxt}</b>?</>}
+              <div className="merc__confirma-det">
+                {ehSniper
+                  ? (infinito ? `${alvo.nome} · quantidade ilimitada · ${contaConfirmando.name}` : `até ${limiteOk.toLocaleString('pt-BR')} × ${alvo.nome} · ${contaConfirmando.name}`)
+                  : `${qtdOk > 1 ? `${qtdOk.toLocaleString('pt-BR')} × ` : ''}${alvo.nome} · ${contaConfirmando.name}`}
+              </div>
+            </div>
+            <div className="confirm__acoes">
+              <button type="button" className="confirm__btn" autoFocus onClick={() => setConfirmando(null)}>Cancelar</button>
+              <button type="button" className="confirm__btn confirm__btn--primary" onClick={() => (ehSniper ? configurarSniper(contaConfirmando) : comprar(contaConfirmando))}>Confirmar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

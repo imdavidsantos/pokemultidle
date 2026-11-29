@@ -49,8 +49,11 @@ function pedirComResposta(slot, acao, dados, limiteMs) {
   });
 }
 
-// Compra o anúncio `id` na conta `slot`. Resolve { semConfirmacao?, detalhe? } ou rejeita com o motivo.
-export const comprarAnuncio = (slot, { id, qtd, preco, moeda }) => pedirComResposta(slot, 'comprar', { id, qtd, preco, moeda }, 9000);
+// Compra o anúncio `id` na conta `slot`. Resolve { detalhe } quando o servidor confirma; rejeita com o motivo em
+// err.message e a categoria em err.motivo: 'liberacao' | 'vendido' | 'saldo' | 'erro'.
+// nome/tipo/itemId/compravelEm ajudam o jogo a reconhecer a confirmação e a explicar por que não comprou.
+export const comprarAnuncio = (slot, { id, qtd, preco, moeda, nome, tipo, itemId, compravelEm }) =>
+  pedirComResposta(slot, 'comprar', { id, qtd, preco, moeda, nome, tipoAnuncio: tipo, itemId, compravelEm }, 11000);
 // Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.
 export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 8000);
 
@@ -65,7 +68,8 @@ export function registrarMercado(slot, ev) {
     if (pedido) {
       clearTimeout(pedido.timer);
       pendentes.delete(dados.reqId);
-      if (dados.ok) pedido.resolve(dados); else pedido.reject(new Error(dados.erro || 'O jogo recusou.'));
+      if (dados.ok) pedido.resolve(dados);
+      else pedido.reject(Object.assign(new Error(dados.erro || 'O jogo recusou.'), { motivo: dados.motivo || 'erro' }));
     }
     return;
   }
