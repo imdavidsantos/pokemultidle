@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDismiss from '../../../shared/hooks/useDismiss';
 import MenuAnuncio from './MenuAnuncio';
-import { useSniperStatus } from '../../sniper/sniperStore';
+import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
 import { pedirMercado, useMercado, useMercadoTodos } from '../mercadoStore';
 import {
   BANDAS_NOTA, CRITERIOS, ORDENS, corPotencia, TIPOS_POKEMON, buscar, buscarSufixo, categoriasDoCatalogo, faixaNota, fmtDecimal, fmtGemas, fmtOuro, fmtPreco, norm, rotuloCategoria, rotuloItem,
@@ -31,7 +31,7 @@ const BLOCO_ANUNCIOS = 100;      // a lista de anúncios aparece em blocos (bot�
 function juntarPaginas(d, desde, agora, chave) {
   if (!d) return null;
   const nPag = d.porPagina > 0 && d.total > 0 ? Math.min(MAX_PAGINAS, Math.ceil(d.total / d.porPagina)) : 1;
-  const validade = 30000 + nPag * 3000;   // uma volta completa pode demorar (o servidor responde uma página por vez)
+  const validade = 90000 + nPag * 3000;   // uma volta completa pode demorar (o servidor responde uma página por vez); com o jogo limitando mensagens ("Devagar aí") a lista não some logo
   const vale = (pg) => pg && pg.em >= desde && agora - pg.em <= validade;
   if (!vale(d.paginas[0])) return null;
   const vistos = new Set();
@@ -534,9 +534,11 @@ export default function MercadoPanel({ accounts, onClose }) {
 
   // Sem seletor de conta: o mercado é o mesmo para todas, então lê da primeira que já recebeu o catálogo do jogo (logada)
   const todos = useMercadoTodos();
-  const conta = accounts.find((a) => todos[a.slot]?.catalogo?.length) ?? accounts[0];
+  const [slotLeitura, setSlotLeitura] = useEstadoRmt('slotLeitura', null);   // conta escolhida para ler o mercado (null = automático)
+  const conta = accounts.find((a) => a.slot === slotLeitura) ?? accounts.find((a) => todos[a.slot]?.catalogo?.length) ?? accounts[0];
   const slotAtual = conta?.slot;
   const status = useSniperStatus(slotAtual);
+  const cfgSniper = useSniperConfig(slotAtual);
   const conectado = !!status.socket;
   const merc = useMercado(slotAtual);
   const nivelAplicado = useAtraso(nivel, 600);   // espera parar de digitar antes de pedir de novo
@@ -738,6 +740,20 @@ export default function MercadoPanel({ accounts, onClose }) {
               {conectado
                 ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>Lendo da {conta?.name} · atualiza a cada 3 s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
                 : <div className="sniper__status">Esta conta ainda não está conectada ao jogo. Faça login nela para ler o mercado.</div>}
+              <div className="merc__conta" title="Conta que lê o mercado para este painel. Comprar continua podendo ser feito por qualquer conta.">
+                <span className="merc__conta-rotulo">Ler da conta</span>
+                <div className="merc__seg" role="group" aria-label="Conta que lê o mercado">
+                  {accounts.map((a) => (
+                    <button key={a.slot} type="button" className={`merc__seg-btn merc__conta-btn ${a.slot === slotAtual ? 'is-on' : ''}`} aria-pressed={a.slot === slotAtual} title={a.name} onClick={() => setSlotLeitura(a.slot)}>{a.name}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="merc__sniper">
+                <span className={`merc__sniper-estado ${cfgSniper.enabled ? 'is-on' : ''}`}><i aria-hidden="true" />Sniper {cfgSniper.enabled ? 'ligado' : 'desligado'}</span>
+                {cfgSniper.enabled
+                  ? <button type="button" className="sniper__btn sniper__btn--perigo" onClick={() => salvarConfig(slotAtual, { ...cfgSniper, enabled: false })} title="Desliga o sniper só nesta conta. O sniper ligado manda muitas mensagens ao jogo e pode causar o aviso &quot;Devagar aí&quot;.">Desligar</button>
+                  : <button type="button" className="sniper__btn sniper__btn--primario" onClick={() => salvarConfig(slotAtual, { ...cfgSniper, enabled: true, ...(DEV ? {} : { dryRun: false }) })} title="Liga de novo a compra automática desta conta, com as regras que ela já tem no painel Sniper.">Ligar</button>}
+              </div>
               <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
             </div>
 

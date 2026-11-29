@@ -333,3 +333,18 @@
 .merc__preco-lim { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .merc__preco-lim .sniper__input { flex: 1; min-width: 0; }
 .merc__dica { flex-basis: 100%; font-size: 11px; opacity: .7; }
+
+.merc__topo { flex-wrap: wrap; }
+
+/* conta que lê o mercado + sniper dela */
+.merc__conta { display: flex; align-items: center; gap: 8px; }
+.merc__conta-rotulo { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.merc__conta .merc__seg { margin-left: 0; }
+.merc__conta-btn { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: background .12s, color .12s; }
+.merc__conta-btn:not(.is-on):hover { background: var(--panel-2); color: var(--text); }
+.merc__sniper { display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
+.merc__sniper-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.merc__sniper-estado i { width: 7px; height: 7px; border-radius: 50%; background: #6b6880; }
+.merc__sniper-estado.is-on { color: var(--text); }
+.merc__sniper-estado.is-on i { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, .6); }
+.merc__sniper .sniper__btn { padding: 4px 12px; font-weight: 600; }

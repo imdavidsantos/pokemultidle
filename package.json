@@ -1,7 +1,7 @@
 {
   "name": "pokemultidle",
   "productName": "Pokemultidle",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Gerenciador de até 4 contas do PokeIdle em uma única janela",
   "main": "electron/main.js",
   "scripts": {
