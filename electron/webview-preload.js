@@ -58,7 +58,7 @@ function dentroDaPagina() {
       originalSend.call(jogoWs, JSON.stringify(obj));
       const tipo = obj && TIPO_PEDIDO_MERCADO[obj.t];
       if (tipo) {
-        pedidosMercado.push({ tipo, origem: origem || 'sniper', itemId: Number(obj.itemId) || 0, t: Date.now() });
+        pedidosMercado.push({ tipo, origem: origem || 'sniper', itemId: Number(obj.itemId) || 0, moeda: String(obj.moeda == null ? '' : obj.moeda), pagina: Number(obj.pagina) || 0, t: Date.now() });
         if (pedidosMercado.length > 60) pedidosMercado.splice(0, pedidosMercado.length - 60);
       }
       return true;
@@ -298,6 +298,20 @@ function dentroDaPagina() {
   // O app (painel RMT) manda pedidos de LEITURA; aqui só deixamos passar os 3 que o próprio jogo usa para mostrar o mercado.
   // Só as respostas dos pedidos feitos pelo painel RMT seguem para o app (origem 'rmt'); fechou o painel, não há mais pedidos e para sozinho.
   const PEDIDOS_RMT = { 'market.itens': 1, 'market.item': 1, 'market.especies': 1, 'market.listar': 1, 'market.historicoGlobal': 1 };
+  // Há pedido de OUTRA origem, igual a este (mesmo tipo, moeda e página), ainda sem resposta? Aí as duas respostas seriam
+  // indistinguíveis; quem chega depois espera o outro receber a resposta (no máximo ~3 s) para nunca misturar.
+  function colide(msg, origem) {
+    if (!TIPO_PEDIDO_MERCADO[msg.t]) return false;
+    const agora = Date.now();
+    const moeda = String(msg.moeda == null ? '' : msg.moeda);
+    const pagina = Number(msg.pagina) || 0;
+    return pedidosMercado.some((x) => x.tipo === TIPO_PEDIDO_MERCADO[msg.t] && x.origem !== origem && x.moeda === moeda && x.pagina === pagina
+      && (x.tipo === 'item' ? x.itemId === (Number(msg.itemId) || 0) : true) && agora - x.t < 3000);
+  }
+  function enviarSemColidir(msg, origem, tentativa) {
+    if (colide(msg, origem) && (tentativa || 0) < 12) { setTimeout(() => enviarSemColidir(msg, origem, (tentativa || 0) + 1), 250); return; }
+    enviar(msg, origem);
+  }
   function pedirMercado(msg) {
     if (!msg || typeof msg !== 'object' || !PEDIDOS_RMT[msg.t]) return;
     if (msg.t === 'market.historicoGlobal') {
@@ -309,7 +323,7 @@ function dentroDaPagina() {
       enviar(pedido, 'rmt');
       return;
     }
-    enviar(msg, 'rmt');
+    enviarSemColidir(msg, 'rmt');
   }
 
   // ---------- compra manual / abrir no jogo (menu de clique do painel RMT) ----------
@@ -473,7 +487,15 @@ function dentroDaPagina() {
     const agora = Date.now();
     for (let i = pedidosMercado.length - 1; i >= 0; i--) if (agora - pedidosMercado[i].t > (pedidosMercado[i].origem === 'rmt' ? VALIDADE_PEDIDO_RMT : VALIDADE_PEDIDO)) pedidosMercado.splice(i, 1);
     const itemId = tipo === 'item' ? Number(p.itemId) || 0 : 0;
-    const i = pedidosMercado.findIndex((x) => x.tipo === tipo && (!itemId || !x.itemId || x.itemId === itemId));
+    // O jogo devolve `moeda` e `pagina` do pedido: com isso a resposta do sniper (ex.: moeda '' ou outra página) nunca é entregue ao RMT
+    // (nem o contrário), mesmo que uma resposta tenha se perdido e a fila tenha desalinhado.
+    const moedaResp = p.moeda == null ? null : String(p.moeda);
+    const paginaResp = p.pagina == null ? null : (Number(p.pagina) || 0);
+    const porPagina = tipo === 'listar' || tipo === 'especies';
+    const i = pedidosMercado.findIndex((x) => x.tipo === tipo
+      && (!itemId || !x.itemId || x.itemId === itemId)
+      && (moedaResp === null || x.moeda === moedaResp)
+      && (!porPagina || paginaResp === null || x.pagina === paginaResp));
     if (i < 0) return 'jogo';
     return pedidosMercado.splice(i, 1)[0].origem;
   }
@@ -1001,9 +1023,9 @@ function dentroDaPagina() {
       setTimeout(() => {
         if (!cfg.enabled) return;
         const v = ciclo % 3;
-        if (v === 0) enviar({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' });
-        else if (v === 1) enviar({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' });
-        else enviar({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' });
+        if (v === 0) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' }, 'sniper');
+        else if (v === 1) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' }, 'sniper');
+        else enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' }, 'sniper');
       }, 700);
     }
   }, 3000);

@@ -11,6 +11,15 @@ import '../../sniper/SniperPanel/SniperPanel.css';
 import './MercadoPanel.css';
 
 const CHAVE_CENTRO = 'rmt:centralizado';
+
+// Onde o usuário estava no painel (aba, filtros, item aberto…) fica guardado em memória enquanto o app está aberto:
+// fechar e abrir o RMT volta ao mesmo lugar. Fechou o app, começa do zero. As leituras do mercado continuam só com o painel aberto.
+const memoriaRmt = {};
+function useEstadoRmt(chave, inicial) {
+  const [valor, setValor] = useState(() => (chave in memoriaRmt ? memoriaRmt[chave] : inicial));
+  memoriaRmt[chave] = valor;
+  return [valor, setValor];
+}
 const INTERVALO_MS = 3000;       // Igual o sniper; só roda com este painel aberto
 const ESCALONAR_MS = 250;        // "Todas": uma categoria por vez, sem mandar tudo no mesmo instante
 const RESPOSTA_MAX_MS = 8000;    // espera pela resposta de uma página antes de pedir de novo
@@ -453,23 +462,23 @@ function Ofertas({ oferta, dados, desde, agora, hist, onHistorico, onHistMoeda, 
 }
 
 export default function MercadoPanel({ accounts, onClose }) {
-  const [tipo, setTipo] = useState('itens');           // 'itens' | 'pokemon'
-  const [categoria, setCategoria] = useState('');      // '' = todas
-  const [busca, setBusca] = useState('');
-  const [ocultar, setOcultar] = useState(true);        // ocultar sem estoque
-  const [moedaPoke, setMoedaPoke] = useState('gold');
-  const [filtros, setFiltros] = useState(FILTROS_PADRAO);   // só shiny, P5, mega…
-  const [elementos, setElementos] = useState([]);            // tipos escolhidos
-  const [nivel, setNivel] = useState({ min: '', max: '' });
-  const [ordem, setOrdem] = useState('recentes');
-  const [criterios, setCriterios] = useState([]);           // "Filtrar por": ids na ordem de prioridade (ex.: ['iv'])
-  const [agregar, setAgregar] = useState(true);              // agrupar por espécie (desligado = lista de anúncios)
-  const [especie, setEspecie] = useState(null);              // { speciesId, nome } aberta em "Ver anúncios"
+  const [tipo, setTipo] = useEstadoRmt('tipo', 'itens');           // 'itens' | 'pokemon'
+  const [categoria, setCategoria] = useEstadoRmt('categoria', '');      // '' = todas
+  const [busca, setBusca] = useEstadoRmt('busca', '');
+  const [ocultar, setOcultar] = useEstadoRmt('ocultar', true);        // ocultar sem estoque
+  const [moedaPoke, setMoedaPoke] = useEstadoRmt('moedaPoke', 'gold');
+  const [filtros, setFiltros] = useEstadoRmt('filtros', FILTROS_PADRAO);   // só shiny, P5, mega…
+  const [elementos, setElementos] = useEstadoRmt('elementos', []);            // tipos escolhidos
+  const [nivel, setNivel] = useEstadoRmt('nivel', { min: '', max: '' });
+  const [ordem, setOrdem] = useEstadoRmt('ordem', 'recentes');
+  const [criterios, setCriterios] = useEstadoRmt('criterios', []);           // "Filtrar por": ids na ordem de prioridade (ex.: ['iv'])
+  const [agregar, setAgregar] = useEstadoRmt('agregar', true);              // agrupar por espécie (desligado = lista de anúncios)
+  const [especie, setEspecie] = useEstadoRmt('especie', null);              // { speciesId, nome } aberta em "Ver anúncios"
   const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
-  const [oferta, setOferta] = useState(null);          // { itemId, nome, icone, moeda } | null
-  const [histAberto, setHistAberto] = useState(false);   // dentro das ofertas de um item: mostra o histórico de vendas
-  const [histMoeda, setHistMoeda] = useState('');         // '' = todas | 'gold' | 'orb'
-  const [histPagina, setHistPagina] = useState(0);        // começa em 0, como no jogo
+  const [oferta, setOferta] = useEstadoRmt('oferta', null);          // { itemId, nome, icone, moeda } | null
+  const [histAberto, setHistAberto] = useEstadoRmt('histAberto', false);   // dentro das ofertas de um item: mostra o histórico de vendas
+  const [histMoeda, setHistMoeda] = useEstadoRmt('histMoeda', '');         // '' = todas | 'gold' | 'orb'
+  const [histPagina, setHistPagina] = useEstadoRmt('histPagina', 0);        // começa em 0, como no jogo
   const [histDesde, setHistDesde] = useState(0);          // só vale resposta pedida depois da última troca de página/moeda
   const [agora, setAgora] = useState(() => Date.now());
   const [desde, setDesde] = useState(0);              // só vale resposta pedida depois da última troca de filtro
@@ -570,7 +579,12 @@ export default function MercadoPanel({ accounts, onClose }) {
   }, [slotAtual, conectado, tipo, categoria, oferta, histAberto, moedaPoke, chaveCats, chaveFiltros]);
 
   // outro item (ou voltou para a lista): o histórico recomeça fechado, em todas as moedas e na página 1
-  useEffect(() => { setHistAberto(false); setHistMoeda(''); setHistPagina(0); }, [oferta?.itemId]);
+  const itemAnterior = useRef(oferta?.itemId);
+  useEffect(() => {
+    if (itemAnterior.current === oferta?.itemId) return;   // acabou de abrir o painel no mesmo item: mantém o histórico como estava
+    itemAnterior.current = oferta?.itemId;
+    setHistAberto(false); setHistMoeda(''); setHistPagina(0);
+  }, [oferta?.itemId]);
 
   // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 5 s, só enquanto esta aba estiver aberta.
   useEffect(() => {
