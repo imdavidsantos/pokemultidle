@@ -148,6 +148,14 @@ export function salvarConfig(slot, cfg) {
   avisar();
 }
 
+// Acrescenta uma regra à conta (usado pelo menu de clique do painel RMT). A regra entra ativa; o sniper só compra se a conta estiver ligada.
+export function adicionarRegra(slot, regra) {
+  const cfg = contas[slot] ?? configPadrao();
+  const nova = { id: `r${Date.now()}`, active: true, tipo: 'item', alvoNome: '', maxOuro: 0, maxGemas: 0, maxQtd: 1, infinito: false, comprados: 0, ...regra };
+  salvarConfig(slot, { ...cfg, rules: [...cfg.rules, nova] });
+  return nova;
+}
+
 export function desligarTudo() {
   contas = Object.fromEntries(Object.entries(contas).map(([s, c]) => [s, { ...c, enabled: false }]));
   persistir();

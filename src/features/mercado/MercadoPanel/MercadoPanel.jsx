@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDismiss from '../../../shared/hooks/useDismiss';
+import MenuAnuncio from './MenuAnuncio';
 import { useSniperStatus } from '../../sniper/sniperStore';
 import { pedirMercado, useMercado, useMercadoTodos } from '../mercadoStore';
 import {
@@ -130,7 +131,7 @@ function Nota({ nota }) {
 }
 
 // Um anúncio de Pokémon: em cima nome, nível, P, nota, vendedor e preço; embaixo só IVs, quality, IV total e tipos.
-function LinhaPokemon({ l, moeda, agora }) {
+function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const c = l.campos || {};
   const nome = buscar(c, ['nome', 'pokemonNome']) ?? '?';
   const nivel = buscar(c, ['level', 'nivel']);
@@ -144,7 +145,18 @@ function LinhaPokemon({ l, moeda, agora }) {
   const tipos = String(buscar(c, ['tipos']) ?? '').split(',').map((t) => t.trim()).filter(Boolean);
   const faixa = nota != null ? faixaNota(nota) : null;
   return (
-    <div className="merc__poke" style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}>
+    <div
+      className="merc__poke merc__poke--clicavel"
+      style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}
+      role="button"
+      tabIndex={0}
+      title="Clique para comprar, configurar o sniper ou abrir no jogo"
+      onClick={() => onEscolher?.({
+        tipo: 'pokemon', anuncioId: l.id, nome, speciesId: buscar(c, ['speciesId']) ?? null,
+        preco: l.preco, moeda: l.moeda || moeda, qtd: l.qtd || 1, compravelEm: l.compravelEm,
+      })}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}
+    >
       <div className="merc__poke-topo">
         <b className="merc__poke-nome">{shiny && <span className="merc__shiny">★</span>}{nome}</b>
         {nivel != null && <span className="merc__chip">Nv {Number(nivel).toLocaleString('pt-BR')}</span>}
@@ -207,7 +219,7 @@ function FiltrarPor({ valor, onChange }) {
   );
 }
 
-function Ofertas({ oferta, dados, desde, agora, onTrocarMoeda, onVoltar }) {
+function Ofertas({ oferta, dados, desde, agora, onTrocarMoeda, onVoltar, onEscolher }) {
   const linhas = dados && dados.itemId === oferta.itemId && dados.em >= desde ? dados.linhas : null;
   return (
     <div className="merc__ofertas-vista">
@@ -233,7 +245,18 @@ function Ofertas({ oferta, dados, desde, agora, onTrocarMoeda, onVoltar }) {
             const lib = textoLiberacao(l.compravelEm, agora);
             const det = [l.ficha?.numero != null ? `#${l.ficha.numero}` : '', l.ficha?.casaRaridade || '', lib].filter(Boolean).join(' · ');
             return (
-              <div key={l.id} className="merc__linha" role="row">
+              <div
+                key={l.id}
+                className="merc__linha merc__linha--clicavel"
+                role="row"
+                tabIndex={0}
+                title="Clique para comprar, configurar o sniper ou abrir no jogo"
+                onClick={() => onEscolher?.({
+                  tipo: 'item', anuncioId: l.id, nome: oferta.nome, itemId: oferta.itemId,
+                  preco: l.preco, moeda: l.moeda || oferta.moeda, qtd: l.qtd, compravelEm: l.compravelEm,
+                })}
+                onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}
+              >
                 <span title={l.vendedor}>{l.vendedor}</span>
                 <span>{Number(l.qtd).toLocaleString('pt-BR')}</span>
                 <b>{oferta.moeda === 'orb' ? <Gema /> : <Ouro />}{fmtPreco(l.preco, oferta.moeda)}</b>
@@ -260,6 +283,7 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [criterios, setCriterios] = useState([]);           // "Filtrar por": ids na ordem de prioridade (ex.: ['iv'])
   const [agregar, setAgregar] = useState(true);              // agrupar por espécie (desligado = lista de anúncios)
   const [especie, setEspecie] = useState(null);              // { speciesId, nome } aberta em "Ver anúncios"
+  const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
   const [oferta, setOferta] = useState(null);          // { itemId, nome, icone, moeda } | null
   const [agora, setAgora] = useState(() => Date.now());
   const [desde, setDesde] = useState(0);              // só vale resposta pedida depois da última troca de filtro
@@ -506,6 +530,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                     agora={agora}
                     onTrocarMoeda={(m) => setOferta((o) => ({ ...o, moeda: m }))}
                     onVoltar={() => setOferta(null)}
+                    onEscolher={setMenu}
                   />
                 )}
 
@@ -546,7 +571,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                         {anuncios === null && <p className="sniper__vazio">{!conectado ? 'Sem conexão com o jogo.' : semResposta ? 'Nenhum Pokémon encontrado com esses filtros.' : 'Carregando anúncios…'}</p>}
                         {anuncios && anuncios.length === 0 && <p className="sniper__vazio">Nenhum Pokémon encontrado com esses filtros.</p>}
                         <div className="merc__lista">
-                          {(anuncios || []).slice(0, mostrando).map((l) => <LinhaPokemon key={l.id} l={l} moeda={moedaPoke} agora={agora} />)}
+                          {(anuncios || []).slice(0, mostrando).map((l) => <LinhaPokemon key={l.id} l={l} moeda={moedaPoke} agora={agora} onEscolher={setMenu} />)}
                         </div>
                         {anuncios && anuncios.length > mostrando && (
                           <button type="button" className="sniper__btn" onClick={() => setMostrando((n) => n + BLOCO_ANUNCIOS)}>
@@ -570,6 +595,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           </>
         )}
       </div>
+      {menu && <MenuAnuncio alvo={menu} contas={accounts} agora={agora} onFechar={() => setMenu(null)} />}
     </>
   );
 }

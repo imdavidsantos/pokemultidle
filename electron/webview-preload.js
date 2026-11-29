@@ -302,6 +302,76 @@ function dentroDaPagina() {
     if (!msg || typeof msg !== 'object' || !PEDIDOS_RMT[msg.t]) return;
     enviar(msg, 'rmt');
   }
+
+  // ---------- compra manual / abrir no jogo (menu de clique do painel RMT) ----------
+  // Compra UM anúncio escolhido pelo usuário (mesma mensagem que o sniper usa). Uma por vez; responde ao app com 'mercadoResposta'.
+  let manualPendente = null;   // { reqId, timer }
+  const responderApp = (reqId, dados) => emitir('mercadoResposta', Object.assign({ reqId }, dados));
+  function confirmarManual(descricao) {
+    if (!manualPendente) return;
+    const { reqId, timer } = manualPendente;
+    clearTimeout(timer);
+    manualPendente = null;
+    responderApp(reqId, { ok: true, detalhe: descricao || 'compra confirmada pelo servidor' });
+  }
+  function comprarManual(d) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const id = Math.floor(Number(d.id));
+    const qtd = Math.floor(Number(d.qtd));
+    const preco = Number(d.preco);
+    const moedaRaw = String(d.moeda || '').toLowerCase();
+    if (!(id > 0) || !(qtd >= 1) || qtd > 1000000 || !(preco > 0)) return responderApp(reqId, { ok: false, erro: 'Anúncio, quantidade ou preço inválidos.' });
+    if (!ehOuro(moedaRaw) && !ehGema(moedaRaw)) return responderApp(reqId, { ok: false, erro: 'Moeda inválida.' });
+    if (manualPendente) return responderApp(reqId, { ok: false, erro: 'Já existe uma compra em andamento nesta conta.' });
+    manualPendente = {
+      reqId,
+      // sem confirmação do jogo: considera enviado e avisa (o usuário confere o saldo/estoque)
+      timer: setTimeout(() => {
+        manualPendente = null;
+        responderApp(reqId, { ok: true, semConfirmacao: true });
+      }, 5000),
+    };
+    if (!enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw })) {
+      clearTimeout(manualPendente.timer);
+      manualPendente = null;
+      responderApp(reqId, { ok: false, erro: 'Sem conexão com o jogo.' });
+    }
+  }
+
+  // Abre o market da comunidade no jogo e tenta achar o anúncio (card com o botão de favorito data-fav=<id>) na lista que o jogo mostra.
+  async function abrirNoJogo(d) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const id = String(Math.floor(Number(d.id)));
+    if (!/^\d+$/.test(id)) return responderApp(reqId, { ok: false, erro: 'Anúncio inválido.' });
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const visivel = (el) => !!el && el.getClientRects().length > 0;
+    const achar = () => {
+      const fav = document.querySelector('#cm-lista button.cm-fav[data-fav="' + id + '"]') || document.querySelector('button.cm-fav[data-fav="' + id + '"]');
+      return fav ? (fav.closest('.cm-card') || fav) : null;
+    };
+    try {
+      let card = achar();
+      if (!card) {
+        const lista = () => document.querySelector('#cm-lista');
+        if (!visivel(lista())) {
+          const abrir = document.querySelector('nav.menu-topo button[data-modal="community"]');
+          if (!abrir) return responderApp(reqId, { ok: false, erro: 'Botão do market RMT não encontrado no jogo.' });
+          abrir.click();
+        }
+        for (let i = 0; i < 40 && !card; i++) { await espera(100); card = achar(); }
+      }
+      if (!card) return responderApp(reqId, { ok: false, erro: 'Abri o market RMT no jogo, mas esse anúncio não está na lista que ele mostra (só aparece a página/filtro atual do jogo).' });
+      card.scrollIntoView({ block: 'center' });
+      const alvo = card.querySelector('.cm-arte') || card;
+      alvo.click();
+      responderApp(reqId, { ok: true });
+    } catch (err) {
+      responderApp(reqId, { ok: false, erro: String((err && err.message) || err) });
+    }
+  }
+
   // Descobre de quem é uma resposta "market": 'rmt', 'sniper' ou 'jogo' (pacote que ninguém pediu, ex.: a própria tela do jogo).
   function origemDaResposta(p) {
     const aba = String(p.aba || '');
@@ -447,7 +517,7 @@ function dentroDaPagina() {
 
     if (p.t === 'batalha' && Array.isArray(p.ev)) {
       for (const e of p.ev) {
-        if (e && String(e.k || e.t || '') === 'marketComprado') confirmar(e.descricao);
+        if (e && String(e.k || e.t || '') === 'marketComprado') { confirmar(e.descricao); confirmarManual(e.descricao); }
       }
     }
 
@@ -730,6 +800,8 @@ function dentroDaPagina() {
     if (d && d.source === 'PM_APP' && d.tipo === 'config') aplicarConfig(d.cfg);
     if (d && d.source === 'PM_APP' && d.tipo === 'loja') comprarLoja(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'pedir') pedirMercado(d.msg);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'comprar') comprarManual(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
   });
 
   // ---------- ícones vistos na tela do jogo ----------

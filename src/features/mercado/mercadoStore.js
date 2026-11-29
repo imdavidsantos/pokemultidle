@@ -34,12 +34,41 @@ function juntarPagina(atual, dados, itens, em) {
   };
 }
 
+// Pedidos que esperam resposta do jogo (comprar / abrir): reqId -> { resolve, reject, timer }
+const pendentes = new Map();
+let seqPedido = 0;
+
+function pedirComResposta(slot, acao, dados, limiteMs) {
+  return new Promise((resolve, reject) => {
+    const enviar = enviadores[slot];
+    if (!enviar) { reject(new Error('A conta ainda não está pronta (o jogo não carregou).')); return; }
+    const reqId = `${slot}-${Date.now()}-${++seqPedido}`;
+    const timer = setTimeout(() => { pendentes.delete(reqId); reject(new Error('O jogo não respondeu.')); }, limiteMs);
+    pendentes.set(reqId, { resolve, reject, timer });
+    try { enviar({ acao, reqId, ...dados }); } catch (err) { clearTimeout(timer); pendentes.delete(reqId); reject(err); }
+  });
+}
+
+// Compra o anúncio `id` na conta `slot`. Resolve { semConfirmacao?, detalhe? } ou rejeita com o motivo.
+export const comprarAnuncio = (slot, { id, qtd, preco, moeda }) => pedirComResposta(slot, 'comprar', { id, qtd, preco, moeda }, 9000);
+// Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.
+export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 8000);
+
 const atualizar = (slot, fn) => store.set((s) => ({ ...s, [slot]: fn(s[slot] || VAZIO) }));
 
 // Chamado pelo GameView com cada evento que vem do jogo: { tipo, dados }
 export function registrarMercado(slot, ev) {
   const { tipo, dados = {} } = ev || {};
   const em = Date.now();
+  if (tipo === 'mercadoResposta') {
+    const pedido = pendentes.get(dados.reqId);
+    if (pedido) {
+      clearTimeout(pedido.timer);
+      pendentes.delete(dados.reqId);
+      if (dados.ok) pedido.resolve(dados); else pedido.reject(new Error(dados.erro || 'O jogo recusou.'));
+    }
+    return;
+  }
   if (tipo === 'mercadoCatalogo') {
     atualizar(slot, (m) => ({ ...m, catalogo: dados.itens || [] }));
   } else if (tipo === 'mercadoItens') {
