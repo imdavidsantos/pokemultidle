@@ -49,6 +49,7 @@ function dentroDaPagina() {
   // Assim a resposta do sniper não vai para a aba RMT e a resposta do RMT não vai para o sniper.
   const TIPO_PEDIDO_MERCADO = { 'market.itens': 'itens', 'market.item': 'item', 'market.especies': 'especies', 'market.listar': 'listar' };
   const VALIDADE_PEDIDO = 6000;           // pedido sem resposta depois disso é descartado (resposta perdida não desalinha a fila)
+  const VALIDADE_PEDIDO_RMT = 20000;      // o painel RMT pede uma página por vez e o servidor demora: espera mais pela resposta
   const pedidosMercado = [];              // { tipo, origem, itemId, t }
 
   function enviar(obj, origem) {
@@ -311,7 +312,7 @@ function dentroDaPagina() {
     else if (!aba.startsWith('historico') && aba !== 'meus' && aba !== 'cancelado' && (Array.isArray(p.anuncios) || Array.isArray(p.linhas))) tipo = 'listar';
     if (!tipo) return 'jogo';
     const agora = Date.now();
-    for (let i = pedidosMercado.length - 1; i >= 0; i--) if (agora - pedidosMercado[i].t > VALIDADE_PEDIDO) pedidosMercado.splice(i, 1);
+    for (let i = pedidosMercado.length - 1; i >= 0; i--) if (agora - pedidosMercado[i].t > (pedidosMercado[i].origem === 'rmt' ? VALIDADE_PEDIDO_RMT : VALIDADE_PEDIDO)) pedidosMercado.splice(i, 1);
     const itemId = tipo === 'item' ? Number(p.itemId) || 0 : 0;
     const i = pedidosMercado.findIndex((x) => x.tipo === tipo && (!itemId || !x.itemId || x.itemId === itemId));
     if (i < 0) return 'jogo';
@@ -359,6 +360,7 @@ function dentroDaPagina() {
       {
         emitir('mercadoEspecies', {
           moeda: String(p.moeda || ''),
+          pagina: Number(p.pagina) || 0, total: Number(p.total) || 0, porPagina: Number(p.porPagina) || 0,
           lista: lista.map((e) => ({
             speciesId: e.speciesId, nome: e.nome, anuncios: e.anuncios, shinys: e.shinys, minGold: e.minGold, minOrb: e.minOrb,
             temP5: !!e.temP5, temTmElemental: !!e.temTmElemental, temTmAoe: !!e.temTmAoe, tipos: Array.isArray(e.tipos) ? e.tipos : [],
@@ -371,6 +373,7 @@ function dentroDaPagina() {
       if (bruto.length || Array.isArray(p.linhas)) {
         emitir('mercadoPokemons', {
           moeda: String(p.moeda || ''),
+          pagina: Number(p.pagina) || 0, total: Number(p.total) || 0, porPagina: Number(p.porPagina) || 0,
           linhas: bruto.slice(0, 150).map((l) => ({
             id: l.id, vendedor: l.vendedor, preco: l.preco, moeda: l.moeda, qtd: l.qtd, compravelEm: l.compravelEm,
             campos: achatar(l, '', 0, {}),

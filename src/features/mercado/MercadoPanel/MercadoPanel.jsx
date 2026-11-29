@@ -12,6 +12,32 @@ import './MercadoPanel.css';
 const CHAVE_CENTRO = 'rmt:centralizado';
 const INTERVALO_MS = 3000;       // Igual o sniper; só roda com este painel aberto
 const ESCALONAR_MS = 250;        // "Todas": uma categoria por vez, sem mandar tudo no mesmo instante
+const RESPOSTA_MAX_MS = 8000;    // espera pela resposta de uma página antes de pedir de novo
+const MAX_PAGINAS = 200;         // trava de segurança no pedido de páginas (200 × 24 = 4.800 itens)
+const BLOCO_ANUNCIOS = 100;      // a lista de anúncios aparece em blocos (botão "Mostrar mais") para não pesar
+
+// Junta as páginas de uma resposta que ainda valem (pedidas depois da última troca de filtro e recentes). Tira repetidos (a lista anda enquanto lê).
+function juntarPaginas(d, desde, agora, chave) {
+  if (!d) return null;
+  const nPag = d.porPagina > 0 && d.total > 0 ? Math.min(MAX_PAGINAS, Math.ceil(d.total / d.porPagina)) : 1;
+  const validade = 30000 + nPag * 3000;   // uma volta completa pode demorar (o servidor responde uma página por vez)
+  const vale = (pg) => pg && pg.em >= desde && agora - pg.em <= validade;
+  if (!vale(d.paginas[0])) return null;
+  const vistos = new Set();
+  const itens = [];
+  let carregadas = 0;
+  for (let i = 0; i < nPag; i++) {
+    const pg = d.paginas[i];
+    if (!vale(pg)) continue;
+    carregadas++;
+    for (const x of pg.itens) {
+      const k = x[chave];
+      if (k != null) { if (vistos.has(k)) continue; vistos.add(k); }
+      itens.push(x);
+    }
+  }
+  return { itens, nPag, carregadas, total: d.total };
+}
 
 // Mesmo pedido que o próprio jogo manda ao abrir a aba Pokemon (a lista sai do catálogo de espécies do servidor)
 const PEDIDO_ESPECIES = {
@@ -270,26 +296,56 @@ export default function MercadoPanel({ accounts, onClose }) {
   }, []);
 
   // Leitura: ao abrir/mudar de filtro pede na hora e depois a cada 3 s, só enquanto este painel estiver aberto.
+  // Pokémon: o servidor responde uma página por vez e devagar, então pede UMA página, espera a resposta (tenta de novo se não vier)
+  // e só então pede a próxima, até a última; depois recomeça. O sniper não passa por aqui (só página 0).
   const chaveCats = categorias.join('|');
   const chaveFiltros = JSON.stringify([filtros, elementos, nivelAplicado, ordem, criterios, agregar, especie?.speciesId ?? null, agregar && !especie ? '' : buscaAplicada]);
+  const mercRef = useRef(merc);
+  useEffect(() => { mercRef.current = merc; });   // o laço de páginas lê o que já chegou sem recriar o efeito
   useEffect(() => {
     if (!slotAtual || !conectado) return undefined;
     const timers = [];
+    let parar = false;
     setDesde(Date.now());
+
+    if (!oferta && tipo === 'pokemon') {
+      const f = { ...filtros, elementos, tiposUnidos: true, nivelMin: nivelAplicado.min, nivelMax: nivelAplicado.max };
+      const anuncios = !!especie || !agregar;
+      const chave = anuncios ? 'pokemons' : 'especies';
+      const msgBase = anuncios
+        ? {   // anúncios de verdade (mesmo pedido que o sniper usa), acrescido dos filtros
+          ...f, t: 'market.listar', tipo: 'pokemon', ordem, criterios, moeda: moedaPoke, elemento: elementos[0] || '',
+          busca: especie ? especie.nome : buscaAplicada, speciesId: especie ? especie.speciesId : undefined,
+        }
+        : { ...PEDIDO_ESPECIES, ...f, ordem, criterios, moeda: moedaPoke };
+      const esperar = (ms) => new Promise((ok) => timers.push(setTimeout(ok, ms)));
+      const respondeu = (pagina, depois) => (mercRef.current[chave]?.paginas?.[pagina]?.em ?? 0) >= depois;
+      (async () => {
+        while (!parar) {
+          let n = 1;
+          for (let pagina = 0; pagina < n && !parar; pagina++) {
+            let ok = false;
+            for (let tentativa = 0; tentativa < 3 && !ok && !parar; tentativa++) {
+              const t0 = Date.now();
+              pedirMercado(slotAtual, { ...msgBase, pagina });
+              while (!parar && Date.now() - t0 < RESPOSTA_MAX_MS && !respondeu(pagina, t0)) await esperar(100);
+              ok = respondeu(pagina, t0);
+            }
+            if (ok) {
+              const d = mercRef.current[chave];
+              n = d.porPagina > 0 && d.total > 0 ? Math.min(MAX_PAGINAS, Math.ceil(d.total / d.porPagina)) : 1;
+            }
+            await esperar(ESCALONAR_MS);
+          }
+          await esperar(INTERVALO_MS);
+        }
+      })();
+      return () => { parar = true; timers.forEach(clearTimeout); };
+    }
+
     const pedir = () => {
       if (oferta) {
         pedirMercado(slotAtual, { t: 'market.item', itemId: oferta.itemId, moeda: oferta.moeda });
-      } else if (tipo === 'pokemon') {
-        const f = { ...filtros, elementos, tiposUnidos: true, nivelMin: nivelAplicado.min, nivelMax: nivelAplicado.max };
-        if (especie || !agregar) {
-          // anúncios de verdade (mesmo pedido que o sniper usa), acrescido dos filtros
-          pedirMercado(slotAtual, {
-            ...f, t: 'market.listar', tipo: 'pokemon', ordem, criterios, moeda: moedaPoke, elemento: elementos[0] || '',
-            busca: especie ? especie.nome : buscaAplicada, speciesId: especie ? especie.speciesId : undefined,
-          });
-        } else {
-          pedirMercado(slotAtual, { ...PEDIDO_ESPECIES, ...f, ordem, criterios, moeda: moedaPoke });
-        }
       } else {
         const lista = categoria ? [categoria] : (categorias.length ? categorias : ['']);
         lista.forEach((cat, i) => {
@@ -311,21 +367,22 @@ export default function MercadoPanel({ accounts, onClose }) {
       .filter((i) => (!ocultar || i.lin) && (!q || norm(i.nome).includes(q)));
   }, [merc.catalogo, merc.resumo, categoria, busca, ocultar, agora]);
 
+  const especiesJuntas = useMemo(() => juntarPaginas(merc.especies, desde, agora, 'speciesId'), [merc.especies, desde, agora]);
   const especies = useMemo(() => {
-    const e = merc.especies;
-    if (!e || e.em < desde || agora - e.em > 12000) return null;
+    if (!especiesJuntas) return null;
     const q = norm(busca);
-    return e.lista.filter((x) => !q || norm(x.nome).includes(q));
-  }, [merc.especies, desde, busca, agora]);
+    return especiesJuntas.itens.filter((x) => !q || norm(x.nome).includes(q));
+  }, [especiesJuntas, busca]);
 
   // Sem resposta útil 5 s depois de pedir = o jogo não achou nada nesse filtro (ele nem sempre manda a lista vazia): avisa em vez de ficar "Carregando"
   const semResposta = agora - desde > 5000;
   const mostraAnuncios = tipo === 'pokemon' && (!!especie || !agregar);
+  const anunciosJuntos = useMemo(() => juntarPaginas(merc.pokemons, desde, agora, 'id'), [merc.pokemons, desde, agora]);
   const anuncios = useMemo(() => {
-    const d = merc.pokemons;
-    if (!d || d.em < desde || agora - d.em > 12000) return null;
+    const d = anunciosJuntos;
+    if (!d) return null;
     const q = norm(busca);
-    const lista = d.linhas.filter((l) => {
+    const lista = d.itens.filter((l) => {
       const c = l.campos || {};
       const nm = buscar(c, ['nome', 'pokemonNome']);
       if (especie) {                      // só a espécie aberta (também descarta respostas de outro pedido, como as do sniper)
@@ -344,7 +401,12 @@ export default function MercadoPanel({ accounts, onClose }) {
     if (ordem === 'caros') return [...lista].sort((a, b) => (Number(b.preco) || 0) - (Number(a.preco) || 0));
     if (ordem === 'baratos') return [...lista].sort((a, b) => (Number(a.preco) || 0) - (Number(b.preco) || 0));
     return lista;
-  }, [merc.pokemons, desde, busca, especie, nivelAplicado, ordem, criterios, agora]);
+  }, [anunciosJuntos, busca, especie, nivelAplicado, ordem, criterios]);
+
+  // quantas páginas a lista atual tem e quantas já chegaram
+  const juntas = mostraAnuncios ? anunciosJuntos : especiesJuntas;
+  const [mostrando, setMostrando] = useState(BLOCO_ANUNCIOS);   // anúncios visíveis (cresce com "Mostrar mais")
+  useEffect(() => { setMostrando(BLOCO_ANUNCIOS); }, [chaveFiltros]);
 
   const ultimaAtualizacao = oferta ? merc.ofertas?.em : tipo === 'pokemon' ? (mostraAnuncios ? merc.pokemons?.em : merc.especies?.em)
     : Math.max(0, ...itens.map((i) => i.lin?.em || 0)) || null;
@@ -377,7 +439,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           <>
             <div className="merc__topo">
               {conectado
-                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>Lendo da {conta?.name} · atualiza a cada 3 s · {textoIdade(ultimaAtualizacao, agora)}</span></div>
+                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>Lendo da {conta?.name} · atualiza a cada 3 s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
                 : <div className="sniper__status">Esta conta ainda não está conectada ao jogo. Faça login nela para ler o mercado.</div>}
               <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
             </div>
@@ -464,7 +526,9 @@ export default function MercadoPanel({ accounts, onClose }) {
                     <div className="merc__barra">
                       {especie
                         ? <button type="button" className="sniper__btn" onClick={() => setEspecie(null)}>← Voltar</button>
-                        : <span className="merc__contagem">{mostraAnuncios ? (anuncios ? `${anuncios.length} anúncio(s)` : '') : (especies ? `${especies.length} espécie(s)` : '')}</span>}
+                        : <span className="merc__contagem">{mostraAnuncios
+            ? (anuncios ? `${anuncios.length.toLocaleString('pt-BR')} anúncio(s)${anunciosJuntos?.total > anuncios.length ? ` de ${anunciosJuntos.total.toLocaleString('pt-BR')}` : ''}${anunciosJuntos && anunciosJuntos.itens.length > anuncios.length ? ` · ${anunciosJuntos.itens.length - anuncios.length} ocultos pelos filtros` : ''}` : '')
+            : (especies ? `${especies.length.toLocaleString('pt-BR')} espécie(s)${especiesJuntas?.total > especies.length && !busca ? ` de ${especiesJuntas.total.toLocaleString('pt-BR')}` : ''}` : '')}</span>}
                       {especie && <b className="merc__barra-nome">{especie.nome}</b>}
                       <div className="merc__ordenacao">
                         <FiltrarPor valor={criterios} onChange={setCriterios} />
@@ -482,8 +546,13 @@ export default function MercadoPanel({ accounts, onClose }) {
                         {anuncios === null && <p className="sniper__vazio">{!conectado ? 'Sem conexão com o jogo.' : semResposta ? 'Nenhum Pokémon encontrado com esses filtros.' : 'Carregando anúncios…'}</p>}
                         {anuncios && anuncios.length === 0 && <p className="sniper__vazio">Nenhum Pokémon encontrado com esses filtros.</p>}
                         <div className="merc__lista">
-                          {(anuncios || []).map((l) => <LinhaPokemon key={l.id} l={l} moeda={moedaPoke} agora={agora} />)}
+                          {(anuncios || []).slice(0, mostrando).map((l) => <LinhaPokemon key={l.id} l={l} moeda={moedaPoke} agora={agora} />)}
                         </div>
+                        {anuncios && anuncios.length > mostrando && (
+                          <button type="button" className="sniper__btn" onClick={() => setMostrando((n) => n + BLOCO_ANUNCIOS)}>
+                            Mostrar mais ({(anuncios.length - mostrando).toLocaleString('pt-BR')} restantes)
+                          </button>
+                        )}
                       </>
                     ) : (
                       <>
