@@ -1,5 +1,6 @@
 import { createStore } from '../../shared/createStore';
 import { lerCachePrecos } from './utils/precos';
+import { lerJson, gravarJson } from '../../shared/storage';
 
 // Inventário de cada conta, lido dos pacotes do jogo (estado.items / estado.balls) pelo webview-preload.
 // Não depende da tela em que a conta está: o jogo manda esses dados sozinho.
@@ -34,6 +35,48 @@ export function registrarInventario(slot, d) {
       },
     };
   });
+}
+
+// ---------- itens já vistos ----------
+// O jogo só manda o que você TEM: quando um item zera, ele some do inventário e, sem isso, sumiria também da lista
+// do reabastecimento (e o automático nunca mais compraria). Por isso guardamos, por conta, tudo o que já foi visto
+// (nome, ícone, preço, grupo) e, quando o item some do inventário, ele volta à lista com qtd 0.
+const CHAVE_VISTOS = 'pokemultidle-itens-vistos-v1';
+let vistosMem = null;   // { [slot]: { [id]: { id, nome, icone, preco, moeda, compravel, grupo } } }
+
+const lerVistos = () => {
+  if (!vistosMem) {
+    const salvo = lerJson(CHAVE_VISTOS);
+    vistosMem = salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
+  }
+  return vistosMem;
+};
+
+// Junta o que já se sabia com o que chegou agora, sem perder informação boa (preço/grupo) quando a leitura nova vem sem ela.
+const mesclarVisto = (ant, novo) => ({
+  ...ant,
+  ...novo,
+  icone: novo.icone ?? ant?.icone ?? null,
+  preco: novo.preco ?? ant?.preco ?? null,
+  grupo: novo.grupo ?? ant?.grupo ?? null,
+  compravel: novo.compravel || ant?.compravel || false,
+});
+
+function lembrarVistos(slot, lista) {
+  const todos = lerVistos();
+  const doSlot = todos[slot] || {};
+  const novoSlot = { ...doSlot };
+  let mudou = false;
+  for (const { qtd, ...info } of lista) {   // eslint-disable-line no-unused-vars
+    if (info.nome && /^(Item|Ball) #/.test(info.nome)) continue;   // sem nome real ainda: espera chegar o nome
+    const junto = mesclarVisto(doSlot[info.id], info);
+    if (JSON.stringify(junto) !== JSON.stringify(doSlot[info.id])) { novoSlot[info.id] = junto; mudou = true; }
+  }
+  if (mudou) {
+    vistosMem = { ...todos, [slot]: novoSlot };
+    gravarJson(CHAVE_VISTOS, vistosMem);
+  }
+  return novoSlot;
 }
 
 export const lerInventario = (slot) => store.get()[slot] || null;
@@ -76,6 +119,27 @@ export function listarDoSocket(slot) {
       preco: p?.unit ?? null,
       moeda: p?.moeda ?? 'ouro',
       compravel: p?.unit != null || grupo != null,
+      grupo,
+    });
+  }
+
+  // itens que já foram vistos mas não estão mais no inventário (zerou): voltam com qtd 0 para o reabastecimento comprar de novo
+  const vistos = lembrarVistos(slot, lista);
+  const naLista = new Set(lista.map((i) => i.id));
+  for (const [id, v] of Object.entries(vistos)) {
+    if (naLista.has(id)) continue;
+    const p = id.startsWith('i') ? precos[id] : null;   // preço atualizado do market, se houver
+    const num = Number(id.slice(1));
+    const grupo = id.startsWith('i')
+      ? (inv.auto.revive.includes(num) ? 'revive' : inv.auto.potion.includes(num) ? 'potion' : v.grupo ?? null)
+      : v.grupo ?? null;
+    const preco = p?.unit ?? v.preco ?? null;
+    lista.push({
+      ...v,
+      qtd: 0,
+      preco,
+      moeda: p?.moeda ?? v.moeda ?? 'ouro',
+      compravel: v.compravel || grupo != null,
       grupo,
     });
   }
