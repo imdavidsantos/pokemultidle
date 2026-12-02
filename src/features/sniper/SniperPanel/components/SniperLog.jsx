@@ -6,10 +6,10 @@ const CLASSE = {
   SIMULADO: 'sim',
   PERDIDO: 'warn',
   SALDO_INSUFICIENTE: 'warn',
+  DEVAGAR: 'warn',
   SEM_CONEXAO: 'erro',
 };
 
-// Status que são só ruído interno: não aparecem no registro.
 const OCULTOS = new Set(['REFORCO', 'DISPARADO']);
 
 const MOEDA = { gold: 'ouro', orb: 'gemas', orbs: 'gemas' };

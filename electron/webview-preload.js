@@ -65,6 +65,26 @@ function dentroDaPagina() {
     } catch (_) { return false; }
   }
 
+  // ---------- limite de mensagens ("Devagar aí") ----------
+  // Quando o jogo reclama de mensagens demais, ele passa a ignorar pedidos, inclusive as COMPRAS do sniper.
+  // Então, ao ver o aviso, as VARREDURAS (market.itens / listar / item) pausam e deixam a conexão livre; compras nunca são seguradas.
+  // A pausa começa curta e dobra se o aviso voltar logo, e zera sozinha depois de um tempo sem aviso.
+  const PAUSA_INICIAL = 5000;
+  const PAUSA_MAX = 30000;
+  const REINICIO_PAUSA = 60000;
+  let pausaAte = 0;                    // varreduras pausadas até (ms)
+  let pausaMs = 0;
+  let ultimoAviso = 0;
+  const varrendo = () => Date.now() >= pausaAte;
+  function limiteAtingido(texto) {
+    const agora = Date.now();
+    if (agora < pausaAte) return;      // o mesmo aviso costuma chegar em mais de um pacote: conta uma vez só
+    pausaMs = agora - ultimoAviso < REINICIO_PAUSA ? Math.min(pausaMs * 2, PAUSA_MAX) : PAUSA_INICIAL;
+    ultimoAviso = agora;
+    pausaAte = agora + pausaMs;
+    log('DEVAGAR', { detalhe: 'o jogo pediu para ir mais devagar: varreduras pausadas por ' + Math.round(pausaMs / 1000) + ' s (as compras continuam)', aviso: String(texto).slice(0, 120) });
+  }
+
   // ---------- leitura do WebSocket ----------
   let totalPacotes = 0;
   const tiposVistos = {};
@@ -86,6 +106,7 @@ function dentroDaPagina() {
     sock.__pmTap = true;
     sock.addEventListener('message', (ev) => {
       if (typeof ev.data !== 'string') return;
+      if (ev.data.length < 2000 && /devagar/i.test(ev.data)) limiteAtingido(ev.data);   // aviso de mensagens demais (pacote curto)
       let p;
       try { p = JSON.parse(ev.data); } catch (_) { return; }
       if (!p || typeof p !== 'object') return;
@@ -713,11 +734,25 @@ function dentroDaPagina() {
       if (!lin) { emitir('varredura', Object.assign(info, { situacao: 'fora-do-mercado' })); continue; }
       info.minOuro = Number(lin.minGold || 0);
       info.minGemas = Number(lin.minOrb || 0);
-      let moeda = null;
-      if (r.maxOuro > 0 && info.minOuro > 0 && info.minOuro <= r.maxOuro) moeda = 'gold';
-      else if (r.maxGemas > 0 && info.minGemas > 0 && info.minGemas <= r.maxGemas) moeda = 'orb';
+      // cada moeda cujo menor preço cabe no teto vira um pedido de vendedores (se as duas cabem, pede as duas:
+      // antes só pedia o ouro e as ofertas em gemas nunca eram avaliadas)
+      const moedas = [];
+      if (r.maxOuro > 0 && info.minOuro > 0 && info.minOuro <= r.maxOuro) moedas.push('gold');
+      if (r.maxGemas > 0 && info.minGemas > 0 && info.minGemas <= r.maxGemas) moedas.push('orb');
       if (!(r.maxOuro > 0) && !(r.maxGemas > 0)) info.situacao = 'sem-teto';
-      else if (moeda) { info.situacao = 'dentro'; enviar({ t: 'market.item', itemId: id, moeda }); }
+      else if (moedas.length) {
+        // pula a moeda em que o saldo conhecido não paga nem a oferta mais barata: a compra seria recusada de qualquer jeito
+        const pagaveis = moedas.filter((m) => {
+          const saldoMoeda = m === 'gold' ? saldo.gold : saldo.gemas;
+          const minimo = m === 'gold' ? info.minOuro : info.minGemas;
+          return !(saldoMoeda >= 0 && saldoMoeda < minimo);
+        });
+        if (!pagaveis.length) info.situacao = 'sem-saldo';
+        else {
+          info.situacao = 'dentro';
+          if (varrendo()) for (const m of pagaveis) enviar({ t: 'market.item', itemId: id, moeda: m });
+        }
+      }
       else info.situacao = 'acima';
       emitir('varredura', info);
     }
@@ -1012,20 +1047,28 @@ function dentroDaPagina() {
   }, 2000);
 
   // ---------- varredura do mercado (a cada 3 s, como a extensão) ----------
+  // Qual moeda as regras de Pokémon/globais usam: a lista da moeda que ninguém usa nunca resulta em compra, então não é pedida.
+  const tetosPokemon = () => {
+    const g = cfg.global || {};
+    const confs = cfg.rules.filter((r) => r.active && r.tipo === 'pokemon').concat([g.shiny, g.p5, g.nota].filter(Boolean));
+    return { ouro: confs.some((c) => Number(c.maxOuro) > 0), gemas: confs.some((c) => Number(c.maxGemas) > 0) };
+  };
   setInterval(() => {
     atualizarSaldoDaTela();
     if (!cfg.enabled || !jogoWs) return;
     ciclo++;
+    if (!varrendo()) return;   // o jogo pediu calma: sem varredura agora (ver "limite de mensagens")
     const ativas = cfg.rules.filter((r) => r.active);
     const g = cfg.global || {};
     if (ativas.some((r) => r.tipo === 'item')) enviar({ t: 'market.itens' });
     if (ativas.some((r) => r.tipo === 'pokemon') || g.shiny || g.p5 || g.nota) {
+      const teto = tetosPokemon();
       setTimeout(() => {
-        if (!cfg.enabled) return;
+        if (!cfg.enabled || !varrendo()) return;
         const v = ciclo % 3;
-        if (v === 0) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' }, 'sniper');
-        else if (v === 1) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' }, 'sniper');
-        else enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' }, 'sniper');
+        if (v === 0 && (teto.ouro || teto.gemas)) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' }, 'sniper');
+        else if (v === 1 && teto.ouro) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' }, 'sniper');
+        else if (v === 2 && teto.gemas) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' }, 'sniper');
       }, 700);
     }
   }, 3000);

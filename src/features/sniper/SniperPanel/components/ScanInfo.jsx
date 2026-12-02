@@ -16,6 +16,7 @@ export default function ScanInfo({ info, ligado }) {
     'fora-do-mercado': 'Nenhum anúncio deste item no mercado agora.',
     'sem-teto': 'Defina um teto de preço.',
     acima: `${precos} Acima do teto.`,
+    'sem-saldo': `${precos} Dentro do teto, mas o saldo não paga a oferta mais barata.`,
     dentro: `${precos} Dentro do teto, buscando vendedores.`,
   };
   const velho = Date.now() - info.t > 15000;
