@@ -125,3 +125,19 @@ export const fmtDecimal = (n, casas = 3) => Number(n).toLocaleString('pt-BR', { 
 // Cores da potência (P1 a P5), como na tela "A potência deste Pokémon" do jogo
 export const COR_POTENCIA = { 1: '#c9a8b4', 2: '#6ccb6a', 3: '#1fa6f5', 4: '#bb63ff', 5: '#ffc425' };
 export const corPotencia = (p) => COR_POTENCIA[Math.max(1, Math.min(5, Math.round(Number(p) || 1)))];
+
+
+// ---- taxa do mercado (usada em "Meus anúncios" e no popup de edição) ----
+// Ouro sempre 15%; em gemas, Pokémon pagam por faixa do preço (13% até 500, 10% até 5.000, 7,5% acima) e itens 15%.
+// A comissão é calculada sobre o total do anúncio e arredondada para cima (valor inteiro).
+// Itens também vêm com "ficha" (nome, categoria…), então o que decide é o itemId; Pokémon têm espécie/nível.
+export function ehPokemonAnuncio(l) {
+  const c = l?.campos || {};
+  if (buscar(c, ['itemId'])) return false;
+  return buscar(c, ['speciesId', 'pokemonNome', 'level', 'nivel']) != null || c.tipo === 'pokemon';
+}
+export function taxaDoAnuncio(l, bruto, gema) {
+  let pct = 0.15;
+  if (gema && ehPokemonAnuncio(l)) pct = bruto <= 500 ? 0.13 : bruto <= 5000 ? 0.10 : 0.075;
+  return { pct, taxa: Math.ceil(bruto * pct - 1e-9) };
+}

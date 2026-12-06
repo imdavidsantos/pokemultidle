@@ -74,6 +74,12 @@ export const comprarAnuncio = (slot, { id, qtd, preco, moeda, nome, tipo, itemId
 // Anuncia `qtd` unidades do item `itemId` a `preco` (por unidade) na conta `slot`. Resolve quando o jogo confirma; rejeita com o motivo em err.message.
 export const anunciarItem = (slot, { itemId, nome, qtd, preco, moeda }) =>
   pedirComResposta(slot, 'anunciar', { itemId, nome, qtd, preco, moeda }, 11000);
+// Remove (cancela) um anúncio MEU `id` na conta `slot`. Resolve quando o pedido foi enviado; rejeita com o motivo em err.message.
+export const removerAnuncio = (slot, { id, nome, tipo }) =>
+  pedirComResposta(slot, 'removerAnuncio', { id, nome, tipoAnuncio: tipo }, 11000);
+// Edita um anúncio MEU: manda os valores finais (preco, moeda). O jogo só aceita mudar preço e moeda.
+export const editarAnuncio = (slot, { id, nome, tipo, preco, moeda }) =>
+  pedirComResposta(slot, 'editarAnuncio', { id, nome, tipoAnuncio: tipo, preco, moeda }, 11000);
 // Leva o jogo da conta `slot` até a tela de anunciar do tipo `tipo` ('item' | 'pokemon' | 'diamante').
 export const abrirTelaAnunciar = (slot, tipo) => pedirComResposta(slot, 'abrirAnunciar', { tipoAnuncio: tipo }, 9000);
 // Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.

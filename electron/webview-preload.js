@@ -529,9 +529,9 @@ function dentroDaPagina() {
   }
 
   // Anunciar item (tela Anunciar do painel RMT).
-  // FALTA CAPTURAR: a mensagem que o jogo manda ao servidor ao anunciar. Quando tiver, devolva-a aqui:
-  //   ({ itemId, qtd, preco, moeda }) => ({ t: '...', ... })     (moeda: 'gold' | 'orb')
-  const montarPedidoAnunciar = null;
+  // Anunciar item (capturado no jogo): { t: 'market.criar', tipo: 'item', itemId, casaId: null, bicicletaId: null, qtd, preco, moeda, dias: null, dm: true }
+  // (moeda: 'gold' | 'orb'). `dm: true` é o valor que o jogo mandou nas capturas (item e Pokémon); `dias` vem null para item.
+  const montarPedidoAnunciar = ({ itemId, qtd, preco, moeda }) => ({ t: 'market.criar', tipo: 'item', itemId, casaId: null, bicicletaId: null, qtd, preco, moeda, dias: null, dm: true });
   function anunciarItem(d) {
     const reqId = String(d.reqId || '');
     if (!reqId) return;
@@ -543,6 +543,33 @@ function dentroDaPagina() {
     if (typeof montarPedidoAnunciar !== 'function') return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'O pedido de anunciar ainda não foi configurado (falta capturar a mensagem do jogo).' });
     if (!enviar(montarPedidoAnunciar({ itemId, qtd, preco, moeda }), 'rmt')) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Sem conexão com o jogo.' });
     responderApp(reqId, { ok: true });
+    agendarMeus(1500);   // relê meus anúncios logo depois, para o novo anúncio aparecer na lista
+  }
+
+  // Remover / editar um anúncio MEU (popup de "Meus anúncios" do painel RMT).
+  // Editar (capturado no jogo): { t: 'market.editar', id, preco, moeda }  (moeda: 'gold' | 'orb'). O jogo não manda quantidade ao editar.
+  // Remover (capturado no jogo): { t: 'market.cancelar', id }
+  const montarPedidoRemover = ({ id }) => ({ t: 'market.cancelar', id });
+  const montarPedidoEditar = ({ id, preco, moeda }) => ({ t: 'market.editar', id, preco, moeda });
+  function mudarMeuAnuncio(d, acao) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const id = Math.floor(Number(d.id));
+    if (!(id > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Anúncio inválido.' });
+    let pedido;
+    if (acao === 'remover') {
+      if (typeof montarPedidoRemover !== 'function') return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'O pedido de remover ainda não foi configurado (falta capturar a mensagem do jogo).' });
+      pedido = montarPedidoRemover({ id });
+    } else {
+      const preco = Math.floor(Number(d.preco));
+      const moeda = d.moeda === 'orb' ? 'orb' : 'gold';
+      if (!(preco > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Preço inválido.' });
+      if (typeof montarPedidoEditar !== 'function') return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'O pedido de editar ainda não foi configurado (falta capturar a mensagem do jogo).' });
+      pedido = montarPedidoEditar({ id, preco, moeda });
+    }
+    if (!enviar(pedido, 'rmt')) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Sem conexão com o jogo.' });
+    responderApp(reqId, { ok: true });
+    agendarMeus(1500);   // relê meus anúncios logo depois, para a lista refletir a mudança
   }
 
   // Leva a tela do jogo até o anúncio do tipo escolhido ('item' | 'pokemon' | 'diamante'): abre o market RMT, + Anunciar e escolhe o tipo.
@@ -1144,6 +1171,8 @@ function dentroDaPagina() {
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciar') anunciarItem(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrirAnunciar') abrirTelaAnunciar(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'removerAnuncio') mudarMeuAnuncio(d, 'remover');
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'editarAnuncio') mudarMeuAnuncio(d, 'editar');
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'meus') pedirMeus(d.pedido);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'definirMeus') definirPedidoMeus(d.pedido);
   });

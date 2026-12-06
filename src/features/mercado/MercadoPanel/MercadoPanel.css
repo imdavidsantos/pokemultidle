@@ -363,3 +363,123 @@
 .merc__linha--meus { grid-template-columns: minmax(0, 1.6fr) 70px minmax(110px, 1fr) minmax(0, 1.4fr); }
 
 .merc__topo .merc__busca { align-self: stretch; box-sizing: border-box; }
+
+
+/* =====================================================================
+   Responsividade do painel RMT
+   - o painel é um container: tudo reage à LARGURA DO PAINEL, não da janela
+   - topo: status numa linha própria, controles quebram em linhas limpas
+   - filtros: grupos (rótulo + controles) nunca se separam
+   ===================================================================== */
+.merc { container: merc / inline-size; }
+
+/* ---------- Topo ---------- */
+.merc__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.merc__topo .sniper__status { flex: 1 1 100%; min-width: 0; line-height: 1.35; }
+.merc__conta { flex-wrap: wrap; row-gap: 4px; }
+.merc__topo .merc__busca {
+  flex: 1 1 180px; width: auto; min-width: 140px; max-width: none;
+  align-self: center; min-height: 36px;
+}
+.merc__acoes-anuncio { flex: none; }
+
+/* ---------- Grupos de filtro ---------- */
+.merc__grupo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.merc__grupo > .merc__sec { margin-top: 6px; }
+.merc__lado > .merc__grupo:first-child > .merc__sec { margin-top: 0; }
+.merc__grupo .merc__preco-lim { margin-bottom: 0; }
+
+/* Painel pequeno: filtros em linhas, cada grupo inteiro numa "ilha" */
+.merc:not(.sniper--centro) .merc__lado { gap: 10px 14px; align-items: flex-start; padding: 8px 12px; }
+.merc:not(.sniper--centro) .merc__grupo { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+.merc:not(.sniper--centro) .merc__grupo > .merc__sec { margin: 0 2px 0 0; }
+.merc:not(.sniper--centro) .merc__grupo .merc__preco-lim { flex: 1 1 150px; flex-wrap: nowrap; }
+.merc:not(.sniper--centro) .merc__grupo .merc__dica { display: none; }
+.merc:not(.sniper--centro) .merc__faixa { grid-template-columns: 70px auto 70px; }
+.merc:not(.sniper--centro) .merc__tipos-grade { flex-basis: 100%; }
+.merc:not(.sniper--centro) .merc__lado { max-height: 38vh; }
+.merc:not(.sniper--centro) .merc__limpar { align-self: center; }
+
+/* ---------- Barra de ordenação / contagem ---------- */
+.merc__barra { flex-wrap: wrap; row-gap: 8px; }
+.merc__ordenacao { flex-wrap: wrap; gap: 8px 14px; }
+.merc__ordem .sniper__input { min-width: 0; max-width: 100%; }
+.merc__filtrar-menu { max-width: min(340px, calc(100vw - 32px)); }
+
+/* ---------- Anúncios de Pokémon ---------- */
+.merc__poke-topo > .merc__poke-vend { max-width: 100%; }
+
+/* ---------- Painel estreito (< 560px) ---------- */
+@container merc (max-width: 560px) {
+  .merc__conta { flex: 1 1 100%; }
+  .merc__conta .merc__seg { flex: 1 1 auto; }
+  .merc__conta-btn { flex: 1 1 0; min-width: 0; max-width: none; padding-inline: 6px; }
+  .merc__sniper:not(.merc__acoes-anuncio) { flex: 1 1 100%; justify-content: space-between; }
+  .merc__topo .merc__busca { flex-basis: 100%; }
+  .merc__acoes-anuncio { flex: 1 1 100%; }
+  .merc__acoes-anuncio .sniper__btn { flex: 1 1 0; }
+  .merc__ordenacao { margin-left: 0; width: 100%; justify-content: space-between; }
+  .merc__grade { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .merc__linha--meus { grid-template-columns: minmax(0, 1fr) auto; }
+  .merc__meus-busca { width: 100%; }
+}
+
+/* ---------- Painel médio (centralizado, janela pequena) ---------- */
+@container merc (max-width: 860px) {
+  .sniper--centro .merc__corpo { grid-template-columns: 170px minmax(0, 1fr); }
+  .merc__poke-vend { margin-left: 0; flex-basis: 100%; max-width: 100%; }
+}
+
+/* ---------- Painel largo: tudo cabe numa linha só ---------- */
+@container merc (min-width: 1000px) {
+  .merc__topo { flex-wrap: nowrap; }
+  .merc__topo .sniper__status { flex: 1 1 200px; }
+  .merc__topo .merc__busca { flex: 0 1 260px; }
+  .merc__conta, .merc__sniper { flex: none; }
+}
+
+/* ---------- Menu / diálogos em telas baixas ---------- */
+@media (max-height: 560px) {
+  .merc__lado { max-height: 34vh; }
+}
+
+/* Meus anúncios: total à venda (esquerda) | taxa (meio) | total líquido (direita) */
+.merc__meus-total--tres { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 16px; }
+.merc__tot-bloco { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+.merc__tot-bloco--taxa { justify-content: center; }
+.merc__tot-bloco--liq { justify-content: flex-end; }
+.merc__tot-bloco--liq b:not(.merc__gemas) { color: var(--text); }
+.merc__linha--meus { grid-template-columns: minmax(0, 1.6fr) 70px minmax(110px, 1fr) minmax(0, 1.4fr) minmax(110px, .8fr); }
+.merc__m-liq { justify-self: end; text-align: right; }
+.merc__linha--cab .merc__m-liq { justify-self: end; }
+@container merc (max-width: 760px) {
+  .merc__meus-total--tres { grid-template-columns: 1fr; }
+  .merc__tot-bloco--taxa, .merc__tot-bloco--liq { justify-content: flex-start; }
+}
+@container merc (max-width: 560px) {
+  .merc__linha--meus { grid-template-columns: minmax(0, 1fr) auto; }
+  .merc__linha--meus.merc__linha--cab { display: none; }
+  .merc__linha--meus .merc__m-nome { grid-column: 1; grid-row: 1; }
+  .merc__linha--meus .merc__m-liq { grid-column: 2; grid-row: 1; }
+  .merc__linha--meus .merc__m-qtd { grid-column: 1; grid-row: 2; }
+  .merc__linha--meus .merc__m-preco { grid-column: 2; grid-row: 2; justify-self: end; }
+  .merc__linha--meus .merc__m-sit { grid-column: 1 / -1; grid-row: 3; }
+}
+
+/* ---------- Popup de um dos meus anúncios (ver / editar / remover) ---------- */
+.merc__linha--meus.merc__linha--clicavel { cursor: pointer; }
+.merc__linha--meus.merc__linha--clicavel:hover, .merc__linha--meus.merc__linha--clicavel:focus-visible { background: rgba(168, 85, 247, 0.12); border-color: var(--accent); outline: none; }
+.merc__meu-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.merc__meu-info > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-width: 0; }
+.merc__meu-info span { font-size: 11px; color: var(--muted); }
+.merc__meu-info b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.merc__meu-info--liq { border-color: var(--accent) !important; }
+.merc__meu-info--larga { grid-column: 1 / -1; }
+.merc__meu-info--larga b { font-size: 12px; font-weight: 600; color: var(--muted); }
+.merc__meu-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.merc__meu-acoes .sniper__btn { min-width: 90px; }
+.merc__mudar { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.merc__mudar.is-on { border-color: var(--accent); }
+.merc__mudar-topo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.merc__mudar-topo input[disabled] + * , .merc__mudar-topo:has(input[disabled]) { opacity: .55; cursor: not-allowed; }
+.merc__mudar-prev { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-variant-numeric: tabular-nums; }

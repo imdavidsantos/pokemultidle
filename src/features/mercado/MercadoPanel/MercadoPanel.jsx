@@ -87,7 +87,7 @@ const dentroDoLimite = (min, max) => !(max > 0) || (Number(min) > 0 && Number(mi
 
 function PrecoMax({ moedas, valor, onChange }) {
   return (
-    <>
+    <div className="merc__grupo">
       <div className="merc__sec">Preço máximo</div>
       {moedas.map((m) => {
         const n = lerPreco(valor[m]);
@@ -105,7 +105,7 @@ function PrecoMax({ moedas, valor, onChange }) {
           </label>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -745,7 +745,6 @@ export default function MercadoPanel({ accounts, onClose }) {
                 ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>{vista === 'meus' ? 'Meus anúncios' : 'Lendo'} da {conta?.name} · atualiza a cada {vista === 'meus' ? 5 : 3} s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
                 : <div className="sniper__status">Esta conta ainda não está conectada ao jogo. Faça login nela para ler o mercado.</div>}
               <div className="merc__conta" title="Conta que lê o mercado para este painel. Comprar continua podendo ser feito por qualquer conta.">
-                <span className="merc__conta-rotulo">Ler da conta</span>
                 <div className="merc__seg" role="group" aria-label="Conta que lê o mercado">
                   {accounts.map((a) => (
                     <button key={a.slot} type="button" className={`merc__seg-btn merc__conta-btn ${a.slot === slotAtual ? 'is-on' : ''}`} aria-pressed={a.slot === slotAtual} title={a.name} onClick={() => setSlotLeitura(a.slot)}>{a.name}</button>
@@ -775,52 +774,66 @@ export default function MercadoPanel({ accounts, onClose }) {
 
             {vista === 'mercado' && <div className="merc__corpo">
               <aside className="merc__lado">
-                <div className="merc__sec">Tipo</div>
-                <button type="button" className={`merc__filtro ${tipo === 'pokemon' ? 'is-on' : ''}`} onClick={() => escolherTipo('pokemon')}>Pokemon</button>
-                <button type="button" className={`merc__filtro ${tipo === 'itens' ? 'is-on' : ''}`} onClick={() => escolherTipo('itens')}>Itens</button>
+                <div className="merc__grupo">
+                  <div className="merc__sec">Tipo</div>
+                  <button type="button" className={`merc__filtro ${tipo === 'pokemon' ? 'is-on' : ''}`} onClick={() => escolherTipo('pokemon')}>Pokemon</button>
+                  <button type="button" className={`merc__filtro ${tipo === 'itens' ? 'is-on' : ''}`} onClick={() => escolherTipo('itens')}>Itens</button>
+                </div>
 
                 {tipo === 'itens' && (
                   <>
+                    <div className="merc__grupo">
                     <div className="merc__sec">Categoria</div>
                     <button type="button" className={`merc__filtro ${categoria === '' ? 'is-on' : ''}`} onClick={() => { setCategoria(''); setOferta(null); }}>Todas</button>
                     {categorias.map((c) => (
                       <button key={c} type="button" className={`merc__filtro ${categoria === c ? 'is-on' : ''}`} onClick={() => { setCategoria(c); setOferta(null); }}>{rotuloCategoria(c)}</button>
                     ))}
                     <button type="button" className={`merc__filtro merc__filtro--opc ${ocultar ? 'is-on' : ''}`} aria-pressed={ocultar} onClick={() => setOcultar((o) => !o)}>Ocultar sem estoque</button>
+                    </div>
                     <PrecoMax moedas={['gold', 'orb']} valor={precoMax} onChange={setPrecoMax} />
                   </>
                 )}
 
                 {tipo === 'pokemon' && (
                   <>
+                    <div className="merc__grupo">
                     <div className="merc__sec">Moeda</div>
                     <div className="merc__duo">
                       <button type="button" className={`merc__filtro ${moedaPoke === 'gold' ? 'is-on' : ''}`} onClick={() => setMoedaPoke('gold')}>Ouro</button>
                       <button type="button" className={`merc__filtro ${moedaPoke === 'orb' ? 'is-on' : ''}`} onClick={() => setMoedaPoke('orb')}>Gemas</button>
                     </div>
+                    </div>
                     <PrecoMax moedas={[moedaPoke]} valor={precoMax} onChange={setPrecoMax} />
 
+                    <div className="merc__grupo">
                     <div className="merc__sec">Raridade</div>
                     {RARIDADE.map(([k, rot]) => (
                       <button key={k} type="button" className={`merc__filtro merc__filtro--opc ${filtros[k] ? 'is-on' : ''}`} aria-pressed={filtros[k]} onClick={() => alternar(k)}>{rot}</button>
                     ))}
+                    </div>
 
+                    <div className="merc__grupo">
                     <div className="merc__sec">Espécie</div>
                     <button type="button" className={`merc__filtro merc__filtro--opc ${agregar ? 'is-on' : ''}`} aria-pressed={agregar} onClick={() => { setAgregar((v) => !v); setEspecie(null); }}>Agregar espécies</button>
                     <button type="button" className={`merc__filtro merc__filtro--opc ${filtros.semOutland ? 'is-on' : ''}`} aria-pressed={filtros.semOutland} onClick={() => alternar('semOutland')}>Omitir Pokémon de Outland</button>
+                    </div>
 
+                    <div className="merc__grupo">
                     <div className="merc__sec">Tipo do Pokémon</div>
                     <div className="merc__tipos-grade">
                       {TIPOS_POKEMON.map((t) => (
                         <button key={t} type="button" className={`merc__tipo merc__tipo--${t.toLowerCase()} merc__tipo--btn ${elementos.includes(t) ? 'is-on' : ''}`} aria-pressed={elementos.includes(t)} onClick={() => alternarTipo(t)}>{t}</button>
                       ))}
                     </div>
+                    </div>
 
+                    <div className="merc__grupo">
                     <div className="merc__sec">Nível</div>
                     <div className="merc__faixa">
                       <input className="sniper__input" inputMode="numeric" placeholder="mín" value={nivel.min} onChange={(e) => setNivel((n) => ({ ...n, min: e.target.value.replace(/\D/g, '') }))} aria-label="Nível mínimo" />
                       <span>–</span>
                       <input className="sniper__input" inputMode="numeric" placeholder="máx" value={nivel.max} onChange={(e) => setNivel((n) => ({ ...n, max: e.target.value.replace(/\D/g, '') }))} aria-label="Nível máximo" />
+                    </div>
                     </div>
                   </>
                 )}
