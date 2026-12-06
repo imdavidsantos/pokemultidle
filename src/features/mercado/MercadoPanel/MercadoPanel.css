@@ -483,3 +483,23 @@
 .merc__mudar-topo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .merc__mudar-topo input[disabled] + * , .merc__mudar-topo:has(input[disabled]) { opacity: .55; cursor: not-allowed; }
 .merc__mudar-prev { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Vista "Vendas" (histórico de vendas desde o último zero) ---------- */
+.merc__linha--vendas { grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 1fr) minmax(90px, .6fr) minmax(110px, .8fr); }
+.merc__tabela--vendas .merc__linha--vendas.is-gema { --mc: #ec6fb2; }
+.merc__tabela--vendas .merc__linha--vendas:not(.merc__linha--cab):hover { background: rgba(168, 85, 247, 0.10); border-color: rgba(168, 85, 247, 0.4); }
+.merc__v-taxa, .merc__v-liq { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-variant-numeric: tabular-nums; }
+.merc__v-taxa { color: var(--muted); }
+.merc__zerar-conf { display: inline-flex; gap: 6px; }
+@media (max-width: 760px) {
+  .merc__linha--vendas { grid-template-columns: minmax(0, 1fr) auto; }
+  .merc__linha--vendas.merc__linha--cab { display: none; }
+  .merc__linha--vendas .merc__quando { grid-column: 1; grid-row: 2; }
+  .merc__linha--vendas .merc__item { grid-column: 1; grid-row: 1; }
+  .merc__linha--vendas .merc__v-liq { grid-column: 2; grid-row: 1; }
+  .merc__linha--vendas .merc__jog { grid-column: 1; grid-row: 3; }
+  .merc__linha--vendas .merc__v-taxa { grid-column: 2; grid-row: 2; }
+}
+.merc__corpo--meus .merc__conteudo { display: grid; gap: 22px; align-content: start; }
+.merc__vendas { padding-top: 16px; border-top: 1px solid var(--line); }
+.merc__vendas-titulo { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }

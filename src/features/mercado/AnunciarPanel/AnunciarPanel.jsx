@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { listarDoSocket, useInventario } from '../../restock/inventarioStore';
 import { ITENS_MERCADO } from '../../sniper/itensMercado';
-import { abrirTelaAnunciar, anunciarItem, useMercado } from '../mercadoStore';
+import { abrirTelaAnunciar, anunciarItem, anunciarPokemon, pedirMercado, useMercado } from '../mercadoStore';
 import { adicionarRegraVenda, atualizarRegraVenda, removerRegraVenda, useVendaAuto } from '../vendaAutoStore';
-import { fmtOuro, fmtPreco, norm, textoIdade } from '../mercadoUtils';
+import { analisarPrecos, BANDAS_NOTA, buscar, corPotencia, faixaNota, fmtDecimal, fmtOuro, fmtPreco, norm, taxaDoAnuncio, textoIdade, textoLiberacao } from '../mercadoUtils';
+import ConfirmarAnuncio from '../ConfirmarAnuncio';
 import './AnunciarPanel.css';
 
 const Ouro = () => <span className="merc__moeda merc__moeda--ouro" aria-label="ouro" />;
@@ -62,15 +63,15 @@ function EscolherItem({ itens, escolhido, onEscolher }) {
   const lista = (itens || []).filter((i) => !q || norm(i.nome).includes(q));
   return (
     <div className="anun__itens">
-      <input className="sniper__input" placeholder="filtrar item…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar item" />
+      <input className="sniper__input anun__busca" placeholder="filtrar item…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar item" />
+      {itens && itens.length > 0 && <span className="anun__contagem">{lista.length.toLocaleString('pt-BR')} de {itens.length.toLocaleString('pt-BR')} item(ns)</span>}
       <div className="anun__lista" role="listbox" aria-label="Itens da conta">
         {itens === null && <p className="sniper__vazio">O jogo ainda não mandou o inventário desta conta.</p>}
         {itens && lista.length === 0 && <p className="sniper__vazio">{itens.length ? 'Nenhum item com esse nome.' : 'Nenhum item negociável no inventário.'}</p>}
         {lista.map((i) => (
           <button key={i.itemId} type="button" role="option" aria-selected={escolhido?.itemId === i.itemId} className={`anun__item ${escolhido?.itemId === i.itemId ? 'is-on' : ''}`} onClick={() => onEscolher(i)}>
-            {i.icone ? <img src={i.icone} alt="" loading="lazy" draggable={false} /> : <span className="anun__item-vazio" />}
             <span className="anun__item-nome">{i.nome}</span>
-            <b>{Number(i.qtd).toLocaleString('pt-BR')}</b>
+            <b className="anun__item-qtd">{Number(i.qtd).toLocaleString('pt-BR')}</b>
           </button>
         ))}
       </div>
@@ -78,15 +79,59 @@ function EscolherItem({ itens, escolhido, onEscolher }) {
   );
 }
 
-// Menor preço que o painel RMT já leu desse item (só existe depois que o mercado foi lido)
-function DicaPreco({ merc, itemId, moeda, agora, onUsar }) {
-  const lin = merc.resumo?.[itemId];
-  const menor = lin ? (moeda === 'orb' ? lin.minOrb : lin.minGold) : null;
-  if (!(menor > 0)) return <small className="merc__dica">Sem preço do mercado lido para este item (abra o RMT em “Itens” para ele ler).</small>;
+const MOEDAS_OK = { gold: ['gold', 'coins', 'coin'], orb: ['orb', 'orbs', 'gemas', 'gema', 'gems'] };
+const mesmaMoeda = (m, moeda) => !m || MOEDAS_OK[moeda].includes(String(m).toLowerCase());
+
+// Preços do item no mercado, lidos ao vivo (o mesmo pedido da tela de ofertas do RMT) enquanto o item está escolhido:
+// o mais barato e o recomendado, cada um com o botão "usar" ao lado.
+function PrecosMercado({ slot, merc, itemId, moeda, agora, onUsar }) {
+  const [desde, setDesde] = useState(0);
+  useEffect(() => {
+    if (!slot || !itemId) return undefined;
+    setDesde(Date.now());
+    const pedir = () => pedirMercado(slot, { t: 'market.item', itemId, moeda });
+    pedir();
+    const t = setInterval(pedir, 3000);
+    return () => clearInterval(t);
+  }, [slot, itemId, moeda]);
+
+  const o = merc.ofertas;
+  const resposta = o && Number(o.itemId) === Number(itemId) && o.em >= desde && mesmaMoeda(o.moeda, moeda) ? o : null;
+  const analise = useMemo(
+    () => (resposta ? analisarPrecos(resposta.linhas.filter((l) => mesmaMoeda(l.moeda, moeda)), agora) : null),
+    [resposta, moeda, agora],
+  );
+  const Mo = () => (moeda === 'orb' ? <Gema /> : <Ouro />);
+
+  if (!resposta) {
+    return <small className="merc__dica">{agora - desde > 6000 ? 'O jogo não respondeu com os preços deste item.' : 'Lendo os preços do mercado…'}</small>;
+  }
+  if (!analise) return <small className="merc__dica">Ninguém está vendendo este item em {moeda === 'orb' ? 'gemas' : 'ouro'} agora.</small>;
+
+  const espera = analise.proximaLiberacao ? textoLiberacao(analise.proximaLiberacao, agora) : '';
+  const estado = analise.liberadosNoMenor > 0
+    ? `${analise.liberadosNoMenor} liberado(s) agora`
+    : `todos em espera${espera ? ` (${espera.replace('libera em ', 'o primeiro em ')})` : ''}`;
+  const motivo = analise.pisoLiberado != null
+    ? `O mais barato já liberado para compra é ${fmtPreco(analise.pisoLiberado, moeda)}: ficar 1 abaixo passa na frente.`
+    : 'Nenhum anúncio está liberado ainda: acompanha o mais barato.';
+
   return (
-    <small className="merc__dica">
-      Menor preço visto: <b>{fmtPreco(menor, moeda)}</b> ({textoIdade(lin.em, agora)}) · <button type="button" className="anun__link" onClick={() => onUsar(Math.max(1, menor - 1))}>usar {fmtPreco(Math.max(1, menor - 1), moeda)}</button>
-    </small>
+    <div className="anun__precos">
+      <div className="anun__preco">
+        <span className="anun__preco-rot">Mais barato</span>
+        <b className="anun__preco-val"><Mo />{fmtPreco(analise.menor, moeda)}</b>
+        <small className="anun__preco-det">{analise.anuncios} anúncio(s) · {estado}</small>
+        <button type="button" className="sniper__btn anun__usar" onClick={() => onUsar(analise.menor)}>usar</button>
+      </div>
+      <div className="anun__preco anun__preco--rec">
+        <span className="anun__preco-rot">Recomendado</span>
+        <b className="anun__preco-val"><Mo />{fmtPreco(analise.recomendado, moeda)}</b>
+        <small className="anun__preco-det">{motivo}</small>
+        <button type="button" className="sniper__btn sniper__btn--primario anun__usar" onClick={() => onUsar(analise.recomendado)}>usar</button>
+      </div>
+      <small className="merc__dica">atualizado {textoIdade(resposta.em, agora)}</small>
+    </div>
   );
 }
 
@@ -99,10 +144,11 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
   const [preco, setPreco] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);   // popup de confirmação antes de anunciar
 
   // o item escolhido acompanha o estoque (vendeu: a quantidade cai) e some se a conta trocar
   const atual = item ? (itens || []).find((i) => i.itemId === item.itemId) || null : null;
-  useEffect(() => { setItem(null); setMsg(null); }, [slot]);
+  useEffect(() => { setItem(null); setMsg(null); setConfirmando(false); }, [slot]);
 
   const max = atual?.qtd || 0;
   const qtdOk = Math.min(max, Math.max(1, Math.floor(Number(qtd)) || 1));
@@ -110,7 +156,13 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
   const total = unit * qtdOk;
   const pronto = !!atual && max > 0 && unit > 0;
 
+  const gema = moeda === 'orb';
+  const taxa = taxaDoAnuncio({ campos: { itemId: atual?.itemId } }, total, gema);
+  const nomeConta = contas.find((c) => c.slot === slot)?.name ?? `Conta ${slot}`;
+  const Mo = () => (gema ? <Gema /> : <Ouro />);
+
   const anunciar = () => {
+    setConfirmando(false);
     setOcupado(true);
     setMsg({ tipo: 'espera', texto: 'Anunciando…' });
     anunciarItem(slot, { itemId: atual.itemId, nome: atual.nome, qtd: qtdOk, preco: unit, moeda })
@@ -125,10 +177,10 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
       <div className="anun__cols">
         <EscolherItem itens={itens} escolhido={atual} onEscolher={(i) => { setItem(i); setQtd('1'); setMsg(null); }} />
         <div className="anun__form">
-          {!atual && <p className="sniper__vazio">Escolha um item da lista.</p>}
+          {!atual && <p className="anun__placeholder">Escolha um item da lista para anunciar.</p>}
           {atual && (
             <>
-              <b className="anun__form-nome">{atual.nome}</b>
+              <div className="anun__form-topo"><b className="anun__form-nome">{atual.nome}</b><span className="anun__form-estoque">{max.toLocaleString('pt-BR')} em estoque</span></div>
               <label className="merc__menu-campo">
                 Quantidade (você tem {max.toLocaleString('pt-BR')})
                 <span className="anun__duo">
@@ -141,39 +193,216 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
                 Preço por unidade
                 <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} />
               </label>
-              <DicaPreco merc={merc} itemId={atual.itemId} moeda={moeda} agora={agora} onUsar={(v) => setPreco(String(v))} />
-              {unit > 0 && <div className="anun__total">Total do anúncio: <b>{moeda === 'orb' ? <Gema /> : <Ouro />}{moeda === 'orb' ? fmtPreco(total, 'orb') : fmtOuro(total)}</b>{moeda !== 'orb' && total >= 1000 && <small> ({total.toLocaleString('pt-BR')})</small>}</div>}
-              <button type="button" className="sniper__btn sniper__btn--primario" disabled={!pronto || ocupado} onClick={anunciar}>{ocupado ? 'Anunciando…' : 'Anunciar'}</button>
+              <PrecosMercado slot={slot} merc={merc} itemId={atual.itemId} moeda={moeda} agora={agora} onUsar={(v) => setPreco(String(v))} />
+              {unit > 0 && <div className="anun__total"><span>Total do anúncio</span><b>{moeda === 'orb' ? <Gema /> : <Ouro />}{moeda === 'orb' ? fmtPreco(total, 'orb') : fmtOuro(total)}</b>{moeda !== 'orb' && total >= 1000 && <small> ({total.toLocaleString('pt-BR')})</small>}</div>}
+              <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" disabled={!pronto || ocupado} onClick={() => { setMsg(null); setConfirmando(true); }}>{ocupado ? 'Anunciando…' : 'Anunciar'}</button>
             </>
           )}
           {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo}`}>{msg.texto}</p>}
         </div>
       </div>
+      {confirmando && atual && (
+        <ConfirmarAnuncio
+          titulo="Confirmar anúncio?"
+          resumo={<>Anunciar <b>{qtdOk.toLocaleString('pt-BR')}× {atual.nome}</b> na <b>{nomeConta}</b>.</>}
+          linhas={[
+            { rotulo: 'Quantidade', valor: qtdOk.toLocaleString('pt-BR') },
+            { rotulo: qtdOk > 1 ? 'Preço por unidade' : 'Preço', valor: <><Mo />{fmtPreco(unit, moeda)}</> },
+            { rotulo: 'Total do anúncio', valor: <><Mo />{fmtPreco(total, moeda)}</> },
+            { rotulo: `Taxa (${(taxa.pct * 100).toLocaleString('pt-BR')}%)`, valor: <><Mo />{fmtPreco(taxa.taxa, moeda)}</> },
+            { rotulo: 'Você recebe', valor: <><Mo />{fmtPreco(total - taxa.taxa, moeda)}</>, destaque: true },
+          ]}
+          confirmar="Anunciar"
+          onConfirmar={anunciar}
+          onCancelar={() => setConfirmando(false)}
+        />
+      )}
     </div>
   );
 }
 
-// Pokémon: a lista dos Pokémon da conta ainda não chega ao app, então leva a tela do jogo até o anúncio de Pokémon (a conta escolhe e confirma lá)
-function AbaAnunciarPokemon({ contas, slot, setSlot }) {
+const NOTA_MIN_PADRAO = '3.5';
+const FILTROS_LISTAR = { soShiny: false, soP5: false, soMega: false, soLendario: false, soTmElemental: false, soTmAoe: false, semOutland: false };
+
+// Preços da MESMA espécie no mercado (qualquer nota): o mais barato e o recomendado, com "usar". Lê a primeira página, do menor preço.
+function PrecosPokemon({ slot, merc, poke, moeda, agora, onUsar }) {
+  const [desde, setDesde] = useState(0);
+  useEffect(() => {
+    if (!slot || !poke) return undefined;
+    setDesde(Date.now());
+    const pedir = () => pedirMercado(slot, {
+      ...FILTROS_LISTAR, elementos: [], tiposUnidos: true, nivelMin: '', nivelMax: '',
+      t: 'market.listar', tipo: 'pokemon', ordem: 'baratos', criterios: [], moeda, elemento: '', busca: poke.nome, speciesId: poke.speciesId, pagina: 0,
+    });
+    pedir();
+    const t = setInterval(pedir, 3000);
+    return () => clearInterval(t);
+  }, [slot, poke?.speciesId, poke?.nome, moeda]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pg = merc.pokemons?.paginas?.[0];
+  const resposta = pg && pg.em >= desde ? pg : null;
+  const doEspecie = useMemo(() => (resposta
+    ? resposta.itens.filter((l) => mesmaMoeda(l.moeda || moeda, moeda) && Number(buscar(l.campos || {}, ['speciesId'])) === Number(poke.speciesId))
+    : null), [resposta, moeda, poke.speciesId]);
+  const analise = useMemo(() => (doEspecie ? analisarPrecos(doEspecie, agora) : null), [doEspecie, agora]);
+  const Mo = () => (moeda === 'orb' ? <Gema /> : <Ouro />);
+
+  if (!doEspecie) return <small className="merc__dica">{agora - desde > 6000 ? 'O jogo não respondeu com os preços desta espécie.' : 'Lendo os preços da espécie…'}</small>;
+  if (!analise) return <small className="merc__dica">Ninguém vende {poke.nome} em {moeda === 'orb' ? 'gemas' : 'ouro'} agora.</small>;
+
+  const barato = doEspecie.find((l) => Number(l.preco) === analise.menor);
+  const c = barato?.campos || {};
+  const detalhe = [buscar(c, ['level', 'nivel']) != null ? `Nv ${buscar(c, ['level', 'nivel'])}` : '', buscar(c, ['nota']) != null ? `nota ${fmtDecimal(buscar(c, ['nota']))}` : ''].filter(Boolean).join(' · ');
+  const motivo = analise.pisoLiberado != null
+    ? `O mais barato já liberado é ${fmtPreco(analise.pisoLiberado, moeda)}: 1 abaixo passa na frente. Compara só a espécie, sem olhar a nota.`
+    : 'Nenhum anúncio liberado ainda: acompanha o mais barato (só a espécie, sem olhar a nota).';
+  return (
+    <div className="anun__precos">
+      <div className="anun__preco">
+        <span className="anun__preco-rot">Mais barato</span>
+        <b className="anun__preco-val"><Mo />{fmtPreco(analise.menor, moeda)}</b>
+        <small className="anun__preco-det">{detalhe || 'mesma espécie'}</small>
+        <button type="button" className="sniper__btn anun__usar" onClick={() => onUsar(analise.menor)}>usar</button>
+      </div>
+      <div className="anun__preco anun__preco--rec">
+        <span className="anun__preco-rot">Recomendado</span>
+        <b className="anun__preco-val"><Mo />{fmtPreco(analise.recomendado, moeda)}</b>
+        <small className="anun__preco-det">{motivo}</small>
+        <button type="button" className="sniper__btn sniper__btn--primario anun__usar" onClick={() => onUsar(analise.recomendado)}>usar</button>
+      </div>
+      <small className="merc__dica">atualizado {textoIdade(resposta.em, agora)}</small>
+    </div>
+  );
+}
+
+function NotaMini({ nota }) {
+  const n = Number(nota) || 0;
+  return <span className="anun__nota" style={{ '--cor': BANDAS_NOTA[faixaNota(n)] }}>{fmtDecimal(n)}</span>;
+}
+
+// Pokémon da conta (lidos dos pacotes do jogo) com nota mínima; o preço usa o mesmo "usar" dos itens e o envio é o market.criar do jogo.
+function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
+  const merc = useMercado(slot);
+  const lista = merc.meusPokemons?.lista ?? null;
+  const [notaMin, setNotaMin] = useState(NOTA_MIN_PADRAO);
+  const [filtro, setFiltro] = useState('');
+  const [mostrando, setMostrando] = useState(150);
+  const [escolhidoId, setEscolhidoId] = useState(null);
+  const [moeda, setMoeda] = useState('gold');
+  const [preco, setPreco] = useState('');
+  const [confirmando, setConfirmando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
-  useEffect(() => { setMsg(null); }, [slot]);
-  const abrir = () => {
+  const [abrindo, setAbrindo] = useState(false);
+  useEffect(() => { setEscolhidoId(null); setMsg(null); setConfirmando(false); }, [slot]);
+  useEffect(() => { setMostrando(150); }, [notaMin, filtro]);
+
+  const minimo = Number(String(notaMin).replace(',', '.'));
+  const visiveis = useMemo(() => {
+    if (!lista) return null;
+    const q = norm(filtro);
+    return lista
+      .filter((x) => x.nota != null && x.nota >= (Number.isFinite(minimo) ? minimo : 0))
+      .filter((x) => !q || norm(x.nome).includes(q) || norm(x.apelido).includes(q))
+      .sort((a, b) => b.nota - a.nota || a.nome.localeCompare(b.nome));
+  }, [lista, minimo, filtro]);
+  const poke = escolhidoId != null ? (lista || []).find((x) => x.id === escolhidoId) || null : null;   // some da lista quando o jogo tira da box
+
+  const gema = moeda === 'orb';
+  const unit = lerPreco(preco);
+  const taxa = taxaDoAnuncio({ campos: { speciesId: poke?.speciesId } }, unit, gema);
+  const nomeConta = contas.find((c) => c.slot === slot)?.name ?? `Conta ${slot}`;
+  const Mo = () => (gema ? <Gema /> : <Ouro />);
+  const pronto = !!poke && unit > 0;
+
+  const anunciar = () => {
+    setConfirmando(false);
     setOcupado(true);
-    setMsg({ tipo: 'espera', texto: 'Abrindo no jogo…' });
-    abrirTelaAnunciar(slot, 'pokemon')
-      .then(() => setMsg({ tipo: 'ok', texto: 'Aberto no jogo: escolha o Pokémon e confirme lá.' }))
+    setMsg({ tipo: 'espera', texto: 'Anunciando…' });
+    anunciarPokemon(slot, { pokemonId: poke.id, nome: poke.nome, preco: unit, moeda })
+      .then(() => { setMsg({ tipo: 'ok', texto: `Anunciado: ${poke.nome} Nv ${poke.level} por ${fmtPreco(unit, moeda)}.` }); setEscolhidoId(null); setPreco(''); })
       .catch((err) => setMsg({ tipo: 'erro', texto: err.message }))
       .finally(() => setOcupado(false));
   };
+  const abrirNoJogo = () => {
+    setAbrindo(true);
+    abrirTelaAnunciar(slot, 'pokemon').catch(() => {}).finally(() => setAbrindo(false));
+  };
+
   return (
     <div className="anun__aba">
       <div className="anun__linha"><span className="merc__conta-rotulo">Conta</span><SeletorConta contas={contas} slot={slot} onChange={setSlot} /></div>
-      <p className="merc__dica anun__aviso">Por enquanto o anúncio de Pokémon é feito na tela do próprio jogo. O botão abaixo abre o market RMT da conta já na escolha “Um pokemon”.</p>
       <div className="anun__linha">
-        <button type="button" className="sniper__btn sniper__btn--primario" disabled={ocupado || slot == null} onClick={abrir}>{ocupado ? 'Abrindo…' : 'Abrir anúncio de Pokémon no jogo'}</button>
+        <span className="merc__conta-rotulo">Nota mínima</span>
+        <input className="sniper__input anun__nota-min" inputMode="decimal" value={notaMin} onChange={(e) => setNotaMin(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Nota mínima" />
+        {lista && <small className="merc__dica anun__resumo">{(visiveis || []).length.toLocaleString('pt-BR')} de {lista.length.toLocaleString('pt-BR')} Pokémon · atualizado {textoIdade(merc.meusPokemons.em, agora)}</small>}
       </div>
-      {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo}`}>{msg.texto}</p>}
+
+      <div className="anun__cols">
+        <div className="anun__itens">
+          <input className="sniper__input anun__busca" placeholder="filtrar Pokémon…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar Pokémon" />
+          <div className="anun__lista" role="listbox" aria-label="Pokémon da conta">
+            {lista === null && (
+              <div className="anun__placeholder">
+                Ainda não li os Pokémon desta conta. O jogo manda a lista quando você abre a Box (ou a tela de anunciar Pokémon) dele; abra uma vez e ela aparece aqui.
+                <button type="button" className="sniper__btn anun__abrir-jogo" disabled={abrindo || slot == null} onClick={abrirNoJogo}>{abrindo ? 'Abrindo…' : 'Abrir anúncio de Pokémon no jogo'}</button>
+              </div>
+            )}
+            {visiveis && visiveis.length === 0 && <p className="sniper__vazio">{lista.length ? `Nenhum Pokémon com nota ${notaMin || 0} ou mais.` : 'Nenhum Pokémon lido nesta conta.'}</p>}
+            {(visiveis || []).slice(0, mostrando).map((x) => (
+              <button key={x.id} type="button" role="option" aria-selected={escolhidoId === x.id} className={`anun__item anun__poke ${escolhidoId === x.id ? 'is-on' : ''}`} onClick={() => { setEscolhidoId(x.id); setMsg(null); }}>
+                <span className="anun__item-nome">{x.shiny && <span className="merc__shiny">★</span>}{x.nome}{x.apelido ? <small> “{x.apelido}”</small> : null}</span>
+                <span className="merc__chip">Nv {x.level.toLocaleString('pt-BR')}</span>
+                <span className="merc__pot" style={{ '--cp': corPotencia(x.potencia) }}>P{x.potencia}</span>
+                <NotaMini nota={x.nota} />
+              </button>
+            ))}
+            {visiveis && visiveis.length > mostrando && (
+              <button type="button" className="sniper__btn" onClick={() => setMostrando((n) => n + 150)}>Mostrar mais ({(visiveis.length - mostrando).toLocaleString('pt-BR')} restantes)</button>
+            )}
+          </div>
+        </div>
+
+        <div className="anun__form">
+          {!poke && <p className="anun__placeholder">Escolha um Pokémon da lista para anunciar.</p>}
+          {poke && (
+            <>
+              <div className="anun__form-topo"><b className="anun__form-nome">{poke.shiny && <span className="merc__shiny">★</span>}{poke.nome} · Nv {poke.level.toLocaleString('pt-BR')}</b><span className="anun__form-estoque">1 dia</span></div>
+              <div className="anun__poke-det">
+                <span><i>Nota</i><NotaMini nota={poke.nota} /></span>
+                <span><i>IV total</i>{poke.ivTotal}</span>
+                {poke.quality != null && <span><i>Quality</i>{fmtDecimal(poke.quality)}</span>}
+                <span className="merc__pot" style={{ '--cp': corPotencia(poke.potencia) }}>P{poke.potencia}</span>
+              </div>
+              <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={moeda} onChange={setMoeda} /></div>
+              <label className="merc__menu-campo">
+                Preço
+                <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} />
+              </label>
+              <PrecosPokemon slot={slot} merc={merc} poke={poke} moeda={moeda} agora={agora} onUsar={(v) => setPreco(String(v))} />
+              {unit > 0 && <div className="anun__total"><span>Você recebe</span><b><Mo />{moeda === 'orb' ? fmtPreco(unit - taxa.taxa, 'orb') : fmtOuro(unit - taxa.taxa)}</b></div>}
+              <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" disabled={!pronto || ocupado} onClick={() => { setMsg(null); setConfirmando(true); }}>{ocupado ? 'Anunciando…' : 'Anunciar'}</button>
+            </>
+          )}
+          {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo}`}>{msg.texto}</p>}
+        </div>
+      </div>
+
+      {confirmando && poke && (
+        <ConfirmarAnuncio
+          titulo="Confirmar anúncio?"
+          resumo={<>Anunciar <b>{poke.nome} Nv {poke.level.toLocaleString('pt-BR')}</b> (nota {fmtDecimal(poke.nota)}) na <b>{nomeConta}</b>.</>}
+          linhas={[
+            { rotulo: 'Duração', valor: '1 dia' },
+            { rotulo: 'Preço', valor: <><Mo />{fmtPreco(unit, moeda)}</> },
+            { rotulo: `Taxa (${(taxa.pct * 100).toLocaleString('pt-BR')}%)`, valor: <><Mo />{fmtPreco(taxa.taxa, moeda)}</> },
+            { rotulo: 'Você recebe', valor: <><Mo />{fmtPreco(unit - taxa.taxa, moeda)}</>, destaque: true },
+          ]}
+          confirmar="Anunciar"
+          onConfirmar={anunciar}
+          onCancelar={() => setConfirmando(false)}
+        />
+      )}
     </div>
   );
 }
@@ -189,7 +418,7 @@ function AbaAnunciar(props) {
           ))}
         </div>
       </div>
-      {tipo === 'item' ? <AbaAnunciarItem {...props} /> : <AbaAnunciarPokemon contas={props.contas} slot={props.slot} setSlot={props.setSlot} />}
+      {tipo === 'item' ? <AbaAnunciarItem {...props} /> : <AbaAnunciarPokemon contas={props.contas} slot={props.slot} setSlot={props.setSlot} agora={props.agora} />}
     </div>
   );
 }
@@ -224,10 +453,10 @@ function AbaVendaAuto({ contas, slot, setSlot }) {
       <div className="anun__cols">
         <EscolherItem itens={itens} escolhido={item} onEscolher={(i) => { setItem(i); setErro(''); }} />
         <div className="anun__form">
-          {!item && <p className="sniper__vazio">Escolha o item da nova regra.</p>}
+          {!item && <p className="anun__placeholder">Escolha o item da nova regra.</p>}
           {item && (
             <>
-              <b className="anun__form-nome">{item.nome}</b>
+              <div className="anun__form-topo"><b className="anun__form-nome">{item.nome}</b><span className="anun__form-estoque">{Number(item.qtd).toLocaleString('pt-BR')} em estoque</span></div>
               <label className="merc__menu-campo">Manter na conta (nunca vender)<input className="sniper__input" type="number" min={0} value={f.manter} onChange={(e) => set('manter', e.target.value)} /></label>
               <label className="merc__menu-campo">Unidades por anúncio<input className="sniper__input" type="number" min={1} value={f.qtdAnuncio} onChange={(e) => set('qtdAnuncio', e.target.value)} /></label>
               <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={f.moeda} onChange={(v) => set('moeda', v)} /></div>
@@ -242,7 +471,7 @@ function AbaVendaAuto({ contas, slot, setSlot }) {
               <label className="merc__menu-campo">{f.modo === 'menor' ? 'Preço mínimo (piso) por unidade' : 'Preço por unidade'}
                 <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} />
               </label>
-              <button type="button" className="sniper__btn sniper__btn--primario" onClick={adicionar}>Adicionar regra</button>
+              <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" onClick={adicionar}>Adicionar regra</button>
             </>
           )}
           {erro && <p className="merc__menu-msg merc__menu-msg--erro">{erro}</p>}
@@ -274,7 +503,11 @@ export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) 
 
   useEffect(() => {
     // captura o Esc antes do painel RMT: fecha só esta janela
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      if (!document.querySelector('.merc__confirma')) onFechar();   // com a confirmação aberta, só ela fecha
+    };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onFechar]);
@@ -283,8 +516,9 @@ export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) 
     <>
       <div className="merc__menu-fundo" onClick={onFechar} aria-hidden="true" />
       <div className="anun" role="dialog" aria-label="Anunciar no mercado">
-        <div className="merc__menu-topo">
-          <div className="merc__seg" role="tablist" aria-label="Abas">
+        <div className="merc__menu-topo anun__topo">
+          <h2 className="anun__titulo">Anunciar no mercado</h2>
+          <div className="merc__seg anun__abas" role="tablist" aria-label="Abas">
             {[['anunciar', 'Anunciar'], ['auto', 'Venda automática']].map(([id, rot]) => (
               <button key={id} type="button" role="tab" aria-selected={aba === id} className={`merc__seg-btn ${aba === id ? 'is-on' : ''}`} onClick={() => setAba(id)}>{rot}</button>
             ))}

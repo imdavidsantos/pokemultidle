@@ -151,6 +151,83 @@ function dentroDaPagina() {
     });
   }
 
+  // ---------- Histórico de vendas da PRÓPRIA conta (painel RMT, vista "Vendas") ----------
+  // Pedido que o jogo manda ao abrir a aba Histórico (visto no captura): { t: 'market.historico', pagina, seq }.
+  // A resposta vem com aba 'historico': { total, pagina, porPagina, linhas: [{ id, descricao, moeda, valor (líquido), bruto, comprador, em, tipo, ficha }] }.
+  // Não passa pela fila do sniper/RMT: a resposta é identificada pela aba e vai direto ao painel (só leitura).
+  let seqVendas = 100;
+  function pedirVendas(pagina) {
+    if (!jogoWs || jogoWs.readyState !== 1) return emitir('mercadoVendas', { erro: 'Sem conexão com o jogo.', linhas: [], pagina: 0 });
+    if (!varrendo()) return;   // o jogo pediu "Devagar aí": não soma pedidos agora
+    try { originalSend.call(jogoWs, JSON.stringify({ t: 'market.historico', pagina: Math.max(0, Math.floor(Number(pagina)) || 0), seq: ++seqVendas })); } catch (_) { /* socket fechou */ }
+  }
+  function encaminharVendas(p) {
+    emitir('mercadoVendas', {
+      total: Number(p.total) || 0, pagina: Number(p.pagina) || 0, porPagina: Number(p.porPagina) || 0,
+      linhas: (Array.isArray(p.linhas) ? p.linhas : []).slice(0, 100).map((l) => ({
+        id: l.id, descricao: String(l.descricao || ''), moeda: String(l.moeda || ''), valor: Number(l.valor) || 0, bruto: Number(l.bruto) || 0,
+        comprador: l.comprador, em: Number(l.em) || 0, tipo: String(l.tipo || ''),
+        ficha: l.ficha ? { nome: l.ficha.nome, level: l.ficha.level, nota: l.ficha.nota, potencia: l.ficha.potencia, shiny: !!l.ficha.shiny, ivTotal: l.ficha.ivTotal } : null,
+      })),
+    });
+  }
+
+  // ---------- Meus Pokémon (aba Pokémon do Anunciar) ----------
+  // O jogo já manda os Pokémon da conta em algum pacote (welcome/estado/tela da box). Em vez de depender do nome do pacote,
+  // procura em qualquer pacote (menos market e batalha, que trazem Pokémon de OUTROS) uma lista de objetos com cara de Pokémon:
+  // { id, speciesId, ivs, nota|level… } (a mesma "ficha" que o mercado mostra). Junta por id e avisa o app quando muda.
+  const meusPokes = new Map();   // id -> Pokémon enxuto
+  let timerPokes = 0;
+  const ehPoke = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Number(o.id) > 0 && o.speciesId != null && !!o.ivs && typeof o.ivs === 'object' && (o.nota != null || o.level != null || o.nivel != null);
+  function acharListasPokemon(obj, prof, saida) {
+    if (!obj || typeof obj !== 'object' || prof > 4) return;
+    if (Array.isArray(obj)) {
+      const a = obj[0];
+      if (!a || typeof a !== 'object') return;
+      if (ehPoke(a)) { saida.push(obj); return; }
+      if (ehPoke(a.ficha)) { saida.push(obj.map((x) => x && x.ficha)); return; }
+      if (ehPoke(a.pokemon)) { saida.push(obj.map((x) => x && x.pokemon)); return; }
+      return;
+    }
+    const valores = Object.values(obj);   // mapa id -> Pokémon
+    if (valores.length && ehPoke(valores[0])) { saida.push(valores); return; }
+    for (const k of Object.keys(obj)) acharListasPokemon(obj[k], prof + 1, saida);
+  }
+  const enxutoPoke = (o) => ({
+    id: Number(o.id), speciesId: Number(o.speciesId), nome: String(o.nome || o.name || '?'), apelido: o.apelido || null,
+    level: Number(o.level != null ? o.level : o.nivel) || 0, nota: o.nota == null ? null : Number(o.nota),
+    potencia: Number(o.potencia) || 1, shiny: !!o.shiny, ivTotal: Number(o.ivTotal) || 0, quality: o.quality == null ? null : Number(o.quality),
+    tipos: Array.isArray(o.tipos) ? o.tipos.slice(0, 2) : [],
+  });
+  function avisarPokemons() {
+    clearTimeout(timerPokes);
+    timerPokes = setTimeout(() => emitir('mercadoMeusPokemons', { lista: Array.from(meusPokes.values()) }), 400);
+  }
+  function detectarPokemons(p) {
+    if (!p || p.t === 'market' || p.t === 'batalha') return;
+    const listas = [];
+    acharListasPokemon(p, 0, listas);
+    if (!listas.length) return;
+    const est = p.estado || (p.payload && p.payload.estado) || null;
+    if (p.t === 'welcome' || (est && est.cheio)) meusPokes.clear();   // pacote completo: recomeça a lista
+    for (const lista of listas) for (const o of lista) if (ehPoke(o)) meusPokes.set(Number(o.id), enxutoPoke(o));
+    avisarPokemons();
+  }
+  // Anunciar Pokémon (capturado no jogo): { t: 'market.criar', tipo: 'pokemon', pokemonId, casaId: null, bicicletaId: null, qtd: 1, preco, moeda, dias: 1, dm: true }
+  function anunciarPokemon(d) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const pokemonId = Math.floor(Number(d.pokemonId));
+    const preco = Math.floor(Number(d.preco));
+    const moeda = d.moeda === 'orb' ? 'orb' : 'gold';
+    if (!(pokemonId > 0) || !(preco > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Pokémon ou preço inválidos.' });
+    if (!enviar({ t: 'market.criar', tipo: 'pokemon', pokemonId, casaId: null, bicicletaId: null, qtd: 1, preco, moeda, dias: 1, dm: true }, 'rmt')) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Sem conexão com o jogo.' });
+    responderApp(reqId, { ok: true });
+    meusPokes.delete(pokemonId);   // saiu da box: tira da lista já
+    avisarPokemons();
+    agendarMeus(1500);
+  }
+
   // ---------- leitura do WebSocket ----------
   let totalPacotes = 0;
   const tiposVistos = {};
@@ -740,6 +817,7 @@ function dentroDaPagina() {
   }
 
   function processar(p) {
+    try { detectarPokemons(p); } catch (_) { /* só leitura; nunca atrapalha o resto */ }
     if (pedidosLoja.length) tentarResponderLoja(p);
     if (manualPendente) registrarRespostaManual(p);
     if (p.servidorAgora) desvio = Date.now() - Number(p.servidorAgora);
@@ -809,6 +887,8 @@ function dentroDaPagina() {
         if (e && String(e.k || e.t || '') === 'marketComprado') tratarConfirmacao(e);
       }
     }
+
+    if (p.t === 'market' && String(p.aba || '') === 'historico') encaminharVendas(p);   // vendas da própria conta: só leitura, vai ao painel RMT
 
     if (p.t === 'market' && String(p.aba || '') === 'meus') { aprenderPelaResposta(); encaminharMeus(p); }   // lista dos meus anúncios: só leitura, vai ao painel RMT
 
@@ -1170,9 +1250,11 @@ function dentroDaPagina() {
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'comprar') comprarManual(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciar') anunciarItem(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciarPokemon') anunciarPokemon(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrirAnunciar') abrirTelaAnunciar(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'removerAnuncio') mudarMeuAnuncio(d, 'remover');
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'editarAnuncio') mudarMeuAnuncio(d, 'editar');
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'vendas') pedirVendas(d.pagina);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'meus') pedirMeus(d.pedido);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'definirMeus') definirPedidoMeus(d.pedido);
   });

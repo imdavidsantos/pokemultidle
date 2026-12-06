@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { editarAnuncio, pedirMeusAnuncios, removerAnuncio } from '../mercadoStore';
 import { ehPokemonAnuncio, fmtPreco, taxaDoAnuncio, textoLiberacao } from '../mercadoUtils';
+import ConfirmarAnuncio from '../ConfirmarAnuncio';
 import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
@@ -24,6 +25,7 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
   const [precoNovo, setPrecoNovo] = useState(String(precoAtual));
   const [moedaNova, setMoedaNova] = useState(gemaAtual ? 'gold' : 'orb');   // só vale se "moeda" estiver marcada
   const [confirmando, setConfirmando] = useState(false);     // confirmação de remover
+  const [confirmandoEdicao, setConfirmandoEdicao] = useState(false);   // confirmação de salvar a edição
   const [msg, setMsg] = useState(null);                      // { tipo: 'ok' | 'erro' | 'espera', texto }
   const [ocupado, setOcupado] = useState(false);
 
@@ -32,11 +34,12 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
+      if (confirmandoEdicao) return;   // a própria confirmação fecha com o Esc
       if (confirmando) setConfirmando(false); else if (vista === 'editar') setVista('ver'); else onFechar();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onFechar, confirmando, vista]);
+  }, [onFechar, confirmando, confirmandoEdicao, vista]);
 
   const total = (preco, qtd) => preco * qtd;
   const bruto = total(precoAtual, qtdAtual);
@@ -66,6 +69,7 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
 
   const salvar = () => {
     if (!valido) return;
+    setConfirmandoEdicao(false);
     setOcupado(true);
     setMsg({ tipo: 'espera', texto: 'Enviando a alteração…' });
     editarAnuncio(slot, {
@@ -102,7 +106,7 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
           <div><span>Total</span><b><Moeda gema={gemaAtual} />{fmtPreco(bruto, gemaAtual ? 'orb' : 'gold')}</b></div>
           <div><span>Taxa ({(pct * 100).toLocaleString('pt-BR')}%)</span><b><Moeda gema={gemaAtual} />{fmtPreco(taxa, gemaAtual ? 'orb' : 'gold')}</b></div>
           <div className="merc__meu-info--liq"><span>Você recebe</span><b><Moeda gema={gemaAtual} />{fmtPreco(bruto - taxa, gemaAtual ? 'orb' : 'gold')}</b></div>
-          <div className="merc__meu-info--larga"><span>Situação</span><b>{[situacao, lib ? `libera ${lib}` : ''].filter(Boolean).join(' · ') || '—'}</b></div>
+          <div className="merc__meu-info--larga"><span>Situação</span><b>{[situacao, lib || ''].filter(Boolean).join(' · ') || '—'}</b></div>
         </section>
 
         {vista === 'ver' && (
@@ -150,13 +154,34 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
 
             <div className="merc__meu-acoes">
               <button type="button" className="sniper__btn" disabled={ocupado} onClick={() => { setVista('ver'); setMsg(null); }}>Voltar</button>
-              <button type="button" className="sniper__btn sniper__btn--primario" disabled={ocupado || !valido} onClick={salvar}>Salvar</button>
+              <button type="button" className="sniper__btn sniper__btn--primario" disabled={ocupado || !valido} onClick={() => { setMsg(null); setConfirmandoEdicao(true); }}>Salvar</button>
             </div>
           </section>
         )}
 
         {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo === 'espera' ? 'aviso' : msg.tipo}`}>{msg.texto}</p>}
       </div>
+
+      {confirmandoEdicao && (() => {
+        const mAntes = gemaAtual ? 'orb' : 'gold';
+        const mDepois = novaGema ? 'orb' : 'gold';
+        return (
+          <ConfirmarAnuncio
+            titulo="Confirmar alteração?"
+            resumo={<>Alterar o anúncio de <b>{nome}</b>{contaNome ? <> da <b>{contaNome}</b></> : null}.</>}
+            linhas={[
+              { rotulo: 'Quantidade', valor: pt(novaQtd) },
+              { rotulo: qtdAtual > 1 ? 'Preço por unidade' : 'Preço', antes: <><Moeda gema={gemaAtual} />{fmtPreco(precoAtual, mAntes)}</>, valor: <><Moeda gema={novaGema} />{fmtPreco(novoPreco, mDepois)}</> },
+              { rotulo: 'Total', antes: <><Moeda gema={gemaAtual} />{fmtPreco(bruto, mAntes)}</>, valor: <><Moeda gema={novaGema} />{fmtPreco(novoBruto, mDepois)}</> },
+              { rotulo: `Taxa (${(novaTaxa.pct * 100).toLocaleString('pt-BR')}%)`, valor: <><Moeda gema={novaGema} />{fmtPreco(novaTaxa.taxa, mDepois)}</> },
+              { rotulo: 'Você recebe', antes: <><Moeda gema={gemaAtual} />{fmtPreco(bruto - taxa, mAntes)}</>, valor: <><Moeda gema={novaGema} />{fmtPreco(novoBruto - novaTaxa.taxa, mDepois)}</>, destaque: true },
+            ]}
+            confirmar="Salvar alteração"
+            onConfirmar={salvar}
+            onCancelar={() => setConfirmandoEdicao(false)}
+          />
+        );
+      })()}
 
       {confirmando && (
         <div className="merc__confirma" role="alertdialog" aria-modal="true" aria-label="Confirmar a remoção"

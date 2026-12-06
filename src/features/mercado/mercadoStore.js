@@ -8,8 +8,10 @@ import { createStore } from '../../shared/createStore';
 //   pokemons: idem, com itens = [{ id, vendedor, preco, moeda, qtd, compravelEm, campos }]   (anúncios de Pokémon)
 //   meus:     { total, linhas: [{ id, preco, moeda, qtd, estado, compravelEm, criadoEm, expiraEm, campos }], em }   (meus anúncios; aba 'meus' do jogo)
 //   meusPedido: { aprendido, erro? }   (o app já aprendeu o pedido que o jogo usa para listar os meus anúncios?)
+//   vendas:   { total, porPagina, paginas: { [n]: { linhas, em } }, em }   (histórico de VENDAS da própria conta; linhas = [{ id, descricao, moeda, valor (líquido), bruto, comprador, em, tipo, ficha }])
+//   meusPokemons: { lista: [{ id, speciesId, nome, apelido, level, nota, potencia, shiny, ivTotal, quality, tipos }], em }   (Pokémon da conta, lidos dos pacotes do jogo)
 //   historico: { pagina, porPagina, temMais, linhas: [{ id, descricao, moeda, bruto, vendedor, comprador, em }], em }   (vendas recentes de um item)
-const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null, historico: null, meus: null, meusPedido: null });
+const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null, historico: null, vendas: null, meusPokemons: null, meus: null, meusPedido: null });
 const store = createStore({});
 
 const enviadores = {};   // slot -> (pedido) => void   (o GameView registra: manda ao webview)
@@ -38,6 +40,13 @@ export function pedirMeusAnuncios(slot) {
   const enviar = enviadores[slot];
   if (!enviar) return false;
   try { enviar({ acao: 'meus', pedido: pedidoMeus }); return true; } catch { return false; }
+}
+
+// Pede ao jogo uma página do histórico de VENDAS da conta (só leitura; 0 = a mais recente)
+export function pedirVendas(slot, pagina = 0) {
+  const enviar = enviadores[slot];
+  if (!enviar) return false;
+  try { enviar({ acao: 'vendas', pagina }); return true; } catch { return false; }
 }
 
 // Junta a página que acabou de chegar às anteriores (o painel RMT pede todas as páginas; o sniper continua só na primeira)
@@ -74,6 +83,9 @@ export const comprarAnuncio = (slot, { id, qtd, preco, moeda, nome, tipo, itemId
 // Anuncia `qtd` unidades do item `itemId` a `preco` (por unidade) na conta `slot`. Resolve quando o jogo confirma; rejeita com o motivo em err.message.
 export const anunciarItem = (slot, { itemId, nome, qtd, preco, moeda }) =>
   pedirComResposta(slot, 'anunciar', { itemId, nome, qtd, preco, moeda }, 11000);
+// Anuncia o Pokémon `pokemonId` (um só, 1 dia) a `preco` na conta `slot`. Resolve quando o jogo recebe o pedido; rejeita com o motivo em err.message.
+export const anunciarPokemon = (slot, { pokemonId, nome, preco, moeda }) =>
+  pedirComResposta(slot, 'anunciarPokemon', { pokemonId, nome, preco, moeda }, 11000);
 // Remove (cancela) um anúncio MEU `id` na conta `slot`. Resolve quando o pedido foi enviado; rejeita com o motivo em err.message.
 export const removerAnuncio = (slot, { id, nome, tipo }) =>
   pedirComResposta(slot, 'removerAnuncio', { id, nome, tipoAnuncio: tipo }, 11000);
@@ -121,6 +133,19 @@ export function registrarMercado(slot, ev) {
     atualizar(slot, (m) => ({ ...m, pokemons: juntarPagina(m.pokemons, dados, dados.linhas || [], em) }));
   } else if (tipo === 'mercadoHistorico') {
     atualizar(slot, (m) => ({ ...m, historico: { pagina: dados.pagina, porPagina: dados.porPagina, temMais: !!dados.temMais, linhas: dados.linhas || [], em } }));
+  } else if (tipo === 'mercadoVendas') {
+    atualizar(slot, (m) => ({
+      ...m,
+      vendas: {
+        total: Number(dados.total) || m.vendas?.total || 0,
+        porPagina: Number(dados.porPagina) || m.vendas?.porPagina || 0,
+        paginas: { ...(m.vendas?.paginas || {}), [Number(dados.pagina) || 0]: { linhas: dados.linhas || [], em } },
+        erro: dados.erro || null,
+        em,
+      },
+    }));
+  } else if (tipo === 'mercadoMeusPokemons') {
+    atualizar(slot, (m) => ({ ...m, meusPokemons: { lista: dados.lista || [], em } }));
   } else if (tipo === 'mercadoMeus') {
     atualizar(slot, (m) => ({ ...m, meus: { total: Number(dados.total) || 0, linhas: dados.linhas || [], em } }));
   } else if (tipo === 'mercadoMeusPedido') {

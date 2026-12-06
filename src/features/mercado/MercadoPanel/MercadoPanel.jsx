@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useDismiss from '../../../shared/hooks/useDismiss';
 import MenuAnuncio from './MenuAnuncio';
 import MeusAnuncios from './MeusAnuncios';
+import VendasHistorico from './VendasHistorico';
 import AnunciarPanel from '../AnunciarPanel/AnunciarPanel';
 import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
 import { pedirMercado, useMercado, useMercadoTodos } from '../mercadoStore';
@@ -768,6 +769,7 @@ export default function MercadoPanel({ accounts, onClose }) {
               <div className="merc__corpo merc__corpo--meus">
                 <section className="merc__conteudo">
                   <MeusAnuncios slot={slotAtual} conectado={conectado} contaNome={conta?.name} agora={agora} />
+                  <VendasHistorico slot={slotAtual} conectado={conectado} contaNome={conta?.name} agora={agora} />
                 </section>
               </div>
             )}

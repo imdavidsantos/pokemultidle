@@ -112,7 +112,7 @@ export default function MeusAnuncios({ slot, conectado, contaNome, agora }) {
             const liq = taxaDoAnuncio(l, bruto, gema);
             const lib = textoLiberacao(l.compravelEm, agora);
             const criado = fmtDataHora(l.criadoEm);
-            const situacao = [l.estado ? String(l.estado) : '', lib ? `libera ${lib}` : '', criado].filter(Boolean).join(' · ');
+            const situacao = [l.estado ? String(l.estado) : '', lib || '', criado].filter(Boolean).join(' · ');
             return (
               <div key={l.id ?? nomeDoAnuncio(l)} className={`merc__linha merc__linha--meus merc__linha--clicavel ${gema ? 'is-gema' : 'is-ouro'}`} role="row" tabIndex={0}
                 onClick={() => setAberto(l.id)} onKeyDown={(e) => { if (e.key === 'Enter') setAberto(l.id); }} title="Clique para ver, editar ou remover">

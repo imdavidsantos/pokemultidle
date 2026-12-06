@@ -141,3 +141,29 @@ export function taxaDoAnuncio(l, bruto, gema) {
   if (gema && ehPokemonAnuncio(l)) pct = bruto <= 500 ? 0.13 : bruto <= 5000 ? 0.10 : 0.075;
   return { pct, taxa: Math.ceil(bruto * pct - 1e-9) };
 }
+
+
+// ---- preços de um item no mercado (usado em "Anunciar") ----
+// linhas: ofertas do item na moeda escolhida ({ preco por unidade, compravelEm }). Um anúncio com `compravelEm` no futuro ainda está em espera (ninguém compra).
+//   menor:         o preço mais barato do mercado (mesmo que ainda em espera)
+//   pisoLiberado:  o preço mais barato entre os anúncios que já podem ser comprados agora (null se nenhum está liberado)
+//   recomendado:   1 abaixo do pisoLiberado: é o preço que passa na frente de quem já pode ser comprado. Ex.: 7, 8 e 9 em espera e
+//                  10 liberado -> recomenda 9. Se nada está liberado, acompanha o mais barato.
+export function analisarPrecos(linhas, agora) {
+  const v = (linhas || []).filter((l) => Number(l.preco) > 0);
+  if (!v.length) return null;
+  const emEspera = (l) => Number(l.compravelEm) - agora > 0;
+  const menor = Math.min(...v.map((l) => Number(l.preco)));
+  const noMenor = v.filter((l) => Number(l.preco) === menor);
+  const esperaNoMenor = noMenor.filter(emEspera);
+  const liberados = v.filter((l) => !emEspera(l));
+  const pisoLiberado = liberados.length ? Math.min(...liberados.map((l) => Number(l.preco))) : null;
+  return {
+    menor,
+    anuncios: noMenor.length,
+    liberadosNoMenor: noMenor.length - esperaNoMenor.length,
+    proximaLiberacao: esperaNoMenor.length ? Math.min(...esperaNoMenor.map((l) => Number(l.compravelEm))) : null,
+    pisoLiberado,
+    recomendado: pisoLiberado != null ? Math.max(1, pisoLiberado - 1) : menor,
+  };
+}
