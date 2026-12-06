@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useMemo } from 'react';
-import { BOOST_FPS, PHONE_HEIGHT, PHONE_WIDTH, GAME_URL, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../../../config';
+import { BOOST_FPS, ECONOMIA_FPS, PHONE_HEIGHT, PHONE_WIDTH, GAME_URL, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../../../config';
 import { aplicarLimiteFps } from '../fpsLimit';
 import { registrarEvento, useSniperConfig, registrarEnviador } from '../../sniper/sniperStore';
 import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../../stream/adapters/kick';
@@ -17,7 +17,7 @@ import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../
  * Renderiza o jogo numa "tela de PC" virtual (1920 de largura, altura proporcional ao painel)
  * e a ajusta com CSS para caber no painel. Cada conta usa uma sessão própria (partition).
  */
-const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone, focused, enabled, hidden }, ref) {
+const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone, focused, enabled, hidden, economia }, ref) {
   const boxRef = useRef(null);
   const webviewRef = useRef(null);
   const settingsRef = useRef({ muted, volume, zoom });
@@ -30,7 +30,7 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   const sniperRef = useRef(sniper);
   sniperRef.current = sniper;
 
-  settingsRef.current = { muted, volume, zoom };
+  settingsRef.current = { muted: muted || !!economia, volume, zoom };   // modo economia silencia o jogo
 
   useImperativeHandle(ref, () => ({
     reload: () => {
@@ -139,7 +139,7 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   // Aplica na hora quando o usuário mexe nos controles
   useEffect(() => {
     applySettings();
-  }, [muted, volume, zoom, applySettings]);
+  }, [muted, volume, zoom, economia, applySettings]);
 
   useEffect(() => {
     const wv = webviewRef.current;
@@ -167,12 +167,12 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   useEffect(() => {
     const wv = webviewRef.current;
     if (!wv) return undefined;
-    const fps = hidden ? BOOST_FPS : 0;
+    const fps = hidden ? (economia ? ECONOMIA_FPS : BOOST_FPS) : 0;
     const aplicar = () => { aplicarLimiteFps(wv, fps); };
     aplicar();
     wv.addEventListener('dom-ready', aplicar);   // página nova perde o limite: reaplica
     return () => wv.removeEventListener('dom-ready', aplicar);
-  }, [hidden, ativo, resetKey]);
+  }, [hidden, economia, ativo, resetKey]);
 
   // reenvia quando você muda algo no painel
   useEffect(() => {

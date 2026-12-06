@@ -6,6 +6,7 @@ const { setupTwitchPresence, tokenValido: tokenValidoTwitch } = require('./prese
 const { setupKickPresence, tokenValido: tokenValidoKick } = require('./presence/kick');
 const { setupTokenVault } = require('./tokenVault');
 const { urlExternaPermitida } = require('./linksExternos');
+const { setupEconomia } = require('./economia');
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'pokemultidle-dev'));
@@ -426,6 +427,8 @@ function createWindow() {
 // Mantém os jogos ativos mesmo com a janela minimizada/oculta
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
+// Também no modo ultra economia (janela oculta): sem o "throttling intensivo" (1 tick por minuto) dos timers escondidos
+app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 app.whenReady().then(() => {
@@ -450,6 +453,11 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  setupEconomia({
+    app, ipcMain, log,
+    iconPath: path.join(__dirname, '..', 'build', 'icon.png'),
+    obterJanela: () => janelaPrincipal,
+  });
   if (avisos.length) mostrarAvisos(avisos);   // sem await: não segura a abertura do app
 
   // Cofre dos tokens (criptografados com o safeStorage). Os tokens só são lidos aqui, no processo principal;

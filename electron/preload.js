@@ -9,6 +9,16 @@ contextBridge.exposeInMainWorld('pokemultidle', {
   limparDados: (slot) => ipcRenderer.invoke('conta:limpar-dados', slot),   // reset da sessão de uma conta
 });
 
+// Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar
+contextBridge.exposeInMainWorld('economia', {
+  ultra: (ligar) => ipcRenderer.invoke('economia:ultra', !!ligar),
+  aoSair: (cb) => {
+    const f = () => cb();
+    ipcRenderer.on('economia:sair', f);
+    return () => ipcRenderer.removeListener('economia:sair', f);
+  },
+});
+
 // Twitch Presence
 contextBridge.exposeInMainWorld('twitch', {
   checar: () => ipcRenderer.invoke('twitch:checar'),

@@ -59,6 +59,13 @@
 /* ---------- Botões de painel ---------- */
 .topbar__paineis { display: flex; align-items: center; gap: 4px; }
 
+/* Janela estreita: os botões de painel viram o menu burger (PaineisMenu) */
+.topbar__burger { display: none; }
+@media (max-width: 800px) {
+  .topbar__paineis { display: none; }
+  .topbar__burger { display: block; }
+}
+
 .topbar__btn {
   display: inline-flex;
   align-items: center;

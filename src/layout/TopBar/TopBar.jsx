@@ -3,6 +3,8 @@ import { APP_NAME } from '../../config';
 import './TopBar.css';
 import pokeball from './pokeball.svg';
 import SettingsMenu from '../SettingsMenu/SettingsMenu';
+import EcoMenu from './EcoMenu.jsx';
+import PaineisMenu from './PaineisMenu.jsx';
 
 const IconeGrade = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
@@ -52,8 +54,18 @@ export default function TopBar({
   rmtOpen, onToggleRmt,
   twitchOpen, onToggleTwitch,
   kickOpen, onToggleKick,
+  eco, onEco,
 }) {
   const layoutAtual = layout === 'colunas' ? 'colunas' : '2x2';
+
+  // Os mesmos painéis aparecem como botões (janela larga) ou dentro do menu burger (janela estreita)
+  const paineis = [
+    { id: 'hunt', nome: 'Hunt', aberto: huntOpen, onClick: onToggleHunt, titulo: 'Abrir o simulador de hunt' },
+    { id: 'sniper', nome: 'Sniper', aberto: sniperOpen, onClick: onToggleSniper, titulo: 'Configurar a compra automática' },
+    { id: 'rmt', nome: 'RMT', aberto: rmtOpen, onClick: onToggleRmt, titulo: 'RMT: Mercado da Comunidade' },
+    { id: 'twitch', nome: 'Twitch', aberto: twitchOpen, onClick: onToggleTwitch, marca: 'twitch', titulo: 'Configuração miner da twitch' },
+    { id: 'kick', nome: 'Kick', aberto: kickOpen, onClick: onToggleKick, marca: 'kick', titulo: 'Configuração miner da kick' },
+  ];
 
   return (
     <header className="topbar">
@@ -94,13 +106,16 @@ export default function TopBar({
 
         <span className="topbar__sep" aria-hidden="true" />
 
+        <EcoMenu eco={eco} onEco={onEco} />
+
+        <span className="topbar__sep" aria-hidden="true" />
+
         <div className="topbar__paineis">
-          <BotaoPainel aberto={huntOpen} onClick={onToggleHunt} titulo="Abrir o simulador de hunt">Hunt</BotaoPainel>
-          <BotaoPainel aberto={sniperOpen} onClick={onToggleSniper} titulo="Configurar a compra automática">Sniper</BotaoPainel>
-          <BotaoPainel aberto={rmtOpen} onClick={onToggleRmt} titulo="RMT: Mercado da Comunidade">RMT</BotaoPainel>
-          <BotaoPainel aberto={twitchOpen} onClick={onToggleTwitch} marca="twitch" titulo="Configuração miner da twitch">Twitch</BotaoPainel>
-          <BotaoPainel aberto={kickOpen} onClick={onToggleKick} marca="kick" titulo="Configuração miner da kick">Kick</BotaoPainel>
+          {paineis.map((p) => (
+            <BotaoPainel key={p.id} aberto={p.aberto} onClick={p.onClick} marca={p.marca} titulo={p.titulo}>{p.nome}</BotaoPainel>
+          ))}
         </div>
+        <PaineisMenu paineis={paineis} />
 
         <span className="topbar__sep" aria-hidden="true" />
         <SettingsMenu />

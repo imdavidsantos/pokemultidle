@@ -1,0 +1,33 @@
+.economia {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 9, 14, 0.97);
+}
+.economia__caixa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  padding: 24px;
+  text-align: center;
+}
+.economia__titulo { margin: 0; font-size: 18px; color: var(--text); }
+.economia__texto { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.economia__sair {
+  margin-top: 6px;
+  padding: 9px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.economia__sair:hover { filter: brightness(1.1); }
+.economia__sair:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.economia__dica { font-size: 11px; color: var(--muted); }

@@ -6,6 +6,8 @@ import EmptySlot from './layout/EmptySlot/EmptySlot.jsx';
 import TopBar from './layout/TopBar/TopBar.jsx';
 import useAccounts from './features/accounts/useAccounts';
 import useNomesPokemon from './features/vale/useNomesPokemon';
+import useEconomia from './features/economia/useEconomia';
+import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
 
@@ -28,6 +30,11 @@ export default function App() {
   const [kickOpen, setKickOpen] = useState(false);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS)); // quantas telas aparecem (2 / 3 / 4)
   const nomesPokemon = useNomesPokemon(sniperOpen);
+  const { eco, setEco } = useEconomia();
+  const economia = eco !== 'off';   // 'on' ou 'ultra': todas as telas escondidas
+
+  // O simulador de hunt é um webview a mais: fecha ao entrar no modo economia
+  useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
 
   // Foco numa tela (botão ⤢ de cada tela)
   const focusing = focusedSlot !== null && accounts.some((a) => a.slot === focusedSlot);
@@ -36,11 +43,11 @@ export default function App() {
 
   // Só as N primeiras contas entram no layout
   const layoutSlots = accounts.slice(0, telas);
-  const visibleSlots = focusing ? [accounts.find((a) => a.slot === focusedSlot)] : layoutSlots;
+  const visibleSlots = economia ? [] : focusing ? [accounts.find((a) => a.slot === focusedSlot)] : layoutSlots;
   const visibleCount = visibleSlots.length;
 
   const isVisible = (slot) => visibleSlots.some((a) => a.slot === slot);
-  const showEmptySlot = !focusing && visibleCount < telas && count < MAX_ACCOUNTS;
+  const showEmptySlot = !economia && !focusing && visibleCount < telas && count < MAX_ACCOUNTS;
 
   // O quadro "Adicionar conta" também ocupa uma célula da grade
   const totalTiles = visibleCount + (showEmptySlot ? 1 : 0);
@@ -74,6 +81,8 @@ export default function App() {
         telas={telas}
         onTelas={chooseTelas}
         onAdd={addAccount}
+        eco={eco}
+        onEco={setEco}
         huntOpen={huntOpen}
         onToggleHunt={() => { setHuntOpen((o) => !o); setRmtOpen(false); }}
         sniperOpen={sniperOpen}
@@ -95,6 +104,7 @@ export default function App() {
             key={account.slot}
             account={account}
             hidden={!isVisible(account.slot)}
+            economia={economia}
             focused={focusing && focusedSlot === account.slot}
             canRemove={count > 1}
             onChange={(patch) => updateAccount(account.slot, patch)}
@@ -116,6 +126,7 @@ export default function App() {
         {rmtOpen && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
         {sniperOpen && <SniperPanel accounts={accounts} nomesPokemon={nomesPokemon} onClose={() => setSniperOpen(false)} />}
       </Suspense>
+      {economia && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
     </div>
   );
 }

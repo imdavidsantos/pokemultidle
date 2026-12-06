@@ -16,7 +16,10 @@ export const WIDE_QUERY = '(min-width: 1200px)';
 export const PHONE_WIDTH = 500;
 export const PHONE_HEIGHT = 900;
 
-export const BOOST_FPS = 10;
+export const BOOST_FPS = 5;
+
+// Modo economia ("ligado" e "ultra"): fps do jogo nas telas escondidas
+export const ECONOMIA_FPS = 5;
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;
