@@ -30,7 +30,7 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   const sniperRef = useRef(sniper);
   sniperRef.current = sniper;
 
-  settingsRef.current = { muted: muted || !!economia, volume, zoom };   // modo economia silencia o jogo
+  settingsRef.current = { muted, volume, zoom };
 
   useImperativeHandle(ref, () => ({
     reload: () => {
@@ -139,7 +139,7 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   // Aplica na hora quando o usuário mexe nos controles
   useEffect(() => {
     applySettings();
-  }, [muted, volume, zoom, economia, applySettings]);
+  }, [muted, volume, zoom, applySettings]);
 
   useEffect(() => {
     const wv = webviewRef.current;
