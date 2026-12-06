@@ -2,8 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import './EconomiaOverlay.css';
 
 const TEXTOS = {
-  on: { titulo: 'Modo economia ligado', detalhe: 'Telas escondidas e jogos a 5 fps. Sniper, restock e resgates continuam rodando.' },
-  ultra: { titulo: 'Modo ultra economia ligado', detalhe: 'A janela fica oculta na bandeja do sistema (clique no ícone para voltar). Sniper, restock e resgates continuam rodando.' },
+  on: { titulo: 'Modo economia ligado', detalhe: 'Telas escondidas e jogos a 5 fps.' },
+  ultra: { titulo: 'Modo ultra economia ligado', detalhe: 'A janela fica oculta na bandeja do sistema (clique no ícone para voltar).' },
 };
 
 export default function EconomiaOverlay({ modo, onSair }) {
