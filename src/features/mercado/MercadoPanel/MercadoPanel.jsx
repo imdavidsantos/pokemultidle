@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDismiss from '../../../shared/hooks/useDismiss';
 import MenuAnuncio from './MenuAnuncio';
+import MeusAnuncios from './MeusAnuncios';
+import AnunciarPanel from '../AnunciarPanel/AnunciarPanel';
 import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
 import { pedirMercado, useMercado, useMercadoTodos } from '../mercadoStore';
 import {
@@ -507,6 +509,7 @@ function Ofertas({ oferta, dados, desde, agora, hist, onHistorico, onHistMoeda, 
 }
 
 export default function MercadoPanel({ accounts, onClose }) {
+  const [vista, setVista] = useEstadoRmt('vista', 'mercado');     // 'mercado' | 'meus' (meus anúncios)
   const [tipo, setTipo] = useEstadoRmt('tipo', 'itens');           // 'itens' | 'pokemon'
   const [categoria, setCategoria] = useEstadoRmt('categoria', '');      // '' = todas
   const [busca, setBusca] = useEstadoRmt('busca', '');
@@ -520,6 +523,7 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [precoMax, setPrecoMax] = useEstadoRmt('precoMax', SEM_LIMITE);   // limite de preço por moeda (texto digitado)
   const [agregar, setAgregar] = useEstadoRmt('agregar', true);              // agrupar por espécie (desligado = lista de anúncios)
   const [especie, setEspecie] = useEstadoRmt('especie', null);              // { speciesId, nome } aberta em "Ver anúncios"
+  const [anunciarAberto, setAnunciarAberto] = useState(false);   // janela Anunciar / Venda automática
   const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
   const [oferta, setOferta] = useEstadoRmt('oferta', null);          // { itemId, nome, icone, moeda } | null
   const [histAberto, setHistAberto] = useEstadoRmt('histAberto', false);   // dentro das ofertas de um item: mostra o histórico de vendas
@@ -570,7 +574,7 @@ export default function MercadoPanel({ accounts, onClose }) {
   const mercRef = useRef(merc);
   useEffect(() => { mercRef.current = merc; });   // o laço de páginas lê o que já chegou sem recriar o efeito
   useEffect(() => {
-    if (!slotAtual || !conectado) return undefined;
+    if (!slotAtual || !conectado || vista !== 'mercado') return undefined;   // na vista "Meus anúncios" o mercado não é lido
     const timers = [];
     let parar = false;
     setDesde(Date.now());
@@ -624,7 +628,7 @@ export default function MercadoPanel({ accounts, onClose }) {
     const t = setInterval(pedir, INTERVALO_MS);
     return () => { clearInterval(t); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slotAtual, conectado, tipo, categoria, oferta, histAberto, moedaPoke, chaveCats, chaveFiltros]);
+  }, [slotAtual, conectado, vista, tipo, categoria, oferta, histAberto, moedaPoke, chaveCats, chaveFiltros]);
 
   // outro item (ou voltou para a lista): o histórico recomeça fechado, em todas as moedas e na página 1
   const itemAnterior = useRef(oferta?.itemId);
@@ -632,17 +636,17 @@ export default function MercadoPanel({ accounts, onClose }) {
     if (itemAnterior.current === oferta?.itemId) return;   // acabou de abrir o painel no mesmo item: mantém o histórico como estava
     itemAnterior.current = oferta?.itemId;
     setHistAberto(false); setHistMoeda(''); setHistPagina(0);
-  }, [oferta?.itemId]);
+  }, [oferta?.itemId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 5 s, só enquanto esta aba estiver aberta.
   useEffect(() => {
-    if (!oferta || !histAberto || !slotAtual || !conectado) return undefined;
+    if (vista !== 'mercado' || !oferta || !histAberto || !slotAtual || !conectado) return undefined;
     const pedir = () => pedirMercado(slotAtual, { t: 'market.historicoGlobal', tipo: 'item', itemId: oferta.itemId, pagina: histPagina, moeda: histMoeda || undefined });
     setHistDesde(Date.now());
     pedir();
     const t = setInterval(pedir, HIST_INTERVALO_MS);
     return () => clearInterval(t);
-  }, [slotAtual, conectado, oferta?.itemId, histAberto, histMoeda, histPagina]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slotAtual, conectado, vista, oferta?.itemId, histAberto, histMoeda, histPagina]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const itens = useMemo(() => {
     const q = norm(busca);
@@ -738,7 +742,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           <>
             <div className="merc__topo">
               {conectado
-                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>Lendo da {conta?.name} · atualiza a cada 3 s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
+                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>{vista === 'meus' ? 'Meus anúncios' : 'Lendo'} da {conta?.name} · atualiza a cada {vista === 'meus' ? 5 : 3} s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
                 : <div className="sniper__status">Esta conta ainda não está conectada ao jogo. Faça login nela para ler o mercado.</div>}
               <div className="merc__conta" title="Conta que lê o mercado para este painel. Comprar continua podendo ser feito por qualquer conta.">
                 <span className="merc__conta-rotulo">Ler da conta</span>
@@ -754,10 +758,22 @@ export default function MercadoPanel({ accounts, onClose }) {
                   ? <button type="button" className="sniper__btn sniper__btn--perigo" onClick={() => salvarConfig(slotAtual, { ...cfgSniper, enabled: false })} title="Desliga o sniper só nesta conta. O sniper ligado manda muitas mensagens ao jogo e pode causar o aviso &quot;Devagar aí&quot;.">Desligar</button>
                   : <button type="button" className="sniper__btn sniper__btn--primario" onClick={() => salvarConfig(slotAtual, { ...cfgSniper, enabled: true, ...(DEV ? {} : { dryRun: false }) })} title="Liga de novo a compra automática desta conta, com as regras que ela já tem no painel Sniper.">Ligar</button>}
               </div>
-              <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+              {vista === 'mercado' && <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />}
+              <div className="merc__sniper merc__acoes-anuncio" role="group" aria-label="Meus anúncios">
+                <button type="button" className="sniper__btn merc__anunciar" onClick={() => setAnunciarAberto(true)} title="Anunciar um item ou configurar a venda automática">+ Anunciar</button>
+                <button type="button" className={`sniper__btn merc__meus-btn ${vista === 'meus' ? 'is-on' : ''}`} aria-pressed={vista === 'meus'} onClick={() => setVista((v) => (v === 'meus' ? 'mercado' : 'meus'))} title="Anúncios que a conta lida está vendendo">Meus anúncios</button>
+              </div>
             </div>
 
-            <div className="merc__corpo">
+            {vista === 'meus' && (
+              <div className="merc__corpo merc__corpo--meus">
+                <section className="merc__conteudo">
+                  <MeusAnuncios slot={slotAtual} conectado={conectado} contaNome={conta?.name} agora={agora} />
+                </section>
+              </div>
+            )}
+
+            {vista === 'mercado' && <div className="merc__corpo">
               <aside className="merc__lado">
                 <div className="merc__sec">Tipo</div>
                 <button type="button" className={`merc__filtro ${tipo === 'pokemon' ? 'is-on' : ''}`} onClick={() => escolherTipo('pokemon')}>Pokemon</button>
@@ -886,10 +902,11 @@ export default function MercadoPanel({ accounts, onClose }) {
                   </>
                 )}
               </section>
-            </div>
+            </div>}
           </>
         )}
       </div>
+      {anunciarAberto && <AnunciarPanel contas={accounts} slotInicial={slotAtual} agora={agora} onFechar={() => setAnunciarAberto(false)} />}
       {menu && <MenuAnuncio alvo={menu} contas={accounts} agora={agora} onFechar={() => setMenu(null)} />}
     </>
   );

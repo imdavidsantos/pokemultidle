@@ -83,6 +83,74 @@ function dentroDaPagina() {
     log('DEVAGAR', { detalhe: 'o jogo pediu para ir mais devagar: varreduras pausadas por ' + Math.round(pausaMs / 1000) + ' s (as compras continuam)', aviso: String(texto).slice(0, 120) });
   }
 
+  // ---------- Meus anúncios (painel RMT) ----------
+  // O pedido que lista os anúncios da PRÓPRIA conta é o que o jogo manda ao abrir a aba "Meus anúncios".
+  // Em vez de adivinhar o formato, aprendemos: quando o jogo manda uma mensagem do mercado com `meus`, guardamos uma cópia
+  // e o painel passa a repeti-la (só leitura). Enquanto não aprendeu, o painel pede para abrir "Meus anúncios" no jogo uma vez.
+  let pedidoMeus = { t: 'market.meus' };   // pedido que o jogo manda ao abrir "Meus anúncios" (visto no captura): fixo, não precisa aprender
+  let buscouMeus = false;       // já pediu a lista pelo menos uma vez nesta sessão do jogo?
+  let timerMeus = 0;
+  const enviosJogo = [];        // últimos pedidos do mercado que o PRÓPRIO jogo mandou: { o, t } (não inclui os do app)
+  const aceitarPedidoMeus = (o) => !!o && typeof o === 'object' && typeof o.t === 'string' && o.t.indexOf('market.') === 0 && o.t !== 'market.comprar'
+    && (o.aba === 'meus' || /meus/i.test(o.t));
+  // Pedidos do mercado que só LEEM (não mudam meus anúncios); qualquer outro `market.*` que o jogo mandar (anunciar, cancelar, editar…) conta como mudança
+  const SO_LEITURA = /(fav|hist|especies|itens?\b|listar|comprar|meus|cancelado|catalogo)/i;
+  function agendarMeus(ms) {   // junta vários gatilhos seguidos num pedido só
+    clearTimeout(timerMeus);
+    timerMeus = setTimeout(() => { if (varrendo()) pedirMeus(); }, ms);
+  }
+  function aprenderPedidoMeus(bruto) {
+    if (typeof bruto !== 'string' || bruto.length > 6000 || bruto.indexOf('"market.') < 0) return;
+    let o;
+    try { o = JSON.parse(bruto); } catch (_) { return; }
+    if (!o || typeof o.t !== 'string' || o.t.indexOf('market.') !== 0) return;
+    if (o.t !== 'market.comprar') { enviosJogo.push({ o, t: Date.now() }); if (enviosJogo.length > 8) enviosJogo.shift(); }
+    if (aceitarPedidoMeus(o)) {
+      const novo = JSON.stringify(o);
+      if (!pedidoMeus || JSON.stringify(pedidoMeus) !== novo) { pedidoMeus = o; emitir('mercadoMeusPedido', { aprendido: true, pedido: o }); }
+      return;
+    }
+    if (!SO_LEITURA.test(o.t)) { agendarMeus(1500); }   // o jogo anunciou/cancelou/editou algo: relê meus anúncios logo depois
+  }
+  // Plano B, sem depender do nome do pedido: a resposta com aba 'meus' chegou, então o último pedido do mercado que o jogo
+  // mandou um instante antes é o que lista os meus anúncios.
+  function aprenderPelaResposta() {
+    if (pedidoMeus) return;
+    const agora = Date.now();
+    for (let i = enviosJogo.length - 1; i >= 0; i--) {
+      if (agora - enviosJogo[i].t > 6000) break;
+      pedidoMeus = enviosJogo[i].o;
+      emitir('mercadoMeusPedido', { aprendido: true, pedido: pedidoMeus });
+      return;
+    }
+  }
+  // O app guarda o pedido aprendido (vale para todas as contas e para as próximas aberturas) e entrega aqui
+  function definirPedidoMeus(o) {
+    if (pedidoMeus || !aceitarPedidoMeus(o)) return;
+    pedidoMeus = o;
+    emitir('mercadoMeusPedido', { aprendido: true });
+    if (!buscouMeus) agendarMeus(1500);
+  }
+  // Repete o pedido aprendido. Não passa pela fila do sniper/RMT (a resposta tem aba 'meus' e vai direto ao painel).
+  function pedirMeus(daqui) {
+    if (!pedidoMeus && aceitarPedidoMeus(daqui)) definirPedidoMeus(daqui);
+    if (!jogoWs || jogoWs.readyState !== 1) return emitir('mercadoMeusPedido', { aprendido: !!pedidoMeus, erro: 'Sem conexão com o jogo.' });
+    if (!pedidoMeus) return emitir('mercadoMeusPedido', { aprendido: false });
+    buscouMeus = true;
+    try { originalSend.call(jogoWs, JSON.stringify(pedidoMeus)); } catch (_) { /* socket fechou */ }
+  }
+  function encaminharMeus(p) {
+    const bruto = [].concat(Array.isArray(p.anuncios) ? p.anuncios : [], Array.isArray(p.linhas) ? p.linhas : [], Array.isArray(p.meus) ? p.meus : [], Array.isArray(p.itens) ? p.itens : []);
+    emitir('mercadoMeus', {
+      total: Number(p.total) || bruto.length, pagina: Number(p.pagina) || 0, porPagina: Number(p.porPagina) || 0,
+      linhas: bruto.slice(0, 200).map((l) => ({
+        id: l.id, vendedor: l.vendedor, preco: l.preco, moeda: l.moeda, qtd: l.qtd, estado: l.estado, compravelEm: l.compravelEm,
+        criadoEm: l.criadoEm || l.em || l.criado || null, expiraEm: l.expiraEm || l.expira || null,
+        campos: achatar(l, '', 0, {}),
+      })),
+    });
+  }
+
   // ---------- leitura do WebSocket ----------
   let totalPacotes = 0;
   const tiposVistos = {};
@@ -144,7 +212,7 @@ function dentroDaPagina() {
     Object.assign(window.WebSocket, { CONNECTING: WS.CONNECTING, OPEN: WS.OPEN, CLOSING: WS.CLOSING, CLOSED: WS.CLOSED });
   } catch (_) { /* segue com o hook do send */ }
   // reserva: pega sockets que já existiam antes do hook
-  WS.prototype.send = function (...a) { observar(this); capturar('saida', a[0]); return originalSend.apply(this, a); };
+  WS.prototype.send = function (...a) { observar(this); capturar('saida', a[0]); aprenderPedidoMeus(a[0]); return originalSend.apply(this, a); };
 
   // ---------- saldo ----------
   const numero = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
@@ -460,6 +528,56 @@ function dentroDaPagina() {
     if (!enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw })) falhaManual(m, 'erro', 'Sem conexão com o jogo.');
   }
 
+  // Anunciar item (tela Anunciar do painel RMT).
+  // FALTA CAPTURAR: a mensagem que o jogo manda ao servidor ao anunciar. Quando tiver, devolva-a aqui:
+  //   ({ itemId, qtd, preco, moeda }) => ({ t: '...', ... })     (moeda: 'gold' | 'orb')
+  const montarPedidoAnunciar = null;
+  function anunciarItem(d) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const itemId = Math.floor(Number(d.itemId));
+    const qtd = Math.floor(Number(d.qtd));
+    const preco = Math.floor(Number(d.preco));
+    const moeda = d.moeda === 'orb' ? 'orb' : 'gold';
+    if (!(itemId > 0) || !(qtd >= 1) || !(preco > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Item, quantidade ou preço inválidos.' });
+    if (typeof montarPedidoAnunciar !== 'function') return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'O pedido de anunciar ainda não foi configurado (falta capturar a mensagem do jogo).' });
+    if (!enviar(montarPedidoAnunciar({ itemId, qtd, preco, moeda }), 'rmt')) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Sem conexão com o jogo.' });
+    responderApp(reqId, { ok: true });
+  }
+
+  // Leva a tela do jogo até o anúncio do tipo escolhido ('item' | 'pokemon' | 'diamante'): abre o market RMT, + Anunciar e escolhe o tipo.
+  // Mesmos seletores do script "Vender no market RMT" do menu da conta (src/features/accounts/rmt/config.js).
+  async function abrirTelaAnunciar(d) {
+    const reqId = String(d.reqId || '');
+    if (!reqId) return;
+    const tipo = ['item', 'pokemon', 'diamante'].includes(d.tipoAnuncio) ? d.tipoAnuncio : 'pokemon';
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const visivel = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const esperar = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await espera(50); } return null; };
+    const achaAnunciar = () => { const b = document.querySelector('#cm-anunciar'); return visivel(b) ? b : null; };
+    const achaOpcao = () => { const b = document.querySelector('.cm-escolha button.cm-grande[data-tipo="' + tipo + '"]'); return visivel(b) ? b : null; };
+    try {
+      let opcao = achaOpcao();
+      if (!opcao) {
+        let anunciar = achaAnunciar();
+        if (!anunciar) {
+          const abrir = document.querySelector('nav.menu-topo button[data-modal="community"]');
+          if (!abrir) return responderApp(reqId, { ok: false, erro: 'Botão do market RMT não encontrado no jogo.' });
+          abrir.click();
+          anunciar = await esperar(achaAnunciar, 3000);
+          if (!anunciar) return responderApp(reqId, { ok: false, erro: 'O market RMT não abriu no jogo.' });
+        }
+        anunciar.click();
+        opcao = await esperar(achaOpcao, 3000);
+        if (!opcao) return responderApp(reqId, { ok: false, erro: 'A tela de escolha do anúncio não abriu.' });
+      }
+      opcao.click();
+      responderApp(reqId, { ok: true });
+    } catch (err) {
+      responderApp(reqId, { ok: false, erro: String((err && err.message) || err) });
+    }
+  }
+
   // Abre o market da comunidade no jogo e tenta achar o anúncio (card com o botão de favorito data-fav=<id>) na lista que o jogo mostra.
   async function abrirNoJogo(d) {
     const reqId = String(d.reqId || '');
@@ -643,6 +761,8 @@ function dentroDaPagina() {
     }
 
     if (p.t === 'welcome') {
+      buscouMeus = false;
+      agendarMeus(3000);   // entrou no jogo: lê meus anúncios (se o pedido já foi aprendido)
       aprenderNomesInventario(p);
       if (p.mercado && Array.isArray(p.mercado.catalogo)) {   // catálogo do mercado (nome, ícone, categoria) para o painel RMT
         emitir('mercadoCatalogo', {
@@ -662,6 +782,8 @@ function dentroDaPagina() {
         if (e && String(e.k || e.t || '') === 'marketComprado') tratarConfirmacao(e);
       }
     }
+
+    if (p.t === 'market' && String(p.aba || '') === 'meus') { aprenderPelaResposta(); encaminharMeus(p); }   // lista dos meus anúncios: só leitura, vai ao painel RMT
 
     if (p.t === 'market') {
       const origem = origemDaResposta(p);
@@ -1020,6 +1142,10 @@ function dentroDaPagina() {
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'pedir') pedirMercado(d.msg);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'comprar') comprarManual(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciar') anunciarItem(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrirAnunciar') abrirTelaAnunciar(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'meus') pedirMeus(d.pedido);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'definirMeus') definirPedidoMeus(d.pedido);
   });
 
   // ---------- ícones vistos na tela do jogo ----------

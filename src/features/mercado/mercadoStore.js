@@ -6,14 +6,17 @@ import { createStore } from '../../shared/createStore';
 //   especies: { moeda, total, porPagina, paginas: { [n]: { itens, em } }, em }   (uma entrada por página que o jogo devolveu)
 //   ofertas:  { itemId, moeda, linhas: [...], em }
 //   pokemons: idem, com itens = [{ id, vendedor, preco, moeda, qtd, compravelEm, campos }]   (anúncios de Pokémon)
+//   meus:     { total, linhas: [{ id, preco, moeda, qtd, estado, compravelEm, criadoEm, expiraEm, campos }], em }   (meus anúncios; aba 'meus' do jogo)
+//   meusPedido: { aprendido, erro? }   (o app já aprendeu o pedido que o jogo usa para listar os meus anúncios?)
 //   historico: { pagina, porPagina, temMais, linhas: [{ id, descricao, moeda, bruto, vendedor, comprador, em }], em }   (vendas recentes de um item)
-const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null, historico: null });
+const VAZIO = Object.freeze({ catalogo: [], resumo: {}, especies: null, ofertas: null, pokemons: null, historico: null, meus: null, meusPedido: null });
 const store = createStore({});
 
 const enviadores = {};   // slot -> (pedido) => void   (o GameView registra: manda ao webview)
 
 export function registrarEnviadorMercado(slot, fn) {
   enviadores[slot] = fn;
+  entregarPedidoMeus(slot);
   return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };
 }
 
@@ -22,6 +25,19 @@ export function pedirMercado(slot, msg) {
   const enviar = enviadores[slot];
   if (!enviar) return false;
   try { enviar({ acao: 'pedir', msg }); return true; } catch { return false; }
+}
+
+// Pedido que o jogo usa para listar os MEUS anúncios: aprendido uma vez (preload) e guardado aqui, vale para todas as contas e reaberturas do app
+const CHAVE_PEDIDO_MEUS = 'rmt:pedidoMeus';
+let pedidoMeus = null;
+try { pedidoMeus = JSON.parse(localStorage.getItem(CHAVE_PEDIDO_MEUS) || 'null'); } catch { pedidoMeus = null; }
+const entregarPedidoMeus = (slot) => { if (pedidoMeus) { try { enviadores[slot]?.({ acao: 'definirMeus', pedido: pedidoMeus }); } catch { /* webview ainda não pronto */ } } };
+
+// Pede ao jogo a lista dos MEUS anúncios (só leitura). O preload repete o pedido que o próprio jogo faz ao abrir a aba "Meus anúncios".
+export function pedirMeusAnuncios(slot) {
+  const enviar = enviadores[slot];
+  if (!enviar) return false;
+  try { enviar({ acao: 'meus', pedido: pedidoMeus }); return true; } catch { return false; }
 }
 
 // Junta a página que acabou de chegar às anteriores (o painel RMT pede todas as páginas; o sniper continua só na primeira)
@@ -55,6 +71,11 @@ function pedirComResposta(slot, acao, dados, limiteMs) {
 // nome/tipo/itemId/compravelEm ajudam o jogo a reconhecer a confirmação e a explicar por que não comprou.
 export const comprarAnuncio = (slot, { id, qtd, preco, moeda, nome, tipo, itemId, compravelEm }) =>
   pedirComResposta(slot, 'comprar', { id, qtd, preco, moeda, nome, tipoAnuncio: tipo, itemId, compravelEm }, 11000);
+// Anuncia `qtd` unidades do item `itemId` a `preco` (por unidade) na conta `slot`. Resolve quando o jogo confirma; rejeita com o motivo em err.message.
+export const anunciarItem = (slot, { itemId, nome, qtd, preco, moeda }) =>
+  pedirComResposta(slot, 'anunciar', { itemId, nome, qtd, preco, moeda }, 11000);
+// Leva o jogo da conta `slot` até a tela de anunciar do tipo `tipo` ('item' | 'pokemon' | 'diamante').
+export const abrirTelaAnunciar = (slot, tipo) => pedirComResposta(slot, 'abrirAnunciar', { tipoAnuncio: tipo }, 9000);
 // Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.
 export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 8000);
 
@@ -74,6 +95,12 @@ export function registrarMercado(slot, ev) {
     }
     return;
   }
+  if (tipo === 'preload' || tipo === 'instalado') entregarPedidoMeus(slot);   // o jogo desta conta (re)carregou: entrega o pedido já aprendido
+  if (tipo === 'mercadoMeusPedido' && dados.pedido) {
+    pedidoMeus = dados.pedido;
+    try { localStorage.setItem(CHAVE_PEDIDO_MEUS, JSON.stringify(pedidoMeus)); } catch { /* sem storage */ }
+    for (const outro of Object.keys(enviadores)) if (outro !== String(slot)) entregarPedidoMeus(outro);   // as outras contas aprendem junto
+  }
   if (tipo === 'mercadoCatalogo') {
     atualizar(slot, (m) => ({ ...m, catalogo: dados.itens || [] }));
   } else if (tipo === 'mercadoItens') {
@@ -88,6 +115,10 @@ export function registrarMercado(slot, ev) {
     atualizar(slot, (m) => ({ ...m, pokemons: juntarPagina(m.pokemons, dados, dados.linhas || [], em) }));
   } else if (tipo === 'mercadoHistorico') {
     atualizar(slot, (m) => ({ ...m, historico: { pagina: dados.pagina, porPagina: dados.porPagina, temMais: !!dados.temMais, linhas: dados.linhas || [], em } }));
+  } else if (tipo === 'mercadoMeus') {
+    atualizar(slot, (m) => ({ ...m, meus: { total: Number(dados.total) || 0, linhas: dados.linhas || [], em } }));
+  } else if (tipo === 'mercadoMeusPedido') {
+    atualizar(slot, (m) => ({ ...m, meusPedido: { aprendido: !!dados.aprendido, erro: dados.erro || null, em } }));
   } else if (tipo === 'mercadoOfertas') {
     atualizar(slot, (m) => ({ ...m, ofertas: { itemId: dados.itemId, moeda: dados.moeda, linhas: dados.linhas || [], em } }));
   }
