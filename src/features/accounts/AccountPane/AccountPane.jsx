@@ -6,7 +6,7 @@ import { criarOnBuy } from '../../restock/utils/lojaSocket';
 import { listarDoSocket } from '../../restock/inventarioStore';
 import './AccountPane.css';
 
-export default function AccountPane({ account, hidden, economia, focused, canRemove, onChange, onToggleFocus, onRemove }) {
+export default function AccountPane({ account, hidden, economia, leve, focused, canRemove, onChange, onToggleFocus, onRemove }) {
   const gameRef = useRef(null);
 
   const handleRemove = () => {
@@ -41,6 +41,7 @@ export default function AccountPane({ account, hidden, economia, focused, canRem
           onListItems={() => listarDoSocket(account.slot) ?? gameRef.current?.listItems()}
           onBuyItem={onBuyItem}
           onSellDepot={() => gameRef.current.sellDepot()}
+          onToggleUltraJogo={() => gameRef.current.toggleUltraJogo()}
           onOpenRmt={(tipo) => gameRef.current.openRmt(tipo)}
           onResetData={() => gameRef.current?.resetData()}
         />
@@ -56,6 +57,7 @@ export default function AccountPane({ account, hidden, economia, focused, canRem
         enabled={account.enabled}
         hidden={hidden}
         economia={economia}
+        leve={leve}
       />
     </section>
   );

@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { StockIcon } from '../../../../shared/icons/StockIcon';
+import { BoltIcon } from '../../../../shared/icons/BoltIcon';
 import { IMG } from '../../rmt/config';
 
 // Ações do menu de ajuda. Para acrescentar uma nova, é só colocar mais um item na lista.
-export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleRmt, onToggleTwitch, onToggleKick }) {
+export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleUltraJogo, onToggleRmt, onToggleTwitch, onToggleKick }) {
   // resultado de cada ação: { [id]: { tipo: 'ok' | 'err', msg? } }
   const [feedback, setFeedback] = useState({});
 
   // Roda a ação e mostra ✓ ou ⚠ por um instante
   const executar = (id, fn) => async () => {
     try {
-      await fn();
-      setFeedback((f) => ({ ...f, [id]: { tipo: 'ok' } }));
+      const resultado = await fn();
+      setFeedback((f) => ({ ...f, [id]: { tipo: 'ok', resultado } }));
     } catch (err) {
       console.warn(`Ação "${id}" falhou:`, err);
       setFeedback((f) => ({ ...f, [id]: { tipo: 'err', msg: err?.message } }));
@@ -46,6 +47,17 @@ export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDep
           ? (feedback['sell-depot'].msg || 'Não foi possível abrir a venda')
           : 'Vender todo o Depot',
       onClick: executar('sell-depot', onSellDepot),
+      fechaMenu: true,
+    },
+    {
+      id: 'ultra-jogo',
+      icon: tipo('ultra-jogo') ? icone('ultra-jogo', null) : <BoltIcon />,
+      label: tipo('ultra-jogo') === 'ok'
+        ? (feedback['ultra-jogo'].resultado ? 'Modo economia ligado' : 'Modo economia desligado')
+        : tipo('ultra-jogo') === 'err'
+          ? (feedback['ultra-jogo'].msg || 'Não foi possível alternar o modo')
+          : 'Modo economia (jogo)',
+      onClick: executar('ultra-jogo', onToggleUltraJogo),
       fechaMenu: true,
     },
     {

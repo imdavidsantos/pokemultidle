@@ -5,9 +5,11 @@
 .help__action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
   height: 26px;
-  padding: 0 8px;
+  min-width: 26px;
+  padding: 0 4px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -41,7 +43,19 @@
   justify-content: flex-start;
 }
 
-.help__icon { display: inline-flex; align-items: center; }
+.help__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 15px;      /* emojis ocupam o mesmo espaço que os ícones desenhados */
+  line-height: 1;
+  overflow: hidden;
+}
+.help__icon > svg,
+.help__icon > img { width: 18px; height: 18px; object-fit: contain; display: block; }
 
 .help__arrow {
   display: inline-flex;

@@ -10,6 +10,7 @@ import { copiarFicha } from '../../vale/copiarFicha';
 import { REAPPLY_EVENTS } from '../zoom';
 import { abrirAnuncioRmt } from '../rmt';
 import { venderDepot } from '../depot';
+import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
 import './GameView.css';
 import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../../stream/adapters/twitch';
 
@@ -17,7 +18,7 @@ import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../
  * Renderiza o jogo numa "tela de PC" virtual (1920 de largura, altura proporcional ao painel)
  * e a ajusta com CSS para caber no painel. Cada conta usa uma sessão própria (partition).
  */
-const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone, focused, enabled, hidden, economia }, ref) {
+const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone, focused, enabled, hidden, economia, leve }, ref) {
   const boxRef = useRef(null);
   const webviewRef = useRef(null);
   const settingsRef = useRef({ muted, volume, zoom });
@@ -44,6 +45,7 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     listItems: () => listarItens(webviewRef.current),
     buyItem: (id, qtd) => comprarItem(webviewRef.current, id, qtd),
     sellDepot: () => venderDepot(webviewRef.current),
+    toggleUltraJogo: () => alternarUltraDoJogo(webviewRef.current),
     openRmt: (tipo) => abrirAnuncioRmt(webviewRef.current, tipo),
     // Reset: desmonta o webview, apaga os dados da sessão desta conta e monta de novo (sem login/cache)
     resetData: async () => {
@@ -173,6 +175,29 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     wv.addEventListener('dom-ready', aplicar);   // página nova perde o limite: reaplica
     return () => wv.removeEventListener('dom-ready', aplicar);
   }, [hidden, economia, ativo, resetKey]);
+
+  // Modo "Leve" do Eco: liga o modo ULTRA economia do próprio jogo nesta conta (e desliga ao sair, só se foi o app que ligou).
+  // Se o jogo ainda não está pronto (carregando/sem login), tenta de novo a cada 5 s.
+  const ultraLigadoPorNos = useRef(false);
+  useEffect(() => {
+    const wv = webviewRef.current;
+    if (!wv || !ativo) return undefined;
+    const alvo = !!leve;
+    if (!alvo && !ultraLigadoPorNos.current) return undefined;   // nada para desfazer
+    let cancelado = false;
+    let timer = 0;
+    const tentar = async () => {
+      try {
+        const r = await definirUltraDoJogo(wv, alvo);
+        if (alvo && !r.antes) ultraLigadoPorNos.current = true;   // já estava ligado por você? então não desliga depois
+        if (!alvo) ultraLigadoPorNos.current = false;
+      } catch {
+        if (!cancelado) timer = setTimeout(tentar, 5000);
+      }
+    };
+    tentar();
+    return () => { cancelado = true; clearTimeout(timer); };
+  }, [leve, ativo, resetKey]);
 
   // reenvia quando você muda algo no painel
   useEffect(() => {

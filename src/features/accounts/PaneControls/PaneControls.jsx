@@ -19,7 +19,7 @@ import RmtPanel from './RmtPanel/RmtPanel';
 export default function PaneControls({
   account, focused, canRemove, onChange, onToggleFocus,
   onRemove, onReload, onCopySheet, onListItems, onBuyItem, onSellDepot, onOpenRmt,
-  onResetData,
+  onToggleUltraJogo, onResetData,
 }) {
   const [painel, setPainel] = useState(null);   // null | 'restock' | 'rmt' | 'zoom' | 'config' | 'twitch' | 'kick'
   const alternar = (nome) => setPainel((p) => (p === nome ? null : nome));
@@ -44,6 +44,7 @@ export default function PaneControls({
     onCopySheet,
     onToggleRestock: () => alternar('restock'),
     onSellDepot,
+    onToggleUltraJogo,
     onToggleRmt: () => alternar('rmt'),
     onToggleTwitch: () => alternar('twitch'),
     onToggleKick: () => alternar('kick'),

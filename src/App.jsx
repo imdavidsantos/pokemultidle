@@ -31,7 +31,7 @@ export default function App() {
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS)); // quantas telas aparecem (2 / 3 / 4)
   const nomesPokemon = useNomesPokemon(sniperOpen);
   const { eco, setEco } = useEconomia();
-  const economia = eco !== 'off';   // 'on' ou 'ultra': todas as telas escondidas
+  const economia = eco === 'on' || eco === 'ultra';   // todas as telas escondidas ('leve' não esconde nada)
 
   // O simulador de hunt é um webview a mais: fecha ao entrar no modo economia
   useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
@@ -105,6 +105,7 @@ export default function App() {
             account={account}
             hidden={!isVisible(account.slot)}
             economia={economia}
+            leve={eco === 'leve'}
             focused={focusing && focusedSlot === account.slot}
             canRemove={count > 1}
             onChange={(patch) => updateAccount(account.slot, patch)}

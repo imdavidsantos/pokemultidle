@@ -4,6 +4,7 @@ import './EcoMenu.css';
 
 const OPCOES = [
   { id: 'off', nome: 'Off', desc: 'Tudo normal' },
+  { id: 'leve', nome: 'Leve', desc: 'Liga o modo ultra economia do jogo em todas as contas' },
   { id: 'on', nome: 'Ligado', desc: 'Esconde as telas e limita a 5 fps' },
   { id: 'ultra', nome: 'Ultra', desc: 'Também oculta a janela (volta pela bandeja)' },
 ];

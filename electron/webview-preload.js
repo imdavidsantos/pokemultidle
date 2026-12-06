@@ -5,8 +5,6 @@
 const { ipcRenderer, webFrame } = require('electron');
 
 // ====================== SNIPER (leitor do jogo + compra automática) ======================
-// Este código é serializado e roda DENTRO da página do jogo (mundo principal).
-// Precisa ser autossuficiente: nada de imports nem variáveis de fora.
 function dentroDaPagina() {
   const WS = window.WebSocket;
   const originalSend = WS.prototype.send;

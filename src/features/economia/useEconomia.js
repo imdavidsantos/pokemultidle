@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// Modo economia: 'off' (normal), 'on' (telas escondidas, fps baixo, sem som) ou 'ultra' (igual ao 'on' + janela oculta na bandeja).
+// Modo economia: 'off' (normal), 'leve' (telas normais; só liga o modo ultra economia do próprio jogo em todas as contas), 'on' (telas escondidas, fps baixo, sem som) ou 'ultra' (igual ao 'on' + janela oculta na bandeja).
 // Sempre começa desligado: não é salvo, para o app nunca abrir escondido.
 export default function useEconomia() {
   const [eco, setEcoState] = useState('off');
@@ -35,9 +35,9 @@ export default function useEconomia() {
     aplicar(modo);
   }, [aplicar]);
 
-  // Esc sai do modo
+  // Esc sai do modo (só 'on' e 'ultra', que escondem as telas; o 'leve' não atrapalha o uso normal)
   useEffect(() => {
-    if (eco === 'off') return undefined;
+    if (eco !== 'on' && eco !== 'ultra') return undefined;
     const onKey = (e) => { if (e.key === 'Escape') setEco('off'); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
