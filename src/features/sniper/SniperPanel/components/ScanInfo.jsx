@@ -6,7 +6,7 @@ const hora = (t) => new Date(t).toLocaleTimeString('pt-BR');
 // O que o último scan do mercado viu para esta regra (é como você confere se está funcionando).
 export default function ScanInfo({ info, ligado }) {
   if (!ligado) return null;
-  if (!info) return <div className="sniper__scan">Aguardando o primeiro scan do mercado (a cada 3 s)…</div>;
+  if (!info) return <div className="sniper__scan">Aguardando o primeiro scan do mercado...</div>;
 
   const precos = `Menor preço agora: ${fmt(info.minOuro)} ouro · ${fmt(info.minGemas)} gemas.`;
   const textos = {

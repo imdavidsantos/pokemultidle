@@ -32,7 +32,6 @@ function dentroDaPagina() {
   const reservado = {};                 // chave da regra -> unidades de compras em andamento (só viram "usado" quando o servidor CONFIRMA)
   const usado = {};                     // chave da regra -> unidades realmente compradas (confirmadas)
   const zerouEm = {};                   // chave da regra -> último carimbo "zerarEm" aplicado
-  let ciclo = 0;
   let ultimoSaldo = '';
   let ultimoSaldoEm = 0;
   let ultimoParceiros = '';             // resumo da última lista de canais parceiros (Kick) enviada ao app
@@ -1305,32 +1304,52 @@ function dentroDaPagina() {
     } catch (e) { /* ignora */ }
   }, 2000);
 
-  // ---------- varredura do mercado (a cada 3 s, como a extensão) ----------
+  // ---------- varredura do mercado ----------
+  // Todo anúncio novo (e todo preço editado) entra em cooldown, e a compra é agendada para o instante da liberação (ver agendar/disparar).
+  // Então a varredura só precisa DESCOBRIR o anúncio durante o cooldown: não há por que pedir tudo a cada 3 s.
+  //   itens: lista resumida de itens | recentes: Pokémon por "adicionados recentemente" (acha os anúncios novos) | preco: Pokémon por menor preço (ouro e gemas)
+  // Pode ser trocado em cfg.intervalos = { itens, recentes, preco } (em ms; mínimo 3000).
+  const intervalos = () => {
+    const c = cfg.intervalos || {};
+    const ms = (v, padrao) => Math.max(3000, Number(v) || padrao);
+    return { itens: ms(c.itens, 10000), recentes: ms(c.recentes, 10000), preco: ms(c.preco, 30000) };
+  };
+  const ultimaVarredura = { itens: 0, recentes: 0, ouro: 0, gemas: 0 };
+  const venceu = (chave, ms) => {
+    const agora = Date.now();
+    if (agora - ultimaVarredura[chave] < ms - 400) return false;
+    ultimaVarredura[chave] = agora;
+    return true;
+  };
   // Qual moeda as regras de Pokémon/globais usam: a lista da moeda que ninguém usa nunca resulta em compra, então não é pedida.
   const tetosPokemon = () => {
     const g = cfg.global || {};
     const confs = cfg.rules.filter((r) => r.active && r.tipo === 'pokemon').concat([g.shiny, g.p5, g.nota].filter(Boolean));
     return { ouro: confs.some((c) => Number(c.maxOuro) > 0), gemas: confs.some((c) => Number(c.maxGemas) > 0) };
   };
+  let tique = 0;
   setInterval(() => {
-    atualizarSaldoDaTela();
+    tique++;
+    if (tique % 3 === 0) atualizarSaldoDaTela();   // o saldo continua sendo lido a cada 3 s
     if (!cfg.enabled || !jogoWs) return;
-    ciclo++;
     if (!varrendo()) return;   // o jogo pediu calma: sem varredura agora (ver "limite de mensagens")
+    const iv = intervalos();
     const ativas = cfg.rules.filter((r) => r.active);
     const g = cfg.global || {};
-    if (ativas.some((r) => r.tipo === 'item')) enviar({ t: 'market.itens' });
+    if (ativas.some((r) => r.tipo === 'item') && venceu('itens', iv.itens)) enviar({ t: 'market.itens' });
     if (ativas.some((r) => r.tipo === 'pokemon') || g.shiny || g.p5 || g.nota) {
       const teto = tetosPokemon();
-      setTimeout(() => {
+      const fila = [];
+      if ((teto.ouro || teto.gemas) && venceu('recentes', iv.recentes)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' });
+      if (teto.ouro && venceu('ouro', iv.preco)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' });
+      if (teto.gemas && venceu('gemas', iv.preco)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' });
+      // um pedido por vez, espaçados, sem colidir com o pedido de itens
+      fila.forEach((msg, n) => setTimeout(() => {
         if (!cfg.enabled || !varrendo()) return;
-        const v = ciclo % 3;
-        if (v === 0 && (teto.ouro || teto.gemas)) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' }, 'sniper');
-        else if (v === 1 && teto.ouro) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' }, 'sniper');
-        else if (v === 2 && teto.gemas) enviarSemColidir({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' }, 'sniper');
-      }, 700);
+        enviarSemColidir(msg, 'sniper');
+      }, 700 * (n + 1)));
     }
-  }, 3000);
+  }, 1000);
 
   emitir('instalado', {});
 }
