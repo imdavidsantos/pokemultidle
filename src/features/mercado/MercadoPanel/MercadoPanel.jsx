@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useDismiss from '../../../shared/hooks/useDismiss';
 import MenuAnuncio from './MenuAnuncio';
 import ComprarQuantidade from './ComprarQuantidade';
-import MeusAnuncios from './MeusAnuncios';
+import MeusAnuncios, { MEUS_SEG } from './MeusAnuncios';
 import VendasHistorico from './VendasHistorico';
 import AnunciarPanel from '../AnunciarPanel/AnunciarPanel';
 import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
@@ -24,11 +24,11 @@ function useEstadoRmt(chave, inicial) {
   memoriaRmt[chave] = valor;
   return [valor, setValor];
 }
-const INTERVALO_MS = 3000;       // Igual o sniper; só roda com este painel aberto
+const INTERVALO_MS = 10000;      // Todo anúncio novo fica ~2 min sem poder ser comprado, então não precisa reler a cada 3 s. Só roda com este painel aberto
 const ESCALONAR_MS = 250;        // "Todas": uma categoria por vez, sem mandar tudo no mesmo instante
 const RESPOSTA_MAX_MS = 8000;    // espera pela resposta de uma página antes de pedir de novo
 const MAX_PAGINAS = 200;         // trava de segurança no pedido de páginas (200 × 24 = 4.800 itens)
-const HIST_INTERVALO_MS = 5000;   // histórico de vendas: relê a página aberta enquanto a aba Histórico está aberta
+const HIST_INTERVALO_MS = 15000;  // histórico de vendas: relê a página aberta enquanto a aba Histórico está aberta
 const BLOCO_ANUNCIOS = 100;      // a lista de anúncios aparece em blocos (botão "Mostrar mais") para não pesar
 
 // Junta as páginas de uma resposta que ainda valem (pedidas depois da última troca de filtro e recentes). Tira repetidos (a lista anda enquanto lê).
@@ -371,7 +371,7 @@ function Historico({ hist, agora, onMoeda, onPagina }) {
             <button key={id || 'todas'} type="button" aria-pressed={hist.moeda === id} className={`merc__seg-btn ${hist.moeda === id ? 'is-on' : ''}`} onClick={() => onMoeda(id)}>{rot}</button>
           ))}
         </div>
-        {d && <span className="merc__hist-ao-vivo"><i aria-hidden="true" />atualiza a cada 5 s</span>}
+        {d && <span className="merc__hist-ao-vivo"><i aria-hidden="true" />atualiza a cada 15 s</span>}
       </div>
 
       {!d && <p className="sniper__vazio">{demora ? 'O jogo não respondeu ao pedido do histórico. Tente de novo.' : 'Carregando histórico…'}</p>}
@@ -594,7 +594,7 @@ export default function MercadoPanel({ accounts, onClose }) {
     return () => clearInterval(t);
   }, []);
 
-  // Leitura: ao abrir/mudar de filtro pede na hora e depois a cada 3 s, só enquanto este painel estiver aberto.
+  // Leitura: ao abrir/mudar de filtro pede na hora e depois a cada 10 s, só enquanto este painel estiver aberto.
   // Pokémon: o servidor responde uma página por vez e devagar, então pede UMA página, espera a resposta (tenta de novo se não vier)
   // e só então pede a próxima, até a última; depois recomeça. O sniper não passa por aqui (só página 0).
   const chaveCats = categorias.join('|');
@@ -666,7 +666,7 @@ export default function MercadoPanel({ accounts, onClose }) {
     setHistAberto(false); setHistMoeda(''); setHistPagina(0);
   }, [oferta?.itemId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 5 s, só enquanto esta aba estiver aberta.
+  // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 15 s, só enquanto esta aba estiver aberta.
   useEffect(() => {
     if (vista !== 'mercado' || !oferta || !histAberto || !slotAtual || !conectado) return undefined;
     const pedir = () => pedirMercado(slotAtual, { t: 'market.historicoGlobal', tipo: 'item', itemId: oferta.itemId, pagina: histPagina, moeda: histMoeda || undefined });
@@ -770,7 +770,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           <>
             <div className="merc__topo">
               {conectadoVista
-                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>{vista === 'meus' ? 'Meus anúncios' : 'Lendo'} da {contaVista?.name} · atualiza a cada {vista === 'meus' ? 5 : 3} s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
+                ? <div className="sniper__status"><span className="sniper__dot" aria-hidden="true" /><span>{vista === 'meus' ? 'Meus anúncios' : 'Lendo'} da {contaVista?.name} · atualiza a cada {vista === 'meus' ? MEUS_SEG : INTERVALO_MS / 1000} s · {textoIdade(ultimaAtualizacao, agora)}{tipo === 'pokemon' && juntas && juntas.carregadas < juntas.nPag ? ` · carregando páginas ${juntas.carregadas}/${juntas.nPag}` : ''}</span></div>
                 : <div className="sniper__status">Esta conta ainda não está conectada ao jogo. Faça login nela para {ehMeus ? 'ver os anúncios' : 'ler o mercado'}.</div>}
               <div className="merc__conta" title={ehMeus ? 'Conta cujos anúncios e vendas aparecem em Meus anúncios (independente da conta que lê o mercado).' : 'Conta que lê o mercado para este painel. Comprar continua podendo ser feito por qualquer conta.'}>
                 <div className="merc__seg" role="group" aria-label={ehMeus ? 'Conta dos meus anúncios' : 'Conta que lê o mercado'}>

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { pedirVendas, useMercado } from '../mercadoStore';
 import { fmtPreco, norm, textoIdade } from '../mercadoUtils';
 
-const INTERVALO_MS = 5000;     // relê a página mais recente enquanto esta vista estiver aberta
+const INTERVALO_MS = 15000;    // relê a página mais recente enquanto esta vista estiver aberta
 const RESPOSTA_MAX_MS = 8000;  // espera pela resposta de uma página antes de desistir desta volta
 const MAX_PAGINAS = 100;       // trava de segurança (100 × 30 vendas)
 const CHAVE = (slot) => `rmt:vendasDesde:${slot}`;

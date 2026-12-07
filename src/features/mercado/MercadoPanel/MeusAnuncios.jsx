@@ -3,7 +3,8 @@ import { pedirMeusAnuncios, useMercado } from '../mercadoStore';
 import { buscar, fmtPreco, norm, taxaDoAnuncio, textoIdade, textoLiberacao } from '../mercadoUtils';
 import MeuAnuncioPopup from './MeuAnuncioPopup';
 
-const INTERVALO_MS = 5000;   // relê a lista só enquanto esta vista estiver aberta
+const INTERVALO_MS = 15000;  // relê a lista só enquanto esta vista estiver aberta (anunciar/editar/cancelar já relê na hora)
+export const MEUS_SEG = INTERVALO_MS / 1000;
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
 const Ouro = () => <span className="merc__moeda merc__moeda--ouro" aria-label="ouro" />;

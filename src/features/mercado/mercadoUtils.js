@@ -44,7 +44,7 @@ export function categoriasDoCatalogo(catalogo) {
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // Dados de uma linha só valem enquanto o painel está recebendo respostas novas (some sozinha se o estoque zerar)
-export const VALIDADE_MS = 12000;
+export const VALIDADE_MS = 35000;   // maior que o intervalo de leitura do painel RMT (10 s) + resposta lenta / pausa do "Devagar aí"
 export const vivo = (lin, agora) => (lin && agora - lin.em < VALIDADE_MS ? lin : null);
 
 export function textoIdade(em, agora) {
