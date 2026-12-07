@@ -14,14 +14,13 @@ import PaneActions from './components/PaneActions';
 import ConfigPanel from './components/ConfigPanel';
 import StatusDot from './components/StatusDot';
 import HelpMenu from './HelpMenu/HelpMenu';
-import RmtPanel from './RmtPanel/RmtPanel';
 
 export default function PaneControls({
   account, focused, canRemove, onChange, onToggleFocus,
-  onRemove, onReload, onCopySheet, onListItems, onBuyItem, onSellDepot, onOpenRmt,
+  onRemove, onReload, onCopySheet, onListItems, onBuyItem, onSellDepot,
   onToggleUltraJogo, onResetData,
 }) {
-  const [painel, setPainel] = useState(null);   // null | 'restock' | 'rmt' | 'zoom' | 'config' | 'twitch' | 'kick'
+  const [painel, setPainel] = useState(null);   // null | 'restock' | 'zoom' | 'config' | 'twitch' | 'kick'
   const alternar = (nome) => setPainel((p) => (p === nome ? null : nome));
 
   // Ligado por padrão; desligado quando account.enabled === false
@@ -45,7 +44,6 @@ export default function PaneControls({
     onToggleRestock: () => alternar('restock'),
     onSellDepot,
     onToggleUltraJogo,
-    onToggleRmt: () => alternar('rmt'),
     onToggleTwitch: () => alternar('twitch'),
     onToggleKick: () => alternar('kick'),
   });
@@ -98,9 +96,6 @@ export default function PaneControls({
 
       {painel === 'restock' && (
         <RestockPanel restock={restock} auto={auto} onClose={() => setPainel(null)} />
-      )}
-      {painel === 'rmt' && (
-        <RmtPanel onChoose={onOpenRmt} onClose={() => setPainel(null)} />
       )}
       {painel === 'twitch' && (
         <TwitchPontosPanel slot={account.slot} nome={account.name} onClose={() => setPainel(null)} />

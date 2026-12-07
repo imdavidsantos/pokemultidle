@@ -42,7 +42,6 @@ export default function AccountPane({ account, hidden, economia, leve, focused, 
           onBuyItem={onBuyItem}
           onSellDepot={() => gameRef.current.sellDepot()}
           onToggleUltraJogo={() => gameRef.current.toggleUltraJogo()}
-          onOpenRmt={(tipo) => gameRef.current.openRmt(tipo)}
           onResetData={() => gameRef.current?.resetData()}
         />
       </ErrorBoundary>

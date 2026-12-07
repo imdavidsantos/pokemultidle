@@ -21,6 +21,14 @@ function lerPreco(txt) {
 }
 const limparPreco = (v) => v.replace(/[^\d.,kmbKMB\s]/g, '');
 
+// Seta para cima / para baixo no campo de preço: sobe ou desce 1 por vez (nunca abaixo de 1). Entende "50m", "800k" etc. e passa a mostrar o número inteiro.
+const teclaPreco = (valor, definir) => (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  const atual = lerPreco(valor);
+  definir(String(Math.max(1, atual + (e.key === 'ArrowUp' ? 1 : -1))));
+};
+
 // Itens da conta que podem ir ao mercado (têm id no catálogo do mercado) e que ela possui
 function useItensVendaveis(slot, catalogo) {
   const inv = useInventario(slot);
@@ -198,7 +206,7 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
               <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={moeda} onChange={setMoeda} /></div>
               <label className="merc__menu-campo">
                 Preço por unidade
-                <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} />
+                <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} onKeyDown={teclaPreco(preco, setPreco)} />
               </label>
               <PrecosMercado slot={slot} merc={merc} itemId={atual.itemId} moeda={moeda} agora={agora} onUsar={(v) => setPreco(String(v))} />
               {unit > 0 && <div className="anun__total"><span>Total do anúncio</span><b>{moeda === 'orb' ? <Gema /> : <Ouro />}{moeda === 'orb' ? fmtPreco(total, 'orb') : fmtOuro(total)}</b>{moeda !== 'orb' && total >= 1000 && <small> ({total.toLocaleString('pt-BR')})</small>}</div>}
@@ -397,7 +405,7 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
               <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={moeda} onChange={setMoeda} /></div>
               <label className="merc__menu-campo">
                 Preço
-                <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} />
+                <input className="sniper__input" placeholder="ex.: 50m, 800k, 1,5m" value={preco} onChange={(e) => setPreco(limparPreco(e.target.value))} onKeyDown={teclaPreco(preco, setPreco)} />
               </label>
               <PrecosPokemon slot={slot} merc={merc} poke={poke} moeda={moeda} agora={agora} onUsar={(v) => setPreco(String(v))} />
               {unit > 0 && <div className="anun__total"><span>Você recebe</span><b><Mo />{moeda === 'orb' ? fmtPreco(unit - taxa.taxa, 'orb') : fmtOuro(unit - taxa.taxa)}</b></div>}
@@ -516,7 +524,7 @@ function AbaVendaAuto({ contas, slot, setSlot, agora }) {
               </div>
               <small className="merc__dica">{f.modo === 'recomendado' ? 'O app confere o mercado e anuncia sempre pelo valor "Recomendado" do momento.' : 'O app anuncia sempre pelo mesmo valor, que você define abaixo.'}</small>
               <label className="merc__menu-campo">{f.modo === 'recomendado' ? 'Preço mínimo por unidade (nunca anuncia abaixo disso)' : 'Preço por unidade'}
-                <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} />
+                <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} onKeyDown={teclaPreco(f.preco, (v) => set('preco', v))} />
               </label>
               <PrecosMercado slot={slot} merc={merc} itemId={item.itemId} moeda={f.moeda} agora={agora} onUsar={(v) => set('preco', String(v))} />
               <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" onClick={adicionar}>Adicionar regra</button>

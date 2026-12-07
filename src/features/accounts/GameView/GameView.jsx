@@ -8,7 +8,6 @@ import { registrarInventario } from '../../restock/inventarioStore';
 import { registrarEnviadorMercado, registrarMercado } from '../../mercado/mercadoStore';
 import { copiarFicha } from '../../vale/copiarFicha';
 import { REAPPLY_EVENTS } from '../zoom';
-import { abrirAnuncioRmt } from '../rmt';
 import { venderDepot } from '../depot';
 import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
 import './GameView.css';
@@ -46,7 +45,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     buyItem: (id, qtd) => comprarItem(webviewRef.current, id, qtd),
     sellDepot: () => venderDepot(webviewRef.current),
     toggleUltraJogo: () => alternarUltraDoJogo(webviewRef.current),
-    openRmt: (tipo) => abrirAnuncioRmt(webviewRef.current, tipo),
     // Reset: desmonta o webview, apaga os dados da sessão desta conta e monta de novo (sem login/cache)
     resetData: async () => {
       setLimpando(true);

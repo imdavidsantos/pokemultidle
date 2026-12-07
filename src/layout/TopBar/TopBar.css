@@ -80,6 +80,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
@@ -93,7 +94,8 @@
 .topbar__btn.is-active:hover { filter: brightness(1.1); }
 
 /* Bolinha com a cor da plataforma */
-.topbar__dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+/* alinhada ao centro das letras (o texto tem espaço extra embaixo da linha, então a bolinha ficava um pouco alta) */
+.topbar__dot { width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; transform: translateY(1px); }
 .topbar__dot--twitch { background: #9146ff; }
 .topbar__dot--kick { background: #53fc18; }
 .topbar__btn.is-active .topbar__dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75); }

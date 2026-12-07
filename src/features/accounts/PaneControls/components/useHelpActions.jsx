@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { StockIcon } from '../../../../shared/icons/StockIcon';
+import { SheetIcon } from '../../../../shared/icons/SheetIcon';
 import { BoltIcon } from '../../../../shared/icons/BoltIcon';
-import { IMG } from '../../rmt/config';
 
 // Ações do menu de ajuda. Para acrescentar uma nova, é só colocar mais um item na lista.
-export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleUltraJogo, onToggleRmt, onToggleTwitch, onToggleKick }) {
+export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleUltraJogo, onToggleTwitch, onToggleKick }) {
   // resultado de cada ação: { [id]: { tipo: 'ok' | 'err', msg? } }
   const [feedback, setFeedback] = useState({});
 
@@ -26,7 +26,7 @@ export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDep
   return [
     {
       id: 'copy-sheet',
-      icon: icone('copy-sheet', '📋'),
+      icon: icone('copy-sheet', <SheetIcon />),
       label: tipo('copy-sheet') === 'ok' ? 'Ficha copiada!' : tipo('copy-sheet') === 'err' ? 'Não foi possível copiar' : 'Copiar ficha do pokémon',
       onClick: executar('copy-sheet', onCopySheet),
       fechaMenu: true,
@@ -58,13 +58,6 @@ export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDep
           ? (feedback['ultra-jogo'].msg || 'Não foi possível alternar o modo')
           : 'Modo economia (jogo)',
       onClick: executar('ultra-jogo', onToggleUltraJogo),
-      fechaMenu: true,
-    },
-    {
-      id: 'rmt',
-      icon: <img src={IMG.gema} width="18" height="18" alt="" draggable={false} />,
-      label: 'Vender no market RMT',
-      onClick: onToggleRmt,
       fechaMenu: true,
     },
     {
