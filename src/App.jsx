@@ -7,6 +7,7 @@ import TopBar from './layout/TopBar/TopBar.jsx';
 import useAccounts from './features/accounts/useAccounts';
 import useNomesPokemon from './features/vale/useNomesPokemon';
 import useEconomia from './features/economia/useEconomia';
+import useMotorVendaAuto from './features/mercado/vendaAutoMotor';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
@@ -23,6 +24,7 @@ export default function App() {
   const { accounts, focusedSlot, layout, addAccount, removeAccount, updateAccount, setFocus, setLayout } = useAccounts();
   useTwitchAutoStart(accounts);
   useKickAutoStart(accounts);
+  useMotorVendaAuto();   // venda automática (segundo plano)
   const [huntOpen, setHuntOpen] = useState(false);
   const [sniperOpen, setSniperOpen] = useState(false);
   const [rmtOpen, setRmtOpen] = useState(false);

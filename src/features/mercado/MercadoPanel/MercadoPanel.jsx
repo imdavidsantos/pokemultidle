@@ -5,7 +5,7 @@ import MeusAnuncios from './MeusAnuncios';
 import VendasHistorico from './VendasHistorico';
 import AnunciarPanel from '../AnunciarPanel/AnunciarPanel';
 import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
-import { pedirMercado, useMercado, useMercadoTodos } from '../mercadoStore';
+import { pedirMercado, useMercado, usePrimeiraContaComCatalogo } from '../mercadoStore';
 import {
   BANDAS_NOTA, CRITERIOS, ORDENS, corPotencia, TIPOS_POKEMON, buscar, buscarSufixo, categoriasDoCatalogo, faixaNota, fmtDecimal, fmtGemas, fmtOuro, fmtPreco, norm, rotuloCategoria, rotuloItem,
   textoIdade, textoLiberacao, urlIcone, vivo,
@@ -538,9 +538,9 @@ export default function MercadoPanel({ accounts, onClose }) {
   });
 
   // Sem seletor de conta: o mercado é o mesmo para todas, então lê da primeira que já recebeu o catálogo do jogo (logada)
-  const todos = useMercadoTodos();
+  const slotComCatalogo = usePrimeiraContaComCatalogo(accounts.map((a) => a.slot));
   const [slotLeitura, setSlotLeitura] = useEstadoRmt('slotLeitura', null);   // conta escolhida para ler o mercado (null = automático)
-  const conta = accounts.find((a) => a.slot === slotLeitura) ?? accounts.find((a) => todos[a.slot]?.catalogo?.length) ?? accounts[0];
+  const conta = accounts.find((a) => a.slot === slotLeitura) ?? accounts.find((a) => a.slot === slotComCatalogo) ?? accounts[0];
   const slotAtual = conta?.slot;
   const status = useSniperStatus(slotAtual);
   const cfgSniper = useSniperConfig(slotAtual);

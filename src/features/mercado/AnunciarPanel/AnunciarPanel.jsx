@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { listarDoSocket, useInventario } from '../../restock/inventarioStore';
 import { ITENS_MERCADO } from '../../sniper/itensMercado';
-import { abrirTelaAnunciar, anunciarItem, anunciarPokemon, pedirMercado, useMercado } from '../mercadoStore';
-import { adicionarRegraVenda, atualizarRegraVenda, removerRegraVenda, useVendaAuto } from '../vendaAutoStore';
+import { abrirTelaAnunciar, anunciarItem, anunciarPokemon, pedirMercado, querMeusPokemons, useMercado } from '../mercadoStore';
+import { adicionarRegraVenda, atualizarRegraVenda, removerRegraVenda, useStatusVendaAuto, useVendaAuto } from '../vendaAutoStore';
 import { analisarPrecos, BANDAS_NOTA, buscar, corPotencia, faixaNota, fmtDecimal, fmtOuro, fmtPreco, norm, taxaDoAnuncio, textoIdade, textoLiberacao } from '../mercadoUtils';
 import ConfirmarAnuncio from '../ConfirmarAnuncio';
 import './AnunciarPanel.css';
@@ -56,6 +56,16 @@ function SeletorMoeda({ valor, onChange }) {
   );
 }
 
+// Linha da lista (memorizada: o relógio de 1 s do painel não redesenha as linhas)
+const LinhaItem = memo(function LinhaItem({ i, on, onEscolher }) {
+  return (
+    <button type="button" role="option" aria-selected={on} className={`anun__item ${on ? 'is-on' : ''}`} onClick={() => onEscolher(i)}>
+      <span className="anun__item-nome">{i.nome}</span>
+      <b className="anun__item-qtd">{Number(i.qtd).toLocaleString('pt-BR')}</b>
+    </button>
+  );
+});
+
 // Lista de itens com filtro por nome
 function EscolherItem({ itens, escolhido, onEscolher }) {
   const [filtro, setFiltro] = useState('');
@@ -68,12 +78,7 @@ function EscolherItem({ itens, escolhido, onEscolher }) {
       <div className="anun__lista" role="listbox" aria-label="Itens da conta">
         {itens === null && <p className="sniper__vazio">O jogo ainda não mandou o inventário desta conta.</p>}
         {itens && lista.length === 0 && <p className="sniper__vazio">{itens.length ? 'Nenhum item com esse nome.' : 'Nenhum item negociável no inventário.'}</p>}
-        {lista.map((i) => (
-          <button key={i.itemId} type="button" role="option" aria-selected={escolhido?.itemId === i.itemId} className={`anun__item ${escolhido?.itemId === i.itemId ? 'is-on' : ''}`} onClick={() => onEscolher(i)}>
-            <span className="anun__item-nome">{i.nome}</span>
-            <b className="anun__item-qtd">{Number(i.qtd).toLocaleString('pt-BR')}</b>
-          </button>
-        ))}
+        {lista.map((i) => <LinhaItem key={i.itemId} i={i} on={escolhido?.itemId === i.itemId} onEscolher={onEscolher} />)}
       </div>
     </div>
   );
@@ -150,6 +155,8 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
   const atual = item ? (itens || []).find((i) => i.itemId === item.itemId) || null : null;
   useEffect(() => { setItem(null); setMsg(null); setConfirmando(false); }, [slot]);
 
+  const escolherItem = useCallback((i) => { setItem(i); setQtd('1'); setMsg(null); }, []);
+
   const max = atual?.qtd || 0;
   const qtdOk = Math.min(max, Math.max(1, Math.floor(Number(qtd)) || 1));
   const unit = lerPreco(preco);
@@ -175,7 +182,7 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
     <div className="anun__aba">
       <div className="anun__linha"><span className="merc__conta-rotulo">Conta</span><SeletorConta contas={contas} slot={slot} onChange={setSlot} /></div>
       <div className="anun__cols">
-        <EscolherItem itens={itens} escolhido={atual} onEscolher={(i) => { setItem(i); setQtd('1'); setMsg(null); }} />
+        <EscolherItem itens={itens} escolhido={atual} onEscolher={escolherItem} />
         <div className="anun__form">
           {!atual && <p className="anun__placeholder">Escolha um item da lista para anunciar.</p>}
           {atual && (
@@ -280,6 +287,18 @@ function NotaMini({ nota }) {
   return <span className="anun__nota" style={{ '--cor': BANDAS_NOTA[faixaNota(n)] }}>{fmtDecimal(n)}</span>;
 }
 
+// Linha da lista de Pokémon (memorizada: só redesenha quando o Pokémon muda ou é (des)selecionado)
+const LinhaPoke = memo(function LinhaPoke({ x, on, onEscolher }) {
+  return (
+    <button type="button" role="option" aria-selected={on} className={`anun__item anun__poke ${on ? 'is-on' : ''}`} onClick={() => onEscolher(x.id)}>
+      <span className="anun__item-nome">{x.shiny && <span className="merc__shiny">★</span>}{x.nome}{x.apelido ? <small> “{x.apelido}”</small> : null}</span>
+      <span className="merc__chip">Nv {x.level.toLocaleString('pt-BR')}</span>
+      <span className="merc__pot" style={{ '--cp': corPotencia(x.potencia) }}>P{x.potencia}</span>
+      <NotaMini nota={x.nota} />
+    </button>
+  );
+});
+
 // Pokémon da conta (lidos dos pacotes do jogo) com nota mínima; o preço usa o mesmo "usar" dos itens e o envio é o market.criar do jogo.
 function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
   const merc = useMercado(slot);
@@ -295,6 +314,13 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
   const [msg, setMsg] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
   useEffect(() => { setEscolhidoId(null); setMsg(null); setConfirmando(false); }, [slot]);
+  // enquanto esta aba está aberta, o jogo manda a lista de Pokémon da conta (fechada, não manda nada)
+  useEffect(() => {
+    if (slot == null) return undefined;
+    querMeusPokemons(slot, true);
+    return () => querMeusPokemons(slot, false);
+  }, [slot]);
+  const escolherPoke = useCallback((id) => { setEscolhidoId(id); setMsg(null); }, []);
   useEffect(() => { setMostrando(150); }, [notaMin, filtro]);
 
   const minimo = Number(String(notaMin).replace(',', '.'));
@@ -302,11 +328,12 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
     if (!lista) return null;
     const q = norm(filtro);
     return lista
+      .filter((x) => !x.noTime)   // Pokémon do time não podem ser anunciados
       .filter((x) => x.nota != null && x.nota >= (Number.isFinite(minimo) ? minimo : 0))
       .filter((x) => !q || norm(x.nome).includes(q) || norm(x.apelido).includes(q))
       .sort((a, b) => b.nota - a.nota || a.nome.localeCompare(b.nome));
   }, [lista, minimo, filtro]);
-  const poke = escolhidoId != null ? (lista || []).find((x) => x.id === escolhidoId) || null : null;   // some da lista quando o jogo tira da box
+  const poke = escolhidoId != null ? (lista || []).find((x) => x.id === escolhidoId && !x.noTime) || null : null;   // some da lista quando o jogo tira da box ou ele entra no time
 
   const gema = moeda === 'orb';
   const unit = lerPreco(preco);
@@ -335,7 +362,7 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
       <div className="anun__linha">
         <span className="merc__conta-rotulo">Nota mínima</span>
         <input className="sniper__input anun__nota-min" inputMode="decimal" value={notaMin} onChange={(e) => setNotaMin(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Nota mínima" />
-        {lista && <small className="merc__dica anun__resumo">{(visiveis || []).length.toLocaleString('pt-BR')} de {lista.length.toLocaleString('pt-BR')} Pokémon · atualizado {textoIdade(merc.meusPokemons.em, agora)}</small>}
+        {lista && <small className="merc__dica anun__resumo">{(visiveis || []).length.toLocaleString('pt-BR')} de {lista.filter((x) => !x.noTime).length.toLocaleString('pt-BR')} Pokémon · atualizado {textoIdade(merc.meusPokemons.em, agora)}</small>}
       </div>
 
       <div className="anun__cols">
@@ -349,14 +376,7 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
               </div>
             )}
             {visiveis && visiveis.length === 0 && <p className="sniper__vazio">{lista.length ? `Nenhum Pokémon com nota ${notaMin || 0} ou mais.` : 'Nenhum Pokémon lido nesta conta.'}</p>}
-            {(visiveis || []).slice(0, mostrando).map((x) => (
-              <button key={x.id} type="button" role="option" aria-selected={escolhidoId === x.id} className={`anun__item anun__poke ${escolhidoId === x.id ? 'is-on' : ''}`} onClick={() => { setEscolhidoId(x.id); setMsg(null); }}>
-                <span className="anun__item-nome">{x.shiny && <span className="merc__shiny">★</span>}{x.nome}{x.apelido ? <small> “{x.apelido}”</small> : null}</span>
-                <span className="merc__chip">Nv {x.level.toLocaleString('pt-BR')}</span>
-                <span className="merc__pot" style={{ '--cp': corPotencia(x.potencia) }}>P{x.potencia}</span>
-                <NotaMini nota={x.nota} />
-              </button>
-            ))}
+            {(visiveis || []).slice(0, mostrando).map((x) => <LinhaPoke key={x.id} x={x} on={escolhidoId === x.id} onEscolher={escolherPoke} />)}
             {visiveis && visiveis.length > mostrando && (
               <button type="button" className="sniper__btn" onClick={() => setMostrando((n) => n + 150)}>Mostrar mais ({(visiveis.length - mostrando).toLocaleString('pt-BR')} restantes)</button>
             )}
@@ -423,54 +443,82 @@ function AbaAnunciar(props) {
   );
 }
 
-function AbaVendaAuto({ contas, slot, setSlot }) {
+// Explica em palavras simples quanto cada anúncio leva
+function dicaBloco(f) {
+  if (f.todos) return 'Anuncia de uma vez tudo o que passar do estoque que você quer guardar.';
+  const n = Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1);
+  if (n === 1) return 'Anuncia de uma vez tudo o que passar do estoque que você quer guardar.';
+  const sobra = n * 3 + Math.min(3, n - 1);
+  return `Anuncia em blocos de ${n}, num único anúncio: sobrando ${(n * 2).toLocaleString('pt-BR')}, anuncia ${(n * 2).toLocaleString('pt-BR')}; sobrando ${sobra.toLocaleString('pt-BR')}, anuncia ${(n * 3).toLocaleString('pt-BR')}; o resto espera juntar outro bloco.`;
+}
+
+function AbaVendaAuto({ contas, slot, setSlot, agora }) {
   const { regras } = useVendaAuto();
+  const status = useStatusVendaAuto();
   const merc = useMercado(slot);
   const itens = useItensVendaveis(slot, merc.catalogo);
   const [item, setItem] = useState(null);
-  const [f, setF] = useState({ manter: '0', qtdAnuncio: '1', moeda: 'gold', modo: 'menor', preco: '', desconto: '1' });
+  const [f, setF] = useState({ manter: '0', qtdAnuncio: '1', todos: false, moeda: 'gold', modo: 'recomendado', preco: '' });
   const [erro, setErro] = useState('');
   useEffect(() => { setItem(null); }, [slot]);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const escolherItemRegra = useCallback((i) => { setItem(i); setErro(''); }, []);
   const nomeConta = (s) => contas.find((c) => c.slot === s)?.name ?? `Conta ${s}`;
 
   const adicionar = () => {
     const piso = lerPreco(f.preco);
     if (!item) return setErro('Escolha um item.');
-    if (!(piso > 0)) return setErro(f.modo === 'menor' ? 'Informe o preço mínimo (piso) por unidade.' : 'Informe o preço por unidade.');
+    if (!(piso > 0)) return setErro(f.modo === 'recomendado' ? 'Informe o preço mínimo: o app nunca anuncia abaixo dele.' : 'Informe o preço por unidade.');
     adicionarRegraVenda({
-      slot, itemId: item.itemId, nome: item.nome, moeda: f.moeda, modo: f.modo, preco: piso,
-      manter: Math.max(0, Math.floor(Number(f.manter)) || 0), qtdAnuncio: Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1),
-      desconto: Math.max(0, Math.floor(Number(f.desconto)) || 0),
+      slot, itemId: item.itemId, nome: item.nome, moeda: f.moeda, modo: f.modo, preco: piso, postados: [],
+      manter: Math.max(0, Math.floor(Number(f.manter)) || 0), qtdAnuncio: Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1), todos: f.todos,
     });
     setErro(''); setItem(null);
   };
 
   return (
     <div className="anun__aba">
-      <p className="merc__dica anun__aviso">Regras de venda automática: o app anuncia sozinho o que passar do estoque que você quer manter. As regras já ficam salvas; a execução liga assim que o pedido de anunciar do jogo estiver configurado.</p>
+      <div className="merc__dica anun__aviso">
+        <b>Como funciona</b>
+        <ul>
+          <li>Escolha um item e diga <b>quantas unidades quer guardar</b>. Tudo que passar disso o app coloca à venda sozinho, <b>todas de uma vez</b> ou em blocos (de 5 em 5, por exemplo).</li>
+          <li>Escolha o preço: <b>fixo</b> (sempre o mesmo valor) ou <b>recomendado</b> (o app olha o mercado e anuncia um pouco mais barato que os outros, sem nunca ficar abaixo do mínimo que você definir).</li>
+          <li>Funciona de tempos em tempos, enquanto o app estiver aberto e a conta logada.</li>
+          <li>Se você já tiver um anúncio desse item por outro preço, a regra se desliga sozinha para não bagunçar. Ela só mexe nos anúncios que ela mesma criou.</li>
+        </ul>
+      </div>
       <div className="anun__linha"><span className="merc__conta-rotulo">Conta</span><SeletorConta contas={contas} slot={slot} onChange={setSlot} /></div>
       <div className="anun__cols">
-        <EscolherItem itens={itens} escolhido={item} onEscolher={(i) => { setItem(i); setErro(''); }} />
+        <EscolherItem itens={itens} escolhido={item} onEscolher={escolherItemRegra} />
         <div className="anun__form">
           {!item && <p className="anun__placeholder">Escolha o item da nova regra.</p>}
           {item && (
             <>
               <div className="anun__form-topo"><b className="anun__form-nome">{item.nome}</b><span className="anun__form-estoque">{Number(item.qtd).toLocaleString('pt-BR')} em estoque</span></div>
               <label className="merc__menu-campo">Manter na conta (nunca vender)<input className="sniper__input" type="number" min={0} value={f.manter} onChange={(e) => set('manter', e.target.value)} /></label>
-              <label className="merc__menu-campo">Unidades por anúncio<input className="sniper__input" type="number" min={1} value={f.qtdAnuncio} onChange={(e) => set('qtdAnuncio', e.target.value)} /></label>
+              <label className="merc__menu-campo">
+                Unidades por anúncio
+                <span className={`anun__duo ${f.todos ? 'is-todos' : ''}`}>
+                  <input className="sniper__input" type="number" min={1} value={f.qtdAnuncio} disabled={f.todos} onChange={(e) => set('qtdAnuncio', e.target.value)} />
+                  <button type="button" className={`anun__toggle ${f.todos ? 'is-on' : ''}`} aria-pressed={f.todos} onClick={() => set('todos', !f.todos)}>
+                    <span className="anun__toggle-marca" aria-hidden="true">{f.todos ? '✓' : ''}</span>Todos
+                  </button>
+                </span>
+              </label>
+              <small className="merc__dica">{dicaBloco(f)}</small>
               <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={f.moeda} onChange={(v) => set('moeda', v)} /></div>
               <div className="anun__linha"><span className="merc__conta-rotulo">Preço</span>
                 <div className="merc__seg" role="radiogroup" aria-label="Modo de preço">
-                  {[['menor', 'Abaixo do menor'], ['fixo', 'Fixo']].map(([id, rot]) => (
+                  {[['recomendado', 'Preço recomendado'], ['fixo', 'Preço fixo']].map(([id, rot]) => (
                     <button key={id} type="button" role="radio" aria-checked={f.modo === id} className={`merc__seg-btn ${f.modo === id ? 'is-on' : ''}`} onClick={() => set('modo', id)}>{rot}</button>
                   ))}
                 </div>
               </div>
-              {f.modo === 'menor' && <label className="merc__menu-campo">Ficar quanto abaixo do menor preço<input className="sniper__input" type="number" min={0} value={f.desconto} onChange={(e) => set('desconto', e.target.value)} /></label>}
-              <label className="merc__menu-campo">{f.modo === 'menor' ? 'Preço mínimo (piso) por unidade' : 'Preço por unidade'}
+              <small className="merc__dica">{f.modo === 'recomendado' ? 'O app confere o mercado e anuncia sempre pelo valor "Recomendado" do momento.' : 'O app anuncia sempre pelo mesmo valor, que você define abaixo.'}</small>
+              <label className="merc__menu-campo">{f.modo === 'recomendado' ? 'Preço mínimo por unidade (nunca anuncia abaixo disso)' : 'Preço por unidade'}
                 <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} />
               </label>
+              <PrecosMercado slot={slot} merc={merc} itemId={item.itemId} moeda={f.moeda} agora={agora} onUsar={(v) => set('preco', String(v))} />
               <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" onClick={adicionar}>Adicionar regra</button>
             </>
           )}
@@ -480,18 +528,36 @@ function AbaVendaAuto({ contas, slot, setSlot }) {
 
       <div className="merc__sec">Regras ({regras.length})</div>
       {regras.length === 0 && <p className="sniper__vazio">Nenhuma regra ainda.</p>}
-      <div className="merc__tabela">
-        {regras.map((r) => (
-          <div key={r.id} className={`merc__linha anun__regra ${r.ativa ? '' : 'is-off'}`}>
-            <span title={r.nome}><b>{r.nome}</b> · {nomeConta(r.slot)}</span>
-            <span>manter {Number(r.manter).toLocaleString('pt-BR')} · {r.qtdAnuncio}/anúncio</span>
-            <span>{r.modo === 'menor' ? `menor − ${r.desconto} (piso ${fmtPreco(r.preco, r.moeda)})` : `fixo ${fmtPreco(r.preco, r.moeda)}`} {r.moeda === 'orb' ? <Gema /> : <Ouro />}</span>
-            <span className="anun__regra-acoes">
-              <button type="button" className={`sniper__btn ${r.ativa ? 'sniper__btn--primario' : ''}`} aria-pressed={r.ativa} onClick={() => atualizarRegraVenda(r.id, { ativa: !r.ativa })}>{r.ativa ? 'Ligada' : 'Desligada'}</button>
-              <button type="button" className="sniper__btn sniper__btn--perigo" onClick={() => removerRegraVenda(r.id)} aria-label={`Remover regra de ${r.nome}`}>✕</button>
-            </span>
-          </div>
-        ))}
+      <div className="anun__rules">
+        {regras.map((r) => {
+          const st = status[r.id];
+          const tipo = r.ativa ? (st?.tipo || 'espera') : (r.aviso ? 'erro' : 'off');
+          const texto = r.ativa ? (st ? st.texto : 'Na fila: confere em instantes…') : (r.aviso || 'Desligada: não anuncia nada.');
+          const Mo = r.moeda === 'orb' ? Gema : Ouro;
+          const bloco = Math.max(1, Number(r.qtdAnuncio) || 1);
+          return (
+            <article key={r.id} className={`anun__rule anun__rule--${tipo}`}>
+              <header className="anun__rule-topo">
+                <div className="anun__rule-titulo">
+                  <b className="anun__rule-nome" title={r.nome}>{r.nome}</b>
+                  <span className="anun__rule-conta">{nomeConta(r.slot)}</span>
+                </div>
+                <div className="anun__rule-acoes">
+                  <button type="button" role="switch" aria-checked={r.ativa} className={`anun__switch ${r.ativa ? 'is-on' : ''}`} onClick={() => atualizarRegraVenda(r.id, { ativa: !r.ativa, aviso: null })}>
+                    <span className="anun__switch-trilho" aria-hidden="true"><span className="anun__switch-bola" /></span>{r.ativa ? 'Ligada' : 'Desligada'}
+                  </button>
+                  <button type="button" className="anun__remover" onClick={() => removerRegraVenda(r.id)} aria-label={`Remover regra de ${r.nome}`} title="Remover regra">✕</button>
+                </div>
+              </header>
+              <div className="anun__rule-chips">
+                <span className="anun__chip"><i>Guardar</i><b>{Number(r.manter).toLocaleString('pt-BR')}</b></span>
+                <span className="anun__chip"><i>Anuncia</i><b>{r.todos ? 'todos de uma vez' : `de ${bloco.toLocaleString('pt-BR')} em ${bloco.toLocaleString('pt-BR')}`}</b></span>
+                <span className="anun__chip"><i>{r.modo === 'fixo' ? 'Preço fixo' : 'Recomendado, mín.'}</i><b><Mo />{fmtPreco(r.preco, r.moeda)}</b></span>
+              </div>
+              <p className="anun__rule-status"><span className="anun__dot" aria-hidden="true" />{texto}</p>
+            </article>
+          );
+        })}
       </div>
     </div>
   );
@@ -526,7 +592,7 @@ export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) 
           <button className="sniper__fechar" onClick={onFechar} aria-label="Fechar">✕</button>
         </div>
         {aba === 'anunciar' && <AbaAnunciar contas={contas} slot={slot} setSlot={setSlot} agora={agora} />}
-        {aba === 'auto' && <AbaVendaAuto contas={contas} slot={slot} setSlot={setSlot} />}
+        {aba === 'auto' && <AbaVendaAuto contas={contas} slot={slot} setSlot={setSlot} agora={agora} />}
       </div>
     </>
   );

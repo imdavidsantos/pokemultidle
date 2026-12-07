@@ -178,6 +178,8 @@ function dentroDaPagina() {
   // { id, speciesId, ivs, nota|level… } (a mesma "ficha" que o mercado mostra). Junta por id e avisa o app quando muda.
   const meusPokes = new Map();   // id -> Pokémon enxuto
   let timerPokes = 0;
+  let querPokes = false;   // o app só quer a lista enquanto a aba "Anunciar Pokémon" está aberta (a lista segue sendo mantida aqui)
+  let sujoPokes = false;   // a lista mudou desde o último envio ao app
   const ehPoke = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Number(o.id) > 0 && o.speciesId != null && !!o.ivs && typeof o.ivs === 'object' && (o.nota != null || o.level != null || o.nivel != null);
   function acharListasPokemon(obj, prof, saida) {
     if (!obj || typeof obj !== 'object' || prof > 4) return;
@@ -189,8 +191,9 @@ function dentroDaPagina() {
       if (ehPoke(a.pokemon)) { saida.push(obj.map((x) => x && x.pokemon)); return; }
       return;
     }
-    const valores = Object.values(obj);   // mapa id -> Pokémon
-    if (valores.length && ehPoke(valores[0])) { saida.push(valores); return; }
+    let primeiro;   // mapa id -> Pokémon: olha só o primeiro valor, sem copiar o objeto inteiro
+    for (const k in obj) { primeiro = obj[k]; break; }
+    if (primeiro !== undefined && ehPoke(primeiro)) { saida.push(Object.values(obj)); return; }
     for (const k of Object.keys(obj)) acharListasPokemon(obj[k], prof + 1, saida);
   }
   const enxutoPoke = (o) => ({
@@ -198,10 +201,20 @@ function dentroDaPagina() {
     level: Number(o.level != null ? o.level : o.nivel) || 0, nota: o.nota == null ? null : Number(o.nota),
     potencia: Number(o.potencia) || 1, shiny: !!o.shiny, ivTotal: Number(o.ivTotal) || 0, quality: o.quality == null ? null : Number(o.quality),
     tipos: Array.isArray(o.tipos) ? o.tipos.slice(0, 2) : [],
+    noTime: Number(o.slot) > 0,   // no time: o jogo manda `slot` (1..6) só nos Pokémon do time
   });
+  // igual = nada que o painel mostra mudou (hp/xp não entram no enxutoPoke, então não contam)
+  const pokeIgual = (a, b) => a.nome === b.nome && a.apelido === b.apelido && a.level === b.level && a.nota === b.nota
+    && a.potencia === b.potencia && a.shiny === b.shiny && a.ivTotal === b.ivTotal && a.quality === b.quality
+    && a.noTime === b.noTime && a.speciesId === b.speciesId;
+  // Só manda a lista inteira ao app quando alguém quer (aba aberta) E ela mudou de verdade.
   function avisarPokemons() {
+    if (!querPokes || !sujoPokes) return;
     clearTimeout(timerPokes);
-    timerPokes = setTimeout(() => emitir('mercadoMeusPokemons', { lista: Array.from(meusPokes.values()) }), 400);
+    timerPokes = setTimeout(() => {
+      sujoPokes = false;
+      emitir('mercadoMeusPokemons', { lista: Array.from(meusPokes.values()) });
+    }, 400);
   }
   function detectarPokemons(p) {
     if (!p || p.t === 'market' || p.t === 'batalha') return;
@@ -209,8 +222,15 @@ function dentroDaPagina() {
     acharListasPokemon(p, 0, listas);
     if (!listas.length) return;
     const est = p.estado || (p.payload && p.payload.estado) || null;
-    if (p.t === 'welcome' || (est && est.cheio)) meusPokes.clear();   // pacote completo: recomeça a lista
-    for (const lista of listas) for (const o of lista) if (ehPoke(o)) meusPokes.set(Number(o.id), enxutoPoke(o));
+    if (p.t === 'welcome' || (est && est.cheio)) { if (meusPokes.size) sujoPokes = true; meusPokes.clear(); }   // pacote completo: recomeça a lista
+    for (const lista of listas) {
+      for (const o of lista) {
+        if (!ehPoke(o)) continue;
+        const novo = enxutoPoke(o);
+        const ant = meusPokes.get(novo.id);
+        if (!ant || !pokeIgual(ant, novo)) { meusPokes.set(novo.id, novo); sujoPokes = true; }
+      }
+    }
     avisarPokemons();
   }
   // Anunciar Pokémon (capturado no jogo): { t: 'market.criar', tipo: 'pokemon', pokemonId, casaId: null, bicicletaId: null, qtd: 1, preco, moeda, dias: 1, dm: true }
@@ -223,7 +243,7 @@ function dentroDaPagina() {
     if (!(pokemonId > 0) || !(preco > 0)) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Pokémon ou preço inválidos.' });
     if (!enviar({ t: 'market.criar', tipo: 'pokemon', pokemonId, casaId: null, bicicletaId: null, qtd: 1, preco, moeda, dias: 1, dm: true }, 'rmt')) return responderApp(reqId, { ok: false, motivo: 'erro', erro: 'Sem conexão com o jogo.' });
     responderApp(reqId, { ok: true });
-    meusPokes.delete(pokemonId);   // saiu da box: tira da lista já
+    if (meusPokes.delete(pokemonId)) sujoPokes = true;   // saiu da box: tira da lista já
     avisarPokemons();
     agendarMeus(1500);
   }
@@ -1251,6 +1271,10 @@ function dentroDaPagina() {
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciar') anunciarItem(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'anunciarPokemon') anunciarPokemon(d);
+    if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'querPokemons') {   // a aba "Anunciar Pokémon" abriu/fechou
+      querPokes = !!d.ligar;
+      if (querPokes && meusPokes.size) { sujoPokes = true; avisarPokemons(); }   // abriu: manda o que já se sabe
+    }
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrirAnunciar') abrirTelaAnunciar(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'removerAnuncio') mudarMeuAnuncio(d, 'remover');
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'editarAnuncio') mudarMeuAnuncio(d, 'editar');

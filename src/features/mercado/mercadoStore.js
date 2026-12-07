@@ -19,7 +19,16 @@ const enviadores = {};   // slot -> (pedido) => void   (o GameView registra: man
 export function registrarEnviadorMercado(slot, fn) {
   enviadores[slot] = fn;
   entregarPedidoMeus(slot);
+  entregarQuerPokes(slot);
   return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };
+}
+
+// A lista dos Pokémon da conta só é enviada pelo preload enquanto a aba "Anunciar Pokémon" está aberta (evita mandar milhares de Pokémon à toa).
+const querPokes = new Set();   // slots (como texto) que estão com a aba aberta
+const entregarQuerPokes = (slot) => { if (querPokes.has(String(slot))) { try { enviadores[slot]?.({ acao: 'querPokemons', ligar: true }); } catch { /* webview ainda não pronto */ } } };
+export function querMeusPokemons(slot, ligar) {
+  if (ligar) querPokes.add(String(slot)); else querPokes.delete(String(slot));
+  try { enviadores[slot]?.({ acao: 'querPokemons', ligar: !!ligar }); } catch { /* webview ainda não pronto */ }
 }
 
 // Pedido de LEITURA ao jogo ({ t: 'market.itens' | 'market.item' | 'market.especies', ... }). Devolve false se a conta não está pronta.
@@ -113,7 +122,7 @@ export function registrarMercado(slot, ev) {
     }
     return;
   }
-  if (tipo === 'preload' || tipo === 'instalado') entregarPedidoMeus(slot);   // o jogo desta conta (re)carregou: entrega o pedido já aprendido
+  if (tipo === 'preload' || tipo === 'instalado') { entregarPedidoMeus(slot); entregarQuerPokes(slot); }   // o jogo desta conta (re)carregou: entrega o pedido já aprendido
   if (tipo === 'mercadoMeusPedido' && dados.pedido) {
     pedidoMeus = dados.pedido;
     try { localStorage.setItem(CHAVE_PEDIDO_MEUS, JSON.stringify(pedidoMeus)); } catch { /* sem storage */ }
@@ -156,4 +165,6 @@ export function registrarMercado(slot, ev) {
 }
 
 export const useMercado = (slot) => store.use((s) => s[slot] || VAZIO);
-export const useMercadoTodos = () => store.use((s) => s);   // para escolher sozinho a conta que já recebeu o catálogo do jogo
+export const lerMercado = (slot) => store.get()[slot] || VAZIO;   // leitura fora do React (motor da venda automática)
+// Primeira das contas (na ordem dada) que já recebeu o catálogo do jogo. Devolve só o slot: o painel não re-renderiza a cada atualização de outras contas.
+export const usePrimeiraContaComCatalogo = (slots) => store.use((s) => slots.find((x) => s[x]?.catalogo?.length));
