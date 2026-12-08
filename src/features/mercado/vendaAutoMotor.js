@@ -32,6 +32,8 @@ const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const proxima = {};   // id da regra -> quando avaliar de novo (ms)
 const postado = {};   // id da regra -> { em, qtdEsperada }: estoque esperado logo depois de anunciar
+const assinatura = {};   // id da regra -> valores da regra na última rodada (se mudar, a regra foi editada e é reavaliada na hora)
+const assinar = (r) => [r.manter, r.qtdAnuncio, r.todos, r.moeda, r.modo, r.preco].join('|');
 
 const regraAtiva = (id) => lerVendaAuto().regras.find((r) => r.id === id && r.ativa) || null;
 
@@ -149,7 +151,8 @@ async function processar(r) {
     const an = analisarPrecos(linhas, Date.now());
     if (an) {
       preco = Math.max(Number(r.preco), an.recomendado);
-      origem = an.recomendado < Number(r.preco) ? 'no mínimo' : 'recomendado';
+      // o preço vem de uma leitura feita agora, no momento de anunciar (nunca de um valor guardado de antes)
+      origem = an.recomendado < Number(r.preco) ? `no mínimo; recomendado agora era ${fmtPreco(an.recomendado, r.moeda)}` : 'recomendado, conferido no mercado agora';
     } else origem = 'no mínimo (ninguém vende)';
   }
 
@@ -172,7 +175,13 @@ async function rodada() {
   if (rodando) return;
   const { regras } = lerVendaAuto();
   for (const id of Object.keys(proxima)) {   // regra desligada ou removida: esquece
-    if (!regras.some((r) => r.id === id && r.ativa)) { delete proxima[id]; delete postado[id]; }
+    if (!regras.some((r) => r.id === id && r.ativa)) { delete proxima[id]; delete postado[id]; delete assinatura[id]; }
+  }
+  for (const r of regras) {   // regra editada: não espera o intervalo de reavaliação
+    if (!r.ativa) continue;
+    const sig = assinar(r);
+    if (assinatura[r.id] !== undefined && assinatura[r.id] !== sig) delete proxima[r.id];
+    assinatura[r.id] = sig;
   }
   const agora = Date.now();
   const devida = regras
