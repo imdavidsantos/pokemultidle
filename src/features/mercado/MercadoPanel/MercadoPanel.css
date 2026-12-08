@@ -543,3 +543,11 @@
 .merc__evo-stat i { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
 .merc__evo-stat b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #4ade80; }
 .merc__evo-titulo--mega { color: #c4a6ff; }
+
+/* Caixas de potência / qualidade / IV somado (como na ficha do jogo) */
+.merc__ficha-caixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.merc__caixa { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; background: rgba(160, 150, 165, 0.28); }
+.merc__caixa i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.merc__caixa b { font-size: 16px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.merc__caixa b small { font-size: 11px; font-weight: 700; opacity: .7; margin-left: 1px; }
+.merc__caixa--bom { background: rgba(74, 222, 128, 0.42); border-color: rgba(74, 222, 128, 0.65); }

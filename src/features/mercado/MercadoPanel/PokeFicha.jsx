@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { evolucaoFinal } from '../evolucaoFinal';
-import { BANDAS_NOTA, corPotencia, faixaNota, fmtDecimal } from '../mercadoUtils';
+import { BANDAS_NOTA, faixaNota, fmtDecimal } from '../mercadoUtils';
 
 export const IVS = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spAtk', 'SpA'], ['spDef', 'SpD'], ['speed', 'SPD']];
 
@@ -55,7 +55,22 @@ function EvoFinal({ f }) {
   );
 }
 
-// Ficha do Pokémon no popup do anúncio: nível, potência, nota, IVs, IV total, quality e tipos.
+// Caixas de potência, qualidade e IV somado, como na ficha do jogo: verde quando é bom, cinza quando é baixo.
+// Os cortes são estimados a partir das fichas do jogo (P2, Q 1,136 e IV 115 verdes; P1 e Q 1,005 cinza); ajuste aqui se precisar.
+const BOM_POT = 2;
+const BOM_QUALIDADE = 1.1;
+const BOM_IV = 96;
+
+function CaixaStat({ rotulo, bom, children }) {
+  return (
+    <div className={bom ? 'merc__caixa merc__caixa--bom' : 'merc__caixa'}>
+      <i>{rotulo}</i>
+      <b>{children}</b>
+    </div>
+  );
+}
+
+// Ficha do Pokémon no popup do anúncio: nível, nota, tipos, caixas (potência, qualidade, IV somado) e IVs.
 // f = { nivel, pot, nota, ivs: [[rotulo, valor]], ivTotal, quality, tipos: [] }
 export default function FichaPokemon({ f }) {
   if (!f) return null;
@@ -63,7 +78,6 @@ export default function FichaPokemon({ f }) {
     <div className="merc__ficha">
       <div className="merc__ficha-linha">
         {f.nivel != null && <span className="merc__chip">Nv {Number(f.nivel).toLocaleString('pt-BR')}</span>}
-        {f.pot != null && <span className="merc__pot" style={{ '--cp': corPotencia(f.pot) }}>P{f.pot}</span>}
         {f.nota != null && <Nota nota={f.nota} />}
         {f.tipos?.length > 0 && (
           <span className="merc__tipos">
@@ -71,17 +85,18 @@ export default function FichaPokemon({ f }) {
           </span>
         )}
       </div>
+      {(f.pot != null || f.quality != null || f.ivTotal != null) && (
+        <div className="merc__ficha-caixas">
+          {f.pot != null && <CaixaStat rotulo="Potência" bom={Number(f.pot) >= BOM_POT}>P{f.pot}</CaixaStat>}
+          {f.quality != null && <CaixaStat rotulo="Qualidade" bom={Number(f.quality) >= BOM_QUALIDADE}>{fmtDecimal(f.quality)}</CaixaStat>}
+          {f.ivTotal != null && <CaixaStat rotulo="IV somado" bom={Number(f.ivTotal) >= BOM_IV}>{f.ivTotal}<small>/192</small></CaixaStat>}
+        </div>
+      )}
       {f.ivs?.length > 0 && (
         <div className="merc__ficha-ivs">
           {f.ivs.map(([rot, v]) => (
             <span key={rot} className="merc__iv"><i>{rot}</i><b className={Number(v) < 16 ? 'merc__iv-n merc__iv-n--baixo' : 'merc__iv-n merc__iv-n--alto'}>{v}</b></span>
           ))}
-        </div>
-      )}
-      {(f.ivTotal != null || f.quality != null) && (
-        <div className="merc__ficha-linha merc__poke-det">
-          {f.ivTotal != null && <span className="merc__poke-dest"><i>IV total</i>{f.ivTotal}</span>}
-          {f.quality != null && <span className="merc__poke-dest"><i>Quality</i>{fmtDecimal(f.quality)}</span>}
         </div>
       )}
       <EvoFinal f={f} />
