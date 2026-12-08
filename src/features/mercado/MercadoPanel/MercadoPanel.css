@@ -503,3 +503,32 @@
 .merc__corpo--meus .merc__conteudo { display: grid; gap: 22px; align-content: start; }
 .merc__vendas { padding-top: 16px; border-top: 1px solid var(--line); }
 .merc__vendas-titulo { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+
+/* ---------- Popup do anúncio de Pokémon: ficha + Ver / Comprar no canto inferior direito ---------- */
+.merc__menu--poke { width: min(460px, calc(100vw - 24px)); padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; }
+.merc__menu-topo--poke { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.merc__menu-nome { font-size: 16px; }
+.merc__menu-corpo { display: grid; gap: 12px; padding: 12px 14px; overflow-y: auto; min-height: 0; }
+.merc__ficha { display: grid; gap: 10px; }
+.merc__ficha-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.merc__ficha-ivs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.merc__menu-preco { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.merc__menu-preco span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.merc__menu-preco b { font-size: 15px; }
+.merc__menu-preco small { margin-left: auto; font-size: 11px; color: var(--muted); }
+.merc__menu-conta { display: grid; gap: 6px; }
+.merc__menu-conta > span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.merc__menu-contas-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.merc__conta-chip { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.merc__conta-chip:not(:disabled):hover { background: var(--panel-2); color: var(--text); }
+.merc__conta-chip.is-on { border-color: var(--accent); background: rgba(79, 140, 255, 0.14); color: var(--text); }
+.merc__conta-chip:disabled { opacity: .45; cursor: not-allowed; }
+.merc__menu-det { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.merc__menu-det > :not(summary) { margin-top: 8px; }
+.merc__menu-det > .merc__menu-nota { margin-top: 6px; }
+.merc__menu-det > summary { cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.merc__menu-rodape { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--panel-2); }
+.merc__rodape-btn { min-width: 96px; padding: 7px 18px; font-size: 13px; font-weight: 600; }
+.merc__rodape-btn:disabled { opacity: .5; cursor: not-allowed; }
+.merc__rodape-btn--comprar { background: var(--accent); border-color: var(--accent); color: #fff; }
+.merc__rodape-btn--comprar:not(:disabled):hover { filter: brightness(1.12); background: var(--accent); }

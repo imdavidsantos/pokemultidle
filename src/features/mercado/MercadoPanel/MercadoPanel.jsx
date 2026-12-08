@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDismiss from '../../../shared/hooks/useDismiss';
 import MenuAnuncio from './MenuAnuncio';
+import { IVS, Nota } from './PokeFicha';
 import ComprarQuantidade from './ComprarQuantidade';
 import MeusAnuncios, { MEUS_SEG } from './MeusAnuncios';
 import VendasHistorico from './VendasHistorico';
@@ -170,25 +171,6 @@ function CardEspecie({ e, moeda, onAbrir }) {
   );
 }
 
-const IVS = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spAtk', 'SpA'], ['spDef', 'SpD'], ['speed', 'SPD']];
-
-// Nota de 0 a 10 em 10 barrinhas (uma por ponto): as já alcançadas acesas, a atual preenchida até a fração
-function Nota({ nota }) {
-  const n = Math.max(0, Math.min(10, Number(nota) || 0));
-  const faixa = faixaNota(n);
-  const frac = n >= 10 ? 1 : n - Math.floor(n);
-  return (
-    <span className="merc__nota" style={{ '--cor': BANDAS_NOTA[faixa] }} title={`Nota ${fmtDecimal(n)} de 10`}>
-      <b>{fmtDecimal(n)}</b>
-      <span className="merc__nota-bar" aria-hidden="true">
-        {BANDAS_NOTA.map((cor, i) => (
-          <i key={cor} style={i < faixa ? { background: cor } : i === faixa ? { background: `linear-gradient(90deg, ${cor} ${frac * 100}%, rgba(255,255,255,.12) ${frac * 100}%)` } : undefined} />
-        ))}
-      </span>
-    </span>
-  );
-}
-
 // Um anúncio de Pokémon: em cima nome, nível, P, nota, vendedor e preço; embaixo só IVs, quality, IV total e tipos.
 function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const c = l.campos || {};
@@ -209,10 +191,12 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
       style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}
       role="button"
       tabIndex={0}
-      title="Clique para comprar, configurar o sniper ou abrir no jogo"
+      title="Clique para ver a ficha, comprar ou abrir no jogo"
       onClick={() => onEscolher?.({
         tipo: 'pokemon', anuncioId: l.id, nome, speciesId: buscar(c, ['speciesId']) ?? null,
         preco: l.preco, moeda: l.moeda || moeda, qtd: l.qtd || 1, compravelEm: l.compravelEm,
+        vendedor: l.vendedor, shiny,
+        ficha: { nivel, pot, nota, ivs, ivTotal, quality, tipos },
       })}
       onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}
     >
@@ -950,7 +934,7 @@ export default function MercadoPanel({ accounts, onClose }) {
         )}
       </div>
       {anunciarAberto && <AnunciarPanel contas={accounts} slotInicial={slotVista} agora={agora} onFechar={() => setAnunciarAberto(false)} />}
-      {menu && <MenuAnuncio alvo={menu} contas={accounts} agora={agora} onFechar={() => setMenu(null)} />}
+      {menu && <MenuAnuncio alvo={menu} contas={accounts} slotInicial={conta?.slot} agora={agora} onFechar={() => setMenu(null)} />}
     </>
   );
 }
