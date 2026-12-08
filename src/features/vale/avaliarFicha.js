@@ -3,7 +3,7 @@ import { BONUS_POT, norm, PODER_MAX_GOLPE, RARIDADES_LENDARIAS } from './pokeInf
 
 
 // Fórmula do jogo (serve para conferir a ficha).
-function calcularStat(esp, chave, { nivel, q, pot, shiny, refino, iv, lendario }) {
+export function calcularStat(esp, chave, { nivel, q, pot, shiny, refino, iv, lendario }) {
   const baseKey = { hp: 'baseHp', atk: 'baseAtk', def: 'baseDef', spAtk: 'baseSpAtk', spDef: 'baseSpDef', speed: 'baseSpeed' }[chave];
   const expoente = chave === 'hp' || chave === 'speed' ? 0.95 : 0.8;
   return (esp[baseKey] + refino + 2 * iv) * (nivel / 100) * q ** expoente

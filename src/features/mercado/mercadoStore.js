@@ -104,7 +104,7 @@ export const editarAnuncio = (slot, { id, nome, tipo, preco, moeda }) =>
 // Leva o jogo da conta `slot` até a tela de anunciar do tipo `tipo` ('item' | 'pokemon' | 'diamante').
 export const abrirTelaAnunciar = (slot, tipo) => pedirComResposta(slot, 'abrirAnunciar', { tipoAnuncio: tipo }, 9000);
 // Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.
-export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 8000);
+export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 45000);   // passa as páginas do jogo até achar o card, por isso o limite é maior
 
 const atualizar = (slot, fn) => store.set((s) => ({ ...s, [slot]: fn(s[slot] || VAZIO) }));
 

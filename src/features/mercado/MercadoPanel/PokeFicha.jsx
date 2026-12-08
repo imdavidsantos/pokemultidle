@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { evolucaoFinal } from '../evolucaoFinal';
 import { BANDAS_NOTA, corPotencia, faixaNota, fmtDecimal } from '../mercadoUtils';
 
 export const IVS = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spAtk', 'SpA'], ['spDef', 'SpD'], ['speed', 'SPD']];
@@ -17,6 +18,40 @@ export function Nota({ nota }) {
         ))}
       </span>
     </span>
+  );
+}
+
+// Stats do Pokémon na evolução final (mesmo nível, qualidade, potência e IVs)
+function GradeStats({ stats }) {
+  return (
+    <div className="merc__evo-grade">
+      {stats.map((s) => (
+        <div key={s.chave} className="merc__evo-stat">
+          <i>{s.rot}</i>
+          <b>{s.valor.toLocaleString('pt-BR')}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EvoFinal({ f }) {
+  const evo = useMemo(() => evolucaoFinal(f), [f]);
+  if (!evo) return null;
+  return (
+    <div className="merc__evo">
+      <div className="merc__evo-topo">
+        <span className="merc__evo-titulo">{evo.jaFinal ? 'Stat base final (já na forma final)' : `Stat base final: ${evo.nomeFinal}`}</span>
+        {!evo.jaFinal && <small title="Caminho de evolução">{evo.caminho.join(' → ')}</small>}
+      </div>
+      <GradeStats stats={evo.stats} />
+      {evo.megas.map((m) => (
+        <React.Fragment key={m.nome}>
+          <div className="merc__evo-topo"><span className="merc__evo-titulo merc__evo-titulo--mega">{m.nome}</span></div>
+          <GradeStats stats={m.stats} />
+        </React.Fragment>
+      ))}
+    </div>
   );
 }
 
@@ -49,6 +84,7 @@ export default function FichaPokemon({ f }) {
           {f.quality != null && <span className="merc__poke-dest"><i>Quality</i>{fmtDecimal(f.quality)}</span>}
         </div>
       )}
+      <EvoFinal f={f} />
     </div>
   );
 }

@@ -44,7 +44,10 @@ function ChipConta({ conta, ativa, onClick }) {
 
 // Menu que abre ao clicar num anúncio (Pokémon ou oferta de item): comprar, configurar sniper ou abrir no jogo, em qualquer conta.
 // alvo: { tipo: 'pokemon' | 'item', anuncioId, nome, speciesId?, itemId?, preco, moeda, qtd, compravelEm }
-export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar }) {
+// "Configurar sniper" do popup de Pokémon está escondido por enquanto (o código continua aqui). Mude para true para voltar.
+const MOSTRAR_SNIPER_POKE = false;
+
+export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar, onVerNoJogo }) {
   const gema = ehGema(alvo.moeda);
   const maxQtdAnuncio = Math.max(1, Number(alvo.qtd) || 1);
   const [qtd, setQtd] = useState(1);
@@ -123,7 +126,11 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     setOcupado(true);
     setMsg({ tipo: 'espera', texto: `Abrindo na ${conta.name}…` });
     abrirAnuncioNoJogo(conta.slot, alvo.anuncioId)
-      .then(() => setMsg({ tipo: 'ok', texto: `Aberto no jogo da ${conta.name}.` }))
+      .then(() => {
+        setMsg({ tipo: 'ok', texto: `Ficha aberta no jogo da ${conta.name}.` });
+        // só o popup de Pokémon fecha o painel RMT, para a ficha do jogo ficar visível (o painel cobria o jogo)
+        if (ehPoke) onVerNoJogo?.();
+      })
       .catch((err) => setMsg({ tipo: 'erro', texto: err.message }))
       .finally(() => setOcupado(false));
   };
@@ -188,6 +195,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
               </div>
             )}
 
+            {MOSTRAR_SNIPER_POKE && (
             <details className="merc__menu-det">
               <summary>Configurar sniper</summary>
               <div className="merc__menu-linha">
@@ -213,12 +221,13 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
               <button type="button" className="sniper__btn" disabled={!contaSel} onClick={() => pedirConfirmacaoSniper(contaSel)}>Adicionar regra{contas.length > 1 && contaSel ? ` em ${contaSel.name}` : ''}</button>
               <p className="merc__menu-nota">A regra vale para qualquer {alvo.nome} até esse preço, não só para este anúncio.</p>
             </details>
+            )}
 
             {msg && <p className={`merc__menu-msg merc__menu-msg--${msg.tipo}`}>{msg.texto}</p>}
           </div>
 
           <div className="merc__menu-rodape">
-            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? 'Abrir este anúncio no jogo' : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => abrir(contaSel)}>Ver</button>
+            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? 'Abrir a ficha deste anúncio no jogo' : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => abrir(contaSel)}>Ver</button>
             <button type="button" className="sniper__btn sniper__btn--primario merc__rodape-btn merc__rodape-btn--comprar" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? undefined : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => pedirConfirmacao(contaSel)}>Comprar</button>
           </div>
         </div>

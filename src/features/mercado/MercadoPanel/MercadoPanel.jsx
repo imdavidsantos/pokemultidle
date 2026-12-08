@@ -196,7 +196,7 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
         tipo: 'pokemon', anuncioId: l.id, nome, speciesId: buscar(c, ['speciesId']) ?? null,
         preco: l.preco, moeda: l.moeda || moeda, qtd: l.qtd || 1, compravelEm: l.compravelEm,
         vendedor: l.vendedor, shiny,
-        ficha: { nivel, pot, nota, ivs, ivTotal, quality, tipos },
+        ficha: { speciesId: buscar(c, ['speciesId']) ?? null, nome, shiny, nivel, pot, nota, ivs, ivTotal, quality, tipos },
       })}
       onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}
     >
@@ -934,7 +934,7 @@ export default function MercadoPanel({ accounts, onClose }) {
         )}
       </div>
       {anunciarAberto && <AnunciarPanel contas={accounts} slotInicial={slotVista} agora={agora} onFechar={() => setAnunciarAberto(false)} />}
-      {menu && <MenuAnuncio alvo={menu} contas={accounts} slotInicial={conta?.slot} agora={agora} onFechar={() => setMenu(null)} />}
+      {menu && <MenuAnuncio alvo={menu} contas={accounts} slotInicial={conta?.slot} agora={agora} onFechar={() => setMenu(null)} onVerNoJogo={() => { setMenu(null); onClose?.(); }} />}
     </>
   );
 }

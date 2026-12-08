@@ -701,7 +701,8 @@ function dentroDaPagina() {
     }
   }
 
-  // Abre o market da comunidade no jogo e tenta achar o anúncio (card com o botão de favorito data-fav=<id>) na lista que o jogo mostra.
+  // Abre o market da comunidade no jogo, acha o anúncio (card com o botão de favorito data-fav=<id>) e clica em "Ver ficha" dele.
+  // Se o card não está na página que o jogo mostra, vai passando as páginas do próprio jogo até achar.
   async function abrirNoJogo(d) {
     const reqId = String(d.reqId || '');
     if (!reqId) return;
@@ -709,26 +710,64 @@ function dentroDaPagina() {
     if (!/^\d+$/.test(id)) return responderApp(reqId, { ok: false, erro: 'Anúncio inválido.' });
     const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     const visivel = (el) => !!el && el.getClientRects().length > 0;
+    const textoDe = (el) => String((el && (el.textContent || el.getAttribute('aria-label') || el.title)) || '').replace(/\s+/g, ' ').trim();
+    const lista = () => document.querySelector('#cm-lista');
     const achar = () => {
       const fav = document.querySelector('#cm-lista button.cm-fav[data-fav="' + id + '"]') || document.querySelector('button.cm-fav[data-fav="' + id + '"]');
       return fav ? (fav.closest('.cm-card') || fav) : null;
     };
+    // raiz do modal do market (para procurar os botões de paginação sem mexer em outras telas do jogo)
+    const raizModal = () => {
+      const l = lista();
+      if (!l) return null;
+      return l.closest('[role="dialog"], .modal, [id^="modal"], [class*="modal"]') || (l.parentElement && l.parentElement.parentElement) || l.parentElement;
+    };
+    const assinatura = () => Array.from(document.querySelectorAll('#cm-lista button.cm-fav')).map((b) => b.getAttribute('data-fav')).join(',');
+    // botão "próxima página" do jogo: texto/rótulo típico de paginação, fora dos cards, habilitado e visível
+    const proximaPagina = () => {
+      const raiz = raizModal();
+      if (!raiz) return null;
+      const re = /^(›|»|>|>>|→|▶|próxima?|proximo|próximo|next|seguinte|avançar)$/i;
+      const cands = Array.from(raiz.querySelectorAll('button, a, [role="button"]')).filter((el) => !el.closest('.cm-card') && visivel(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+      return cands.find((el) => re.test(textoDe(el)))
+        || cands.find((el) => /next|prox|pag.*(avan|seg)|seguinte/i.test(`${el.id} ${el.className} ${el.getAttribute('aria-label') || ''} ${el.title || ''}`))
+        || null;
+    };
+    const verFicha = (card) => {
+      const botoes = Array.from(card.querySelectorAll('button, a, [role="button"]'));
+      return botoes.find((b) => /ver\s*ficha/i.test(textoDe(b))) || botoes.find((b) => /^ver$/i.test(textoDe(b))) || null;
+    };
     try {
       let card = achar();
       if (!card) {
-        const lista = () => document.querySelector('#cm-lista');
         if (!visivel(lista())) {
           const abrir = document.querySelector('nav.menu-topo button[data-modal="community"]');
           if (!abrir) return responderApp(reqId, { ok: false, erro: 'Botão do market RMT não encontrado no jogo.' });
           abrir.click();
         }
-        for (let i = 0; i < 40 && !card; i++) { await espera(100); card = achar(); }
+        for (let i = 0; i < 40 && !card; i++) { await espera(100); card = achar(); if (!card && i >= 5 && visivel(lista()) && lista().querySelector('.cm-card')) break; }
       }
-      if (!card) return responderApp(reqId, { ok: false, erro: 'Abri o market RMT no jogo, mas esse anúncio não está na lista que ele mostra (só aparece a página/filtro atual do jogo).' });
+      // não está na página atual do jogo: passa as páginas do jogo até achar (para quando a página não muda mais)
+      let paginas = 0;
+      while (!card && paginas < 60) {
+        const prox = proximaPagina();
+        if (!prox) break;
+        const antes = assinatura();
+        prox.click();
+        let mudou = false;
+        for (let i = 0; i < 25; i++) { await espera(100); card = achar(); if (card) break; if (assinatura() !== antes) { mudou = true; await espera(150); card = achar(); break; } }
+        if (!card && !mudou) break;
+        paginas++;
+      }
+      if (!card) {
+        const raiz = raizModal();
+        const botoes = raiz ? Array.from(raiz.querySelectorAll('button, a, [role="button"]')).filter((el) => !el.closest('.cm-card') && visivel(el)).map(textoDe).filter(Boolean).slice(0, 14) : [];
+        return responderApp(reqId, { ok: false, erro: 'Abri o market RMT no jogo, mas não achei esse anúncio nas páginas dele (talvez já foi vendido ou o filtro do jogo esconde). Botões vistos no jogo: ' + (botoes.join(' | ') || 'nenhum') + '.' });
+      }
       card.scrollIntoView({ block: 'center' });
-      const alvo = card.querySelector('.cm-arte') || card;
-      alvo.click();
-      responderApp(reqId, { ok: true });
+      const btn = verFicha(card);
+      (btn || card.querySelector('.cm-arte') || card).click();
+      responderApp(reqId, { ok: true, ficha: !!btn });
     } catch (err) {
       responderApp(reqId, { ok: false, erro: String((err && err.message) || err) });
     }

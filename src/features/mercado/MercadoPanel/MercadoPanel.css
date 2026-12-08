@@ -532,3 +532,14 @@
 .merc__rodape-btn:disabled { opacity: .5; cursor: not-allowed; }
 .merc__rodape-btn--comprar { background: var(--accent); border-color: var(--accent); color: #fff; }
 .merc__rodape-btn--comprar:not(:disabled):hover { filter: brightness(1.12); background: var(--accent); }
+
+/* Evolução final no popup do anúncio de Pokémon */
+.merc__evo { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+.merc__evo-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.merc__evo-titulo { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text); }
+.merc__evo-topo small, .merc__evo-nota { font-size: 11px; color: var(--muted); }
+.merc__evo-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.merc__evo-stat { display: grid; justify-items: start; gap: 1px; padding: 5px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.28); }
+.merc__evo-stat i { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.merc__evo-stat b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #4ade80; }
+.merc__evo-titulo--mega { color: #c4a6ff; }
