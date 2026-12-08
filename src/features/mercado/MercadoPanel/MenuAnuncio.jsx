@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adicionarRegra, useSniperStatus, INFINITO } from '../../sniper/sniperStore';
-import { abrirAnuncioNoJogo, comprarAnuncio } from '../mercadoStore';
+import { abrirAnuncioNoJogo, abrirDmAnuncio, comprarAnuncio } from '../mercadoStore';
 import { fmtPreco, textoLiberacao } from '../mercadoUtils';
 import FichaPokemon from './PokeFicha';
 import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
@@ -53,6 +53,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
   const [qtd, setQtd] = useState(1);
   const [confirmando, setConfirmando] = useState(null);       // popup de confirmação aberto: { acao: 'comprar' | 'sniper', slot }
   const [teto, setTeto] = useState(String(Math.floor(Number(alvo.preco) || 0)));
+  const [tetoAg, setTetoAg] = useState('');                 // preço máximo do agendamento deste anúncio (popup de Pokémon)
   const [limite, setLimite] = useState('1');
   const [infinito, setInfinito] = useState(false);              // sniper sem limite de quantidade
   const [msg, setMsg] = useState(null);                       // { tipo: 'ok' | 'erro' | 'aviso' | 'espera', texto }
@@ -122,6 +123,37 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     setMsg({ tipo: 'ok', texto: `Regra adicionada na ${conta.name}. Ligue o sniper dessa conta no painel do sniper para ela comprar.` });
   };
 
+  // Agendar a compra DESTE anúncio de Pokémon: regra do sniper presa ao id do anúncio (não vale para outros da mesma espécie).
+  // Se o dono editar o preço, o anúncio volta para "adicionados recentemente", o sniper o revê e compra quando liberar e couber no teto.
+  const tetoAgOk = Math.floor(Number(tetoAg)) || 0;
+  const pedirAgendar = (conta) => {
+    if (!(tetoAgOk > 0)) { setMsg({ tipo: 'erro', texto: 'Informe o preço máximo para agendar a compra.' }); return; }
+    setConfirmando({ acao: 'agendar', slot: conta.slot });
+    setMsg(null);
+  };
+  const agendarAnuncio = (conta) => {
+    setConfirmando(null);
+    if (!(tetoAgOk > 0)) { setMsg({ tipo: 'erro', texto: 'Informe o preço máximo para agendar a compra.' }); return; }
+    adicionarRegra(conta.slot, {
+      tipo: 'pokemon', alvoNome: `${alvo.nome} (anúncio ${alvo.anuncioId})`, alvoId: null, anuncioId: Number(alvo.anuncioId),
+      maxOuro: gema ? 0 : tetoAgOk, maxGemas: gema ? tetoAgOk : 0, maxQtd: 1, infinito: false,
+    });
+    setMsg({ tipo: 'ok', texto: `Agendado na ${conta.name}: compra este ${alvo.nome} se o preço ficar até ${fmtPreco(tetoAgOk, gema ? 'orb' : 'gold')} ${moedaTxt}. Ligue o sniper dessa conta no painel do sniper para ele comprar.` });
+  };
+
+  // abre a conversa (DM) com o vendedor no jogo da conta; o painel RMT fecha para a conversa ficar visível
+  const abrirDm = (conta) => {
+    setOcupado(true);
+    setMsg({ tipo: 'espera', texto: `Abrindo a DM na ${conta.name}…` });
+    abrirDmAnuncio(conta.slot, alvo.anuncioId)
+      .then(() => {
+        setMsg({ tipo: 'ok', texto: `DM aberta no jogo da ${conta.name}.` });
+        onVerNoJogo?.();
+      })
+      .catch((err) => setMsg({ tipo: 'erro', texto: err.message }))
+      .finally(() => setOcupado(false));
+  };
+
   const abrir = (conta) => {
     setOcupado(true);
     setMsg({ tipo: 'espera', texto: `Abrindo na ${conta.name}…` });
@@ -137,27 +169,32 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
 
   const contaConfirmando = confirmando ? contas.find((c) => c.slot === confirmando.slot) : null;
   const ehSniper = confirmando?.acao === 'sniper';
+  const ehAgendar = confirmando?.acao === 'agendar';
   const tetoOk = Math.floor(Number(teto)) || 0;
   const limiteOk = Math.max(1, Math.floor(Number(limite)) || 1);
 
   const popupConfirmacao = contaConfirmando && (
-    <div className="merc__confirma" role="alertdialog" aria-modal="true" aria-label={ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}
+    <div className="merc__confirma" role="alertdialog" aria-modal="true" aria-label={ehAgendar ? 'Confirmar o agendamento' : ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}
       onMouseDown={(e) => { if (e.target === e.currentTarget) setConfirmando(null); }}>
       <div className="confirm__card">
-        <h3 className="confirm__titulo">{ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}</h3>
+        <h3 className="confirm__titulo">{ehAgendar ? 'Confirmar o agendamento' : ehSniper ? 'Confirmar o sniper' : 'Confirmar a compra'}</h3>
         <div className="confirm__texto">
-          {ehSniper
+          {ehAgendar
+            ? <>Comprar este anúncio se o preço ficar até <b>{fmtPreco(tetoAgOk, gema ? 'orb' : 'gold')} {moedaTxt}</b>?</>
+            : ehSniper
             ? <>Agendar no sniper com preço máximo de <b>{fmtPreco(tetoOk, gema ? 'orb' : 'gold')} {moedaTxt}</b> por unidade?</>
             : <>Confirmar a compra pelo valor <b>{fmtPreco(total, gema ? 'orb' : 'gold')} {moedaTxt}</b>?</>}
           <div className="merc__confirma-det">
-            {ehSniper
+            {ehAgendar
+              ? `${alvo.nome} · só este anúncio · ${contaConfirmando.name}`
+              : ehSniper
               ? (infinito ? `${alvo.nome} · quantidade ilimitada · ${contaConfirmando.name}` : `até ${limiteOk.toLocaleString('pt-BR')} × ${alvo.nome} · ${contaConfirmando.name}`)
               : `${qtdOk > 1 ? `${qtdOk.toLocaleString('pt-BR')} × ` : ''}${alvo.nome} · ${contaConfirmando.name}`}
           </div>
         </div>
         <div className="confirm__acoes">
           <button type="button" className="confirm__btn" autoFocus onClick={() => setConfirmando(null)}>Cancelar</button>
-          <button type="button" className="confirm__btn confirm__btn--primary" onClick={() => (ehSniper ? configurarSniper(contaConfirmando) : comprar(contaConfirmando))}>Confirmar</button>
+          <button type="button" className="confirm__btn confirm__btn--primary" onClick={() => (ehAgendar ? agendarAnuncio(contaConfirmando) : ehSniper ? configurarSniper(contaConfirmando) : comprar(contaConfirmando))}>Confirmar</button>
         </div>
       </div>
     </div>
@@ -195,6 +232,21 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
               </div>
             )}
 
+            <div className="merc__menu-agendar">
+              <span>Agendar compra deste anúncio</span>
+              <div className="merc__menu-agendar-linha">
+                <input
+                  className="sniper__input" type="number" min={1} aria-label={`Preço máximo (${moedaTxt})`}
+                  placeholder={`preço máx. em ${moedaTxt}`} value={tetoAg}
+                  onChange={(e) => { setTetoAg(e.target.value); setConfirmando(null); }}
+                />
+                <button type="button" className="sniper__btn" disabled={!contaSel || ocupado} onClick={() => pedirAgendar(contaSel)}>
+                  Agendar{contas.length > 1 && contaSel ? ` em ${contaSel.name}` : ''}
+                </button>
+              </div>
+              <p className="merc__menu-nota">Compra só este anúncio, se o preço dele ficar até esse valor (inclusive o preço de agora). Ligue o sniper da conta no painel do sniper.</p>
+            </div>
+
             {MOSTRAR_SNIPER_POKE && (
             <details className="merc__menu-det">
               <summary>Configurar sniper</summary>
@@ -227,6 +279,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
           </div>
 
           <div className="merc__menu-rodape">
+            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? 'Abrir a conversa (DM) com o vendedor no jogo' : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => abrirDm(contaSel)}>Abrir DM</button>
             <button type="button" className="sniper__btn sniper__btn--primario merc__rodape-btn merc__rodape-btn--comprar" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? undefined : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => pedirConfirmacao(contaSel)}>Comprar</button>
           </div>
         </div>
@@ -296,6 +349,13 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
             {contas.map((c) => <BotaoConta key={c.slot} conta={c} onClick={pedirConfirmacaoSniper} />)}
           </div>
           {alvo.tipo === 'pokemon' && <p className="merc__menu-nota">A regra vale para qualquer {alvo.nome} até esse preço, não só para este anúncio.</p>}
+        </section>
+
+        <section className="merc__menu-sec">
+          <h4>Abrir DM com o vendedor</h4>
+          <div className="merc__menu-contas">
+            {contas.map((c) => <BotaoConta key={c.slot} conta={c} precisaJogo desabilitar={ocupado} onClick={abrirDm} />)}
+          </div>
         </section>
 
         <section className="merc__menu-sec">

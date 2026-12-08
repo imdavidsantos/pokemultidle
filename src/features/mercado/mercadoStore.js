@@ -106,6 +106,10 @@ export const abrirTelaAnunciar = (slot, tipo) => pedirComResposta(slot, 'abrirAn
 // Abre o market RMT no jogo da conta `slot` e clica no anúncio `id`.
 export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', { id }, 45000);   // passa as páginas do jogo até achar o card, por isso o limite é maior
 
+// Abre a DM (conversa) com o vendedor do anúncio `id` na conta `slot`: abre o market do jogo, acha o card e clica no botão de DM
+// do próprio jogo (mandar só { t: 'comercio.abrir', anuncioId } não faz o jogo mostrar a conversa).
+export const abrirDmAnuncio = (slot, id) => pedirComResposta(slot, 'abrir', { id, modo: 'dm' }, 45000);
+
 const atualizar = (slot, fn) => store.set((s) => ({ ...s, [slot]: fn(s[slot] || VAZIO) }));
 
 // Chamado pelo GameView com cada evento que vem do jogo: { tipo, dados }

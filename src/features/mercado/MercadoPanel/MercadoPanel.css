@@ -596,3 +596,10 @@
 /* todas as caixas (stats total, base final, megas) com a mesma altura; o cabeçalho tem altura fixa para as grades ficarem alinhadas */
 .merc__evo-blocos > .merc__evo { align-content: start; }
 .merc__evo-blocos .merc__evo-topo { display: grid; align-content: start; gap: 2px; min-height: 32px; }
+
+/* Agendar a compra de um anúncio de Pokémon específico */
+.merc__menu-agendar { display: grid; gap: 6px; }
+.merc__menu-agendar > span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.merc__menu-agendar-linha { display: flex; gap: 8px; align-items: center; }
+.merc__menu-agendar-linha .sniper__input { flex: 1 1 0; min-width: 0; }
+.merc__menu-agendar-linha .sniper__btn { white-space: nowrap; }

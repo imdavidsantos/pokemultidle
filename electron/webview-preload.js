@@ -13,10 +13,38 @@ function dentroDaPagina() {
   // MODO DESCOBERTA: manda ao app o que o PRÓPRIO jogo envia ao servidor.
   const CAPTURA = false;   // ativar para ativar o modo descoberta.
   const tiposCapturados = {};
-  const capturar = (dir, bruto) => {
-    if (!CAPTURA || typeof bruto !== 'string') return;
-    emitir('captura', { dir, t: Date.now(), msg: bruto.slice(0, 6000) });
+  let ultimaSaidaEm = 0;   // última mensagem enviada pelo jogo que não seja ping (abre uma janela para logar as respostas)
+  const resumir = (bruto) => {
+    if (typeof bruto === 'string') return bruto;
+    try {
+      if (bruto instanceof ArrayBuffer || ArrayBuffer.isView(bruto)) {
+        const u8 = bruto instanceof ArrayBuffer ? new Uint8Array(bruto) : new Uint8Array(bruto.buffer, bruto.byteOffset, bruto.byteLength);
+        return `[binário ${u8.length} bytes] ` + Array.from(u8.slice(0, 120)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+      }
+      if (typeof Blob !== 'undefined' && bruto instanceof Blob) return `[blob ${bruto.size} bytes]`;
+    } catch (_) { /* ignora */ }
+    return `[${typeof bruto}]`;
   };
+  const capturar = (dir, bruto) => {
+    if (!CAPTURA) return;
+    const msg = resumir(bruto);
+    if (dir === 'saida' && !/^\s*\{\s*"t"\s*:\s*"ping"/.test(msg)) ultimaSaidaEm = Date.now();
+    emitir('captura', { dir, t: Date.now(), msg: msg.slice(0, 6000) });
+  };
+  // o pedido também pode ir por HTTP (fetch / XMLHttpRequest), que o hook do WebSocket não vê
+  if (CAPTURA) {
+    try {
+      const fetchOriginal = window.fetch;
+      window.fetch = function (entrada, opcoes) {
+        try { capturar('http', `fetch ${(opcoes && opcoes.method) || 'GET'} ${typeof entrada === 'string' ? entrada : (entrada && entrada.url)} ${opcoes && typeof opcoes.body === 'string' ? opcoes.body.slice(0, 2000) : ''}`); } catch (_) { /* ignora */ }
+        return fetchOriginal.apply(this, arguments);
+      };
+      const xhrAbrir = XMLHttpRequest.prototype.open;
+      const xhrEnviar = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (metodo, url) { this.__pmReq = `${metodo} ${url}`; return xhrAbrir.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (corpo) { try { capturar('http', `xhr ${this.__pmReq} ${typeof corpo === 'string' ? corpo.slice(0, 2000) : ''}`); } catch (_) { /* ignora */ } return xhrEnviar.apply(this, arguments); };
+    } catch (_) { /* segue sem o hook HTTP */ }
+  }
 
   let cfg = { enabled: false, dryRun: true, rules: [], global: {} };
   let jogoWs = null;
@@ -281,7 +309,9 @@ function dentroDaPagina() {
         // para loja:
         // const interessa = /loja|shop|store|inv|bag|compr|buy/i.test(tp) && !/^market\./.test(tp);
         const interessa = false;   // troque por uma das condições comentadas acima para filtrar o que capturar
-        if (!tiposCapturados[tp] || interessa) { tiposCapturados[tp] = true; capturar('entrada', ev.data); }
+        // além do 1º pacote de cada tipo: loga TUDO que chega até 1,5 s depois de o jogo mandar algo (menos ping/pong), que é a resposta do pedido
+        const resposta = Date.now() - ultimaSaidaEm < 1500 && tp !== 'pong' && tp !== 'ping';
+        if (!tiposCapturados[tp] || interessa || resposta) { tiposCapturados[tp] = true; capturar('entrada', ev.data); }
       }
       // o socket do jogo é o que recebe welcome/estado (evita enviar para outro socket da página)
       if (p.t === 'welcome' || p.t === 'estado' || p.estado) {
@@ -737,6 +767,31 @@ function dentroDaPagina() {
       const botoes = Array.from(card.querySelectorAll('button, a, [role="button"]'));
       return botoes.find((b) => /ver\s*ficha/i.test(textoDe(b))) || botoes.find((b) => /^ver$/i.test(textoDe(b))) || null;
     };
+    // DM com o vendedor: clica no botão de DM do próprio jogo (o jogo só abre a conversa pelo clique dele). Procura no card e,
+    // se não achar, abre a ficha e procura nela. Se não achar o botão, devolve o que viu para ajustar o seletor.
+    const reDm = /(^|[^a-z])(dm|dms|mensagem|mensagens|msg|conversa|conversar|chat|negociar|falar)([^a-z]|$)/i;
+    const descrever = (el) => `${textoDe(el).slice(0, 30) || el.tagName.toLowerCase()} [${String(el.className || '').slice(0, 50)}${el.id ? ' #' + el.id : ''}]`;
+    const ehDm = (el) => reDm.test(textoDe(el)) || reDm.test(`${el.id} ${el.className} ${el.getAttribute('aria-label') || ''} ${el.title || ''} ${Array.from(el.attributes).map((a) => a.name).join(' ')}`);
+    const achaDm = (raiz) => Array.from(raiz.querySelectorAll('button, a, [role="button"]')).find((el) => visivel(el) && !el.disabled && ehDm(el)) || null;
+    async function abrirDmDoCard(card) {
+      let dm = achaDm(card);
+      let ficha = null;
+      if (!dm) {
+        ficha = verFicha(card);
+        (ficha || card.querySelector('.cm-arte') || card).click();
+        for (let i = 0; i < 25 && !dm; i++) {
+          await espera(100);
+          // fora da lista do market: a ficha/modal que acabou de abrir
+          dm = Array.from(document.querySelectorAll('button, a, [role="button"]')).find((el) => !el.closest('#cm-lista') && visivel(el) && !el.disabled && ehDm(el)) || null;
+        }
+      }
+      if (!dm) {
+        const vistos = Array.from(document.querySelectorAll('button, a, [role="button"]')).filter((el) => visivel(el)).map(descrever).slice(0, 30);
+        return responderApp(reqId, { ok: false, erro: 'Não achei o botão de DM no jogo. Botões vistos: ' + (vistos.join(' | ') || 'nenhum') + '.' });
+      }
+      dm.click();
+      responderApp(reqId, { ok: true, detalhe: 'botão de DM clicado: ' + descrever(dm) });
+    }
     try {
       let card = achar();
       if (!card) {
@@ -765,6 +820,7 @@ function dentroDaPagina() {
         return responderApp(reqId, { ok: false, erro: 'Abri o market RMT no jogo, mas não achei esse anúncio nas páginas dele (talvez já foi vendido ou o filtro do jogo esconde). Botões vistos no jogo: ' + (botoes.join(' | ') || 'nenhum') + '.' });
       }
       card.scrollIntoView({ block: 'center' });
+      if (d.modo === 'dm') return await abrirDmDoCard(card);
       const btn = verFicha(card);
       (btn || card.querySelector('.cm-arte') || card).click();
       responderApp(reqId, { ok: true, ficha: !!btn });
@@ -1058,6 +1114,11 @@ function dentroDaPagina() {
         return { chave, restante: rest, nome: (catalogo[itemId] && catalogo[itemId].name) || r.alvoNome || ('Item #' + itemId), desc: 'Regra: ' + (r.alvoNome || itemId) };
       }
       if (r.tipo === 'pokemon' && ehPokemon) {
+        // regra agendada para UM anúncio (popup do RMT): vale só para aquele id, nunca por espécie
+        if (r.anuncioId) {
+          if (Number(r.anuncioId) === Number(an.id) && cabe(r)) return { chave, restante: rest, nome: nomePoke, desc: 'Agendado: anúncio ' + r.anuncioId };
+          continue;
+        }
         const nomeRegra = String(r.alvoNome || '').toLowerCase().trim();
         const porId = r.alvoId && ficha && Number(ficha.speciesId) === Number(r.alvoId);
         const porNome = nomeRegra && nomePoke.toLowerCase().includes(nomeRegra);
