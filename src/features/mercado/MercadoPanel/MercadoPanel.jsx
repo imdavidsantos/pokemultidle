@@ -191,7 +191,7 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
       style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}
       role="button"
       tabIndex={0}
-      title="Clique para ver a ficha, comprar ou abrir no jogo"
+      title="Clique para ver a ficha e comprar"
       onClick={() => onEscolher?.({
         tipo: 'pokemon', anuncioId: l.id, nome, speciesId: buscar(c, ['speciesId']) ?? null,
         preco: l.preco, moeda: l.moeda || moeda, qtd: l.qtd || 1, compravelEm: l.compravelEm,

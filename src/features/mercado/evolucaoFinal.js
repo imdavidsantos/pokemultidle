@@ -48,17 +48,33 @@ export function evolucaoFinal(f) {
 
   const passos = cadeia(esp);
   const final = passos[passos.length - 1].esp;
-  const mult = (1 + BONUS_POT[pot - 1]) * (f.shiny ? 3 : 1) * (RARIDADES_LENDARIAS.has(final.rarity) ? 4 : 1);
-  const calc = (base) => STATS_EVO.map(([chave, rot], i) => {
+  const multDe = (e) => (1 + BONUS_POT[pot - 1]) * (f.shiny ? 3 : 1) * (RARIDADES_LENDARIAS.has(e.rarity) ? 4 : 1);
+  const mult = multDe(final);
+  const calc = (base, m = mult, escala = 1) => STATS_EVO.map(([chave, rot], i) => {
     const expoente = chave === 'hp' || chave === 'speed' ? 0.95 : 0.8;
-    return { chave, rot, valor: Math.round((base[i] + 2 * ivPor[rot]) * q ** expoente * mult) };
+    return { chave, rot, valor: Math.round((base[i] + 2 * ivPor[rot]) * q ** expoente * m * escala) };
   });
   const basesDe = (e) => STATS_EVO.map(([chave]) => e[BASE[chave]]);
 
   // megas (e primais) da forma final: vêm do pokedex.json ("Mega Tyranitar", "Mega Charizard X"…); se a pokédex não tiver, usa a tabela
   const doDex = FORMAS_MEGA.filter((e) => e.name === `Mega ${final.name}` || e.name === `Primal ${final.name}` || e.name.startsWith(`Mega ${final.name} `));
-  const megas = doDex.length
-    ? doDex.map((e) => ({ nome: e.name, stats: calc(basesDe(e)) }))
-    : (MEGAS[final.name] || []).map(([nome, base]) => ({ nome, stats: calc(base) }));
-  return { nomeFinal: final.name, jaFinal: passos.length === 1, caminho: passos.map((p) => p.esp.name), stats: calc(basesDe(final)), megas };
+  const listaMegas = doDex.length
+    ? doDex.map((e) => ({ nome: e.name, base: basesDe(e) }))
+    : (MEGAS[final.name] || []).map(([nome, base]) => ({ nome, base }));
+  const megas = listaMegas.map((m) => ({ nome: m.nome, stats: calc(m.base) }));
+  // stats total: os stats reais do Pokémon agora (espécie atual, no nível dele) = stat base da espécie atual × nível/100.
+  // Cada stat também traz como ficaria na evolução final e nas megas/primais (mesmo nível, IVs, qualidade, potência e shiny), para o hover.
+  const nivel = Number(f.nivel);
+  const escala = nivel / 100;
+  let atuais = null;
+  if (nivel > 0) {
+    const emFinal = passos.length > 1 ? calc(basesDe(final), mult, escala) : null;
+    const emMegas = listaMegas.map((m) => ({ nome: m.nome, stats: calc(m.base, mult, escala) }));
+    atuais = calc(basesDe(esp), multDe(esp), escala).map((st, i) => ({
+      ...st,
+      evo: emFinal ? { nome: final.name, valor: emFinal[i].valor } : null,
+      megas: emMegas.map((m) => ({ nome: m.nome, curto: m.nome.replace(final.name, '').replace(/\s+/g, ' ').trim() || m.nome, valor: m.stats[i].valor })),
+    }));
+  }
+  return { atuais, nivel: nivel > 0 ? nivel : null, nomeFinal: final.name, jaFinal: passos.length === 1, caminho: passos.map((p) => p.esp.name), stats: calc(basesDe(final)), megas };
 }

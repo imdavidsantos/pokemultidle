@@ -163,7 +163,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     </div>
   );
 
-  // Pokémon: ficha no corpo; "Ver" e "Comprar" no canto inferior direito.
+  // Pokémon: ficha no corpo; "Comprar" no canto inferior direito.
   if (ehPoke) {
     return (
       <>
@@ -227,7 +227,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
           </div>
 
           <div className="merc__menu-rodape">
-            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? 'Abrir a ficha deste anúncio no jogo' : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => abrir(contaSel)}>Ver</button>
             <button type="button" className="sniper__btn sniper__btn--primario merc__rodape-btn merc__rodape-btn--comprar" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? undefined : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => pedirConfirmacao(contaSel)}>Comprar</button>
           </div>
         </div>
