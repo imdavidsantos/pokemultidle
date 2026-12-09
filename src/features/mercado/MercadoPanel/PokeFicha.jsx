@@ -72,7 +72,7 @@ function EvoFinal({ f }) {
         <GradeStats stats={evo.stats} />
       </div>
       {evo.megas.map((m) => (
-        <div key={m.nome} className="merc__evo">
+        <div key={m.nome} className={evo.atuais && evo.megas.length === 1 ? 'merc__evo merc__evo--mega-unica' : 'merc__evo'}>
           <div className="merc__evo-topo"><span className="merc__evo-titulo merc__evo-titulo--mega">{m.nome}</span></div>
           <GradeStats stats={m.stats} />
         </div>

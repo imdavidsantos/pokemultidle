@@ -603,3 +603,7 @@
 .merc__menu-agendar-linha { display: flex; gap: 8px; align-items: center; }
 .merc__menu-agendar-linha .sniper__input { flex: 1 1 0; min-width: 0; }
 .merc__menu-agendar-linha .sniper__btn { white-space: nowrap; }
+
+/* Uma mega só: fica sozinha na linha de baixo, centralizada e com a largura de uma coluna */
+.merc__evo-blocos > .merc__evo--mega-unica { grid-column: 1 / -1; justify-self: center; width: calc(50% - 5px); min-width: min(320px, 100%); box-sizing: border-box; }
+@media (max-width: 690px) { .merc__evo-blocos > .merc__evo--mega-unica { width: 100%; } }

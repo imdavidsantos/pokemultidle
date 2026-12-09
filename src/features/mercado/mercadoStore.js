@@ -108,7 +108,7 @@ export const abrirAnuncioNoJogo = (slot, id) => pedirComResposta(slot, 'abrir', 
 
 // Abre a DM (conversa) com o vendedor do anúncio `id` na conta `slot`: abre o market do jogo, acha o card e clica no botão de DM
 // do próprio jogo (mandar só { t: 'comercio.abrir', anuncioId } não faz o jogo mostrar a conversa).
-export const abrirDmAnuncio = (slot, id) => pedirComResposta(slot, 'abrir', { id, modo: 'dm' }, 45000);
+export const abrirDmAnuncio = (slot, id, nome) => pedirComResposta(slot, 'abrir', { id, nome, modo: 'dm' }, 45000);
 
 const atualizar = (slot, fn) => store.set((s) => ({ ...s, [slot]: fn(s[slot] || VAZIO) }));
 

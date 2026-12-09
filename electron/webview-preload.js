@@ -792,6 +792,26 @@ function dentroDaPagina() {
       dm.click();
       responderApp(reqId, { ok: true, detalhe: 'botão de DM clicado: ' + descrever(dm) });
     }
+    // campo de busca do market: sobe a partir da lista até achar um input com cara de busca (assim não pega o do chat)
+    const campoBusca = () => {
+      for (let el = lista() && lista().parentElement; el && el !== document.body; el = el.parentElement) {
+        const campo = Array.from(el.querySelectorAll('input')).find((i) => visivel(i) && !i.disabled && /^(text|search)$/.test(i.type) && !i.closest('.cm-card')
+          && /busc|procur|pesquis|search|nome/i.test(`${i.type} ${i.id} ${i.className} ${i.name} ${i.placeholder} ${i.getAttribute('aria-label') || ''}`));
+        if (campo) return campo;
+      }
+      return null;
+    };
+    // digita no campo como o usuário faria e espera a lista do jogo mudar (até 2,5 s)
+    const buscar = async (campo, texto) => {
+      const antes = assinatura();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, texto);
+      campo.dataset.pmBusca = texto;
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      campo.dispatchEvent(new Event('change', { bubbles: true }));
+      for (const tipo of ['keydown', 'keyup']) campo.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+      for (let i = 0; i < 25 && !achar() && assinatura() === antes; i++) await espera(100);
+      await espera(200);
+    };
     try {
       let card = achar();
       if (!card) {
@@ -802,7 +822,8 @@ function dentroDaPagina() {
         }
         for (let i = 0; i < 40 && !card; i++) { await espera(100); card = achar(); if (!card && i >= 5 && visivel(lista()) && lista().querySelector('.cm-card')) break; }
       }
-      // não está na página atual do jogo: passa as páginas do jogo até achar (para quando a página não muda mais)
+      // passa as páginas do jogo até achar o card (para quando a página não muda mais)
+      const percorrer = async () => {
       let paginas = 0;
       while (!card && paginas < 60) {
         const prox = proximaPagina();
@@ -813,6 +834,20 @@ function dentroDaPagina() {
         for (let i = 0; i < 25; i++) { await espera(100); card = achar(); if (card) break; if (assinatura() !== antes) { mudou = true; await espera(150); card = achar(); break; } }
         if (!card && !mudou) break;
         paginas++;
+      }
+      };
+      const nome = d.modo === 'dm' ? String(d.nome || '').trim() : '';
+      let campo = campoBusca();
+      if (!card && nome && campo) {   // DM: pesquisa o nome primeiro
+        await buscar(campo, nome);
+        card = achar();
+        await percorrer();
+      }
+      if (!card) {
+        // limpa a busca que o app digitou (agora ou antes) e procura na lista inteira
+        campo = campoBusca();
+        if (campo && campo.value && campo.dataset.pmBusca === campo.value) { await buscar(campo, ''); card = achar(); }
+        await percorrer();
       }
       if (!card) {
         const raiz = raizModal();

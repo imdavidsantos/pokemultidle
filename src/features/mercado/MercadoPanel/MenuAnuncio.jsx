@@ -59,6 +59,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
   const [msg, setMsg] = useState(null);                       // { tipo: 'ok' | 'erro' | 'aviso' | 'espera', texto }
   const [ocupado, setOcupado] = useState(false);
   const ehPoke = alvo.tipo === 'pokemon';
+  const [escolhendoDm, setEscolhendoDm] = useState(false);     // popup "por qual conta mandar a DM"
   const [slotSel, setSlotSel] = useState(() => (contas.some((c) => c.slot === slotInicial) ? slotInicial : contas[0]?.slot));
   const contaSel = contas.find((c) => c.slot === slotSel) ?? contas[0];
   const statusSel = useSniperStatus(contaSel?.slot);
@@ -69,11 +70,11 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      if (confirmando) setConfirmando(null); else onFechar();
+      if (escolhendoDm) setEscolhendoDm(false); else if (confirmando) setConfirmando(null); else onFechar();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onFechar, confirmando]);
+  }, [onFechar, confirmando, escolhendoDm]);
 
   const qtdOk = Math.min(maxQtdAnuncio, Math.max(1, Math.floor(Number(qtd)) || 1));
   const total = (Number(alvo.preco) || 0) * qtdOk;
@@ -143,9 +144,10 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
 
   // abre a conversa (DM) com o vendedor no jogo da conta; o painel RMT fecha para a conversa ficar visível
   const abrirDm = (conta) => {
+    setEscolhendoDm(false);
     setOcupado(true);
     setMsg({ tipo: 'espera', texto: `Abrindo a DM na ${conta.name}…` });
-    abrirDmAnuncio(conta.slot, alvo.anuncioId)
+    abrirDmAnuncio(conta.slot, alvo.anuncioId, alvo.nome)
       .then(() => {
         setMsg({ tipo: 'ok', texto: `DM aberta no jogo da ${conta.name}.` });
         onVerNoJogo?.();
@@ -279,11 +281,26 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
           </div>
 
           <div className="merc__menu-rodape">
-            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? 'Abrir a conversa (DM) com o vendedor no jogo' : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => abrirDm(contaSel)}>Abrir DM</button>
+            <button type="button" className="sniper__btn merc__rodape-btn" disabled={!contaSel || ocupado || (contas.length === 1 && !contaPronta)} title="Abrir a conversa (DM) com o vendedor no jogo" onClick={() => (contas.length > 1 ? setEscolhendoDm(true) : abrirDm(contaSel))}>Abrir DM</button>
             <button type="button" className="sniper__btn sniper__btn--primario merc__rodape-btn merc__rodape-btn--comprar" disabled={!contaSel || !contaPronta || ocupado} title={contaPronta ? undefined : 'Esta conta ainda não está conectada ao jogo.'} onClick={() => pedirConfirmacao(contaSel)}>Comprar</button>
           </div>
         </div>
         {popupConfirmacao}
+        {escolhendoDm && (
+          <div className="merc__confirma" role="dialog" aria-modal="true" aria-label="Escolher a conta da DM"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setEscolhendoDm(false); }}>
+            <div className="confirm__card">
+              <h3 className="confirm__titulo">Mandar DM por qual conta?</h3>
+              <div className="confirm__texto">Vendedor: <b>{alvo.vendedor || 'do anúncio'}</b></div>
+              <div className="merc__menu-contas">
+                {contas.map((c) => <BotaoConta key={c.slot} conta={c} precisaJogo desabilitar={ocupado} onClick={abrirDm} />)}
+              </div>
+              <div className="confirm__acoes">
+                <button type="button" className="confirm__btn" autoFocus onClick={() => setEscolhendoDm(false)}>Cancelar</button>
+              </div>
+            </div>
+          </div>
+        )}
       </>
     );
   }
