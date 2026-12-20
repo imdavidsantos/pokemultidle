@@ -191,6 +191,9 @@ const enviadores = {};          // slot -> (pedido) => void
 const pedidosLoja = new Map();  // reqId -> { resolve, reject, timer }
 let seqLoja = 0;
 
+// Tem compra na loja esperando resposta do jogo desta conta? (a recarga automática espera isso acabar)
+export const temLojaPendente = (slot) => { for (const reqId of pedidosLoja.keys()) if (reqId.startsWith(`${slot}-`)) return true; return false; };
+
 export function registrarEnviador(slot, fn) {
   enviadores[slot] = fn;
   return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };

@@ -13,6 +13,7 @@ import ModeToggles from './components/ModeToggles';
 import PaneActions from './components/PaneActions';
 import ConfigPanel from './components/ConfigPanel';
 import StatusDot from './components/StatusDot';
+import UsoConta from './components/UsoConta';
 import HelpMenu from './HelpMenu/HelpMenu';
 
 export default function PaneControls({
@@ -82,7 +83,7 @@ export default function PaneControls({
       />
       <ModeToggles phone={account.phone} onChange={onChange} />
 
-      <span className="controls__spacer" />
+      <UsoConta slot={account.slot} />
 
       <HelpMenu actions={helpActions} />
 

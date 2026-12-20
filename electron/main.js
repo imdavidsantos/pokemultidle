@@ -7,6 +7,7 @@ const { setupKickPresence, tokenValido: tokenValidoKick } = require('./presence/
 const { setupTokenVault } = require('./tokenVault');
 const { urlExternaPermitida } = require('./linksExternos');
 const { setupEconomia } = require('./economia');
+const { setupMemoria } = require('./memoria');
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'pokemultidle-dev'));
@@ -458,6 +459,7 @@ app.whenReady().then(() => {
     iconPath: path.join(__dirname, '..', 'build', 'icon.png'),
     obterJanela: () => janelaPrincipal,
   });
+  setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });   // memória de cada jogo (recarga automática)
   if (avisos.length) mostrarAvisos(avisos);   // sem await: não segura a abertura do app
 
   // Cofre dos tokens (criptografados com o safeStorage). Os tokens só são lidos aqui, no processo principal;

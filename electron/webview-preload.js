@@ -1540,7 +1540,7 @@ const PATCH = `(() => {
   let applyWebAudio = () => {};
   if (Base) {
     const desc = Object.getOwnPropertyDescriptor(Base.prototype, 'destination');
-    const masters = new Set();
+    const masters = new Set();   // WeakRef de GainNode: não segura contextos de áudio que o jogo já descartou
     const byCtx = new WeakMap();
     Object.defineProperty(Base.prototype, 'destination', {
       configurable: true,
@@ -1552,18 +1552,24 @@ const PATCH = `(() => {
           g.gain.value = master;
           g.connect(real);
           byCtx.set(this, g);
-          masters.add(g);
+          masters.add(new WeakRef(g));
         }
         return g;
       },
     });
-    applyWebAudio = () => masters.forEach((g) => { g.gain.value = master; });
+    applyWebAudio = () => masters.forEach((ref) => {
+      const g = ref.deref();
+      if (!g) { masters.delete(ref); return; }
+      g.gain.value = master;
+    });
   }
 
   // <audio>/<video>: volume final = volume do jogo x volume mestre
   const vol = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
   const bases = new WeakMap();
-  const medias = new Set();
+  const medias = new Set();   // WeakRef de <audio>/<video>: antes era Set de elementos e cada efeito sonoro ficava preso na memória para sempre
+  const vistos = new WeakSet();
+  const lembrar = (el) => { if (vistos.has(el)) return; vistos.add(el); medias.add(new WeakRef(el)); };
   const clamp = (n) => Math.max(0, Math.min(1, n));
   if (vol) {
     Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
@@ -1571,13 +1577,13 @@ const PATCH = `(() => {
       get() { return bases.has(this) ? bases.get(this) : vol.get.call(this); },
       set(v) {
         bases.set(this, v);
-        medias.add(this);
+        lembrar(this);
         vol.set.call(this, clamp(v * master));
       },
     });
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      medias.add(this);
+      lembrar(this);
       if (!bases.has(this)) bases.set(this, vol.get.call(this));
       vol.set.call(this, clamp(bases.get(this) * master));
       return play.apply(this, arguments);
@@ -1587,13 +1593,15 @@ const PATCH = `(() => {
   window.__pmSetVolume = (v) => {
     master = clamp(Number(v));
     applyWebAudio();
-    medias.forEach((el) => {
+    medias.forEach((ref) => {
+      const el = ref.deref();
+      if (!el) { medias.delete(ref); return; }   // já foi coletado: tira a entrada
       const base = bases.has(el) ? bases.get(el) : 1;
       vol.set.call(el, clamp(base * master));
     });
     document.querySelectorAll('audio,video').forEach((el) => {
       if (!bases.has(el)) bases.set(el, vol.get.call(el));
-      medias.add(el);
+      lembrar(el);
       vol.set.call(el, clamp(bases.get(el) * master));
     });
   };

@@ -141,3 +141,33 @@
     display: none;
   }
 }
+
+/* RAM / CPU do jogo da conta */
+.controls__uso-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 6px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.controls__uso {
+  display: inline-flex;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+.controls__uso--alto { color: #f5a524; border-color: rgba(245, 165, 36, 0.45); }
+.controls__uso--critico { color: var(--danger); border-color: rgba(239, 83, 80, 0.5); }
+@container (max-width: 170px) { .controls__uso-cpu { display: none; } }
+@container (max-width: 90px) { .controls__uso { display: none; } }

@@ -47,3 +47,24 @@
   color: var(--muted);
   word-break: break-word;
 }
+
+.settings__sep { height: 1px; margin: 4px 0; background: var(--line); }
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+.settings__row--sub { padding-left: 28px; color: var(--muted); }
+.settings__row select {
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.settings__row select:disabled { opacity: 0.5; }
+.settings__hint { font-size: 12px; color: var(--muted); }

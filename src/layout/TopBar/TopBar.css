@@ -20,6 +20,24 @@
   white-space: nowrap;
 }
 
+/* Consumo geral do app (RAM/CPU de todos os processos), do lado direito do nome */
+.topbar__uso {
+  display: inline-flex;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+@media (max-width: 1000px) { .topbar__uso-cpu { display: none; } }
+@media (max-width: 760px) { .topbar__uso { display: none; } }
+
 /* ---------- Lado direito ---------- */
 .topbar__direita {
   display: flex;

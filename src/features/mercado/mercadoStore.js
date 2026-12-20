@@ -73,6 +73,9 @@ function juntarPagina(atual, dados, itens, em) {
 const pendentes = new Map();
 let seqPedido = 0;
 
+// Tem comprar/anunciar/remover/abrir esperando resposta do jogo desta conta? (a recarga automática espera isso acabar)
+export const temPedidoPendente = (slot) => { for (const reqId of pendentes.keys()) if (reqId.startsWith(`${slot}-`)) return true; return false; };
+
 function pedirComResposta(slot, acao, dados, limiteMs) {
   return new Promise((resolve, reject) => {
     const enviar = enviadores[slot];

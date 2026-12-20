@@ -5,6 +5,7 @@ import pokeball from './pokeball.svg';
 import SettingsMenu from '../SettingsMenu/SettingsMenu';
 import EcoMenu from './EcoMenu.jsx';
 import PaineisMenu from './PaineisMenu.jsx';
+import ConsumoGeral from './ConsumoGeral.jsx';
 
 const IconeGrade = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
@@ -72,6 +73,7 @@ export default function TopBar({
       <div className="topbar__brand">
         <img className="topbar__logo" src={pokeball} alt="" />
         <h1 className="topbar__title">{APP_NAME}</h1>
+        <ConsumoGeral eco={eco} />
       </div>
 
       <div className="topbar__direita">

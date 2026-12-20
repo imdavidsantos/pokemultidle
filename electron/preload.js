@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('pokemultidle', {
   webviewPreload: pathToFileURL(path.join(__dirname, 'webview-preload.js')).href,
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   limparDados: (slot) => ipcRenderer.invoke('conta:limpar-dados', slot),   // reset da sessão de uma conta
+  memoriaWebview: (webContentsId) => ipcRenderer.invoke('memoria:webview', webContentsId),   // { ok, mb, cpu } do processo de um jogo
+  memoriaTotal: () => ipcRenderer.invoke('memoria:total'),                                   // { ok, mb, cpu, processos } do app inteiro
 });
 
 // Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar

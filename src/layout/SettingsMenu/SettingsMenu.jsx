@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './SettingsMenu.css';
 import { MESSAGES } from './messages';
 import { GearIcon } from '../../shared/icons/GearIcon';
+import RecargaAutoMenu from './RecargaAutoMenu';
 
 export default function SettingsMenu() {
   const [open, setOpen] = useState(false);
@@ -68,6 +69,7 @@ export default function SettingsMenu() {
             {checking ? 'Verificando…' : 'Verificar atualizações'}
           </button>
           {message && <div className="settings__msg" role="status">{message}</div>}
+          <RecargaAutoMenu />
         </div>
       )}
     </div>

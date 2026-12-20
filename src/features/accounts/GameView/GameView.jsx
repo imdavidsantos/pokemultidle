@@ -10,6 +10,7 @@ import { copiarFicha } from '../../vale/copiarFicha';
 import { REAPPLY_EVENTS } from '../zoom';
 import { venderDepot } from '../depot';
 import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
+import useRecargaAutomatica from '../useRecargaAutomatica';
 import './GameView.css';
 import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../../stream/adapters/twitch';
 
@@ -135,6 +136,9 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
 
   useEffect(() => registrarEnviador(slot, (pedido) => webviewRef.current?.send('pm-loja', pedido)), [slot]);
   useEffect(() => registrarEnviadorMercado(slot, (pedido) => webviewRef.current?.send('pm-mercado', pedido)), [slot]);   // painel RMT: leitura do mercado
+
+  // Recarrega o jogo de tempos em tempos / quando passa do limite de memória (config em Configurações)
+  useRecargaAutomatica(slot, webviewRef, ativo, resetKey);
 
   // Aplica na hora quando o usuário mexe nos controles
   useEffect(() => {
