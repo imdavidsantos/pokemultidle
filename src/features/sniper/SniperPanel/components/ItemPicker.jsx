@@ -3,7 +3,6 @@ import { useCatalogoItens } from '../../sniperStore';
 
 const norm = (s) => String(s || '').toLowerCase().trim();
 
-// Busca de item com lista. Guarda o NOME e o ID: é o id que o jogo usa para comprar.
 export default function ItemPicker({ nome, itemId, onChange }) {
   const catalogo = useCatalogoItens();
   const [aberto, setAberto] = useState(false);
@@ -14,7 +13,6 @@ export default function ItemPicker({ nome, itemId, onChange }) {
     return lista.slice(0, 8);
   }, [catalogo, nome]);
 
-  // digitou o nome exato? já fixa o id; qualquer outra coisa deixa sem id (a regra não compra)
   const digitar = (texto) => {
     const exato = catalogo.find((i) => norm(i.name) === norm(texto));
     onChange({ alvoNome: texto, alvoId: exato ? exato.id : null });
@@ -56,8 +54,6 @@ export default function ItemPicker({ nome, itemId, onChange }) {
   );
 }
 
-// Texto de status do item (✓ escolhido / ✗ erro). Fica numa linha própria, abaixo da linha de inputs,
-// igual ao texto do pokémon. Use no RuleRow logo depois da linha do topo.
 export function ItemStatus({ nome, itemId }) {
   const catalogo = useCatalogoItens();
   const escolhido = itemId ? catalogo.find((i) => i.id === itemId) : null;

@@ -3,7 +3,6 @@ import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from '../../../../config';
 
 const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
 
-// Botão da lupa; ao abrir, mostra a config de zoom (−, %, +) num popover embaixo.
 export default function ZoomControl({ zoom, open, onToggle, onChange }) {
   return (
     <div className="controls__anchor">

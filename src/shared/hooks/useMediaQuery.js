@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-// true enquanto a janela satisfaz a media query (ex.: '(min-width: 1200px)')
 export default function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
 

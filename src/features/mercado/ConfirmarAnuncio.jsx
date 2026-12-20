@@ -2,11 +2,8 @@ import React, { useEffect } from 'react';
 import '../../shared/components/ConfirmDialog/ConfirmDialog.css';
 import './ConfirmarAnuncio.css';
 
-// Popup de confirmação antes de anunciar ou editar um anúncio: mostra os valores para conferir.
-//   linhas: [{ rotulo, valor (node), destaque? }]   |   de/para: opcional, mostra "antes → depois" em cada linha com `antes`
 export default function ConfirmarAnuncio({ titulo, resumo, linhas, confirmar = 'Confirmar', ocupado = false, onConfirmar, onCancelar }) {
   useEffect(() => {
-    // captura o Esc antes dos painéis de baixo: fecha só esta confirmação
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!ocupado) onCancelar(); } };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

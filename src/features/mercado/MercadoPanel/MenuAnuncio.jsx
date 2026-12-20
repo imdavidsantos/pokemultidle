@@ -7,7 +7,6 @@ import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
 
-// Botão de uma conta; some o clique se a conta ainda não está ligada ao jogo (quando a ação precisa do jogo)
 function BotaoConta({ conta, precisaJogo, destaque, desabilitar, onClick, children }) {
   const status = useSniperStatus(conta.slot);
   const pronto = !precisaJogo || !!status.socket;
@@ -24,7 +23,6 @@ function BotaoConta({ conta, precisaJogo, destaque, desabilitar, onClick, childr
   );
 }
 
-// Escolha da conta que vai comprar / abrir (popup de Pokémon). Conta sem jogo conectado fica apagada.
 function ChipConta({ conta, ativa, onClick }) {
   const status = useSniperStatus(conta.slot);
   const pronto = !!status.socket;
@@ -42,31 +40,27 @@ function ChipConta({ conta, ativa, onClick }) {
   );
 }
 
-// Menu que abre ao clicar num anúncio (Pokémon ou oferta de item): comprar, configurar sniper ou abrir no jogo, em qualquer conta.
-// alvo: { tipo: 'pokemon' | 'item', anuncioId, nome, speciesId?, itemId?, preco, moeda, qtd, compravelEm }
-// "Configurar sniper" do popup de Pokémon está escondido por enquanto (o código continua aqui). Mude para true para voltar.
 const MOSTRAR_SNIPER_POKE = false;
 
 export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar, onVerNoJogo }) {
   const gema = ehGema(alvo.moeda);
   const maxQtdAnuncio = Math.max(1, Number(alvo.qtd) || 1);
   const [qtd, setQtd] = useState(1);
-  const [confirmando, setConfirmando] = useState(null);       // popup de confirmação aberto: { acao: 'comprar' | 'sniper', slot }
+  const [confirmando, setConfirmando] = useState(null);
   const [teto, setTeto] = useState(String(Math.floor(Number(alvo.preco) || 0)));
-  const [tetoAg, setTetoAg] = useState('');                 // preço máximo do agendamento deste anúncio (popup de Pokémon)
+  const [tetoAg, setTetoAg] = useState('');
   const [limite, setLimite] = useState('1');
-  const [infinito, setInfinito] = useState(false);              // sniper sem limite de quantidade
-  const [msg, setMsg] = useState(null);                       // { tipo: 'ok' | 'erro' | 'aviso' | 'espera', texto }
+  const [infinito, setInfinito] = useState(false);
+  const [msg, setMsg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const ehPoke = alvo.tipo === 'pokemon';
-  const [escolhendoDm, setEscolhendoDm] = useState(false);     // popup "por qual conta mandar a DM"
+  const [escolhendoDm, setEscolhendoDm] = useState(false);
   const [slotSel, setSlotSel] = useState(() => (contas.some((c) => c.slot === slotInicial) ? slotInicial : contas[0]?.slot));
   const contaSel = contas.find((c) => c.slot === slotSel) ?? contas[0];
   const statusSel = useSniperStatus(contaSel?.slot);
   const contaPronta = !!statusSel.socket;
 
   useEffect(() => {
-    // captura o Esc antes do painel RMT: com o popup aberto fecha só o popup; senão fecha só o menu
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -81,7 +75,7 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
   const lib = textoLiberacao(alvo.compravelEm, agora);
   const moedaTxt = gema ? 'gemas' : 'ouro';
 
-  const pedirConfirmacao = (conta) => { setConfirmando({ acao: 'comprar', slot: conta.slot }); setMsg(null); };   // abre o popup de confirmação
+  const pedirConfirmacao = (conta) => { setConfirmando({ acao: 'comprar', slot: conta.slot }); setMsg(null); };
 
   const comprar = (conta) => {
     setOcupado(true);
@@ -92,7 +86,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
       nome: alvo.nome, tipo: alvo.tipo, itemId: alvo.itemId, compravelEm: alvo.compravelEm,
     })
       .then(() => setMsg({ tipo: 'ok', texto: `Compra confirmada na ${conta.name}.` }))
-      // não confirmou: a mensagem diz o motivo (ainda não liberado / outra pessoa comprou / saldo / erro do jogo)
       .catch((err) => setMsg({
         tipo: err.motivo === 'erro' || !err.motivo ? 'erro' : 'aviso',
         texto: `Não comprou na ${conta.name}. ${err.message}`,
@@ -100,7 +93,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
       .finally(() => setOcupado(false));
   };
 
-  // valida e abre o popup de confirmação do sniper
   const pedirConfirmacaoSniper = (conta) => {
     if (!(Math.floor(Number(teto)) > 0)) { setMsg({ tipo: 'erro', texto: 'Informe um preço máximo maior que zero.' }); return; }
     setConfirmando({ acao: 'sniper', slot: conta.slot });
@@ -124,8 +116,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     setMsg({ tipo: 'ok', texto: `Regra adicionada na ${conta.name}. Ligue o sniper dessa conta no painel do sniper para ela comprar.` });
   };
 
-  // Agendar a compra DESTE anúncio de Pokémon: regra do sniper presa ao id do anúncio (não vale para outros da mesma espécie).
-  // Se o dono editar o preço, o anúncio volta para "adicionados recentemente", o sniper o revê e compra quando liberar e couber no teto.
   const tetoAgOk = Math.floor(Number(tetoAg)) || 0;
   const pedirAgendar = (conta) => {
     if (!(tetoAgOk > 0)) { setMsg({ tipo: 'erro', texto: 'Informe o preço máximo para agendar a compra.' }); return; }
@@ -142,7 +132,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     setMsg({ tipo: 'ok', texto: `Agendado na ${conta.name}: compra este ${alvo.nome} se o preço ficar até ${fmtPreco(tetoAgOk, gema ? 'orb' : 'gold')} ${moedaTxt}. Ligue o sniper dessa conta no painel do sniper para ele comprar.` });
   };
 
-  // abre a conversa (DM) com o vendedor no jogo da conta; o painel RMT fecha para a conversa ficar visível
   const abrirDm = (conta) => {
     setEscolhendoDm(false);
     setOcupado(true);
@@ -162,7 +151,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     abrirAnuncioNoJogo(conta.slot, alvo.anuncioId)
       .then(() => {
         setMsg({ tipo: 'ok', texto: `Ficha aberta no jogo da ${conta.name}.` });
-        // só o popup de Pokémon fecha o painel RMT, para a ficha do jogo ficar visível (o painel cobria o jogo)
         if (ehPoke) onVerNoJogo?.();
       })
       .catch((err) => setMsg({ tipo: 'erro', texto: err.message }))
@@ -202,7 +190,6 @@ export default function MenuAnuncio({ alvo, contas, slotInicial, agora, onFechar
     </div>
   );
 
-  // Pokémon: ficha no corpo; "Comprar" no canto inferior direito.
   if (ehPoke) {
     return (
       <>

@@ -1,6 +1,5 @@
 import { SEL } from './config';
 
-// Código que roda DENTRO da página do jogo e é compartilhado pelos scripts.
 export const HELPERS = `
   const sel = ${JSON.stringify(SEL)};
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -12,11 +11,9 @@ export const HELPERS = `
   const q = (s, raiz = document) => raiz.querySelector(s);
   const visivel = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const norm = (s) => String(s).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase();
-  // botões do market que não pertencem a um cartão de item (abas e categorias)
   const botoesDoMarket = () => [...document.querySelectorAll(sel.modal + ' button')].filter((b) => !b.closest('.mk-card'));
   const comTexto = (b, texto) => norm(b.textContent).startsWith(norm(texto));
 
-  // Abre o market (se não estiver visível) e vai para a aba Comprar. Devolve true se abriu agora.
   const abrirMarketNaCompra = async () => {
     const abriuAgora = !visivel(q(sel.corpo));
     if (abriuAgora) {

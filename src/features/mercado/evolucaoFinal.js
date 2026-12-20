@@ -5,7 +5,6 @@ import { BONUS_POT, RARIDADES_LENDARIAS, norm } from '../vale/pokeInfo.js';
 
 const pokedex = criarPokedex(pokedexJson);
 
-// chave do stat na ficha do jogo -> rótulo mostrado (mesma ordem do popup)
 export const STATS_EVO = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spAtk', 'SpA'], ['spDef', 'SpD'], ['speed', 'SPD']];
 
 function acharEspecie(speciesId, nome) {
@@ -15,7 +14,6 @@ function acharEspecie(speciesId, nome) {
   return pokedex.porNome.get(norm(limpo)) ?? null;
 }
 
-// Segue a cadeia de evolução (evolvesToId) até a última forma. Devolve [{ esp, nivelEvolucao }] começando na espécie atual.
 function cadeia(esp) {
   const passos = [{ esp, nivelEvolucao: null }];
   const vistos = new Set([esp.pokeId]);
@@ -56,14 +54,11 @@ export function evolucaoFinal(f) {
   });
   const basesDe = (e) => STATS_EVO.map(([chave]) => e[BASE[chave]]);
 
-  // megas (e primais) da forma final: vêm do pokedex.json ("Mega Tyranitar", "Mega Charizard X"…); se a pokédex não tiver, usa a tabela
   const doDex = FORMAS_MEGA.filter((e) => e.name === `Mega ${final.name}` || e.name === `Primal ${final.name}` || e.name.startsWith(`Mega ${final.name} `));
   const listaMegas = doDex.length
     ? doDex.map((e) => ({ nome: e.name, base: basesDe(e) }))
     : (MEGAS[final.name] || []).map(([nome, base]) => ({ nome, base }));
   const megas = listaMegas.map((m) => ({ nome: m.nome, stats: calc(m.base) }));
-  // stats total: os stats reais do Pokémon agora (espécie atual, no nível dele) = stat base da espécie atual × nível/100.
-  // Cada stat também traz como ficaria na evolução final e nas megas/primais (mesmo nível, IVs, qualidade, potência e shiny), para o hover.
   const nivel = Number(f.nivel);
   const escala = nivel / 100;
   let atuais = null;

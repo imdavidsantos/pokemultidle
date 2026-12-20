@@ -1,6 +1,5 @@
 import React from 'react';
 
-// Mostra em qual etapa a ligação com o jogo está parada.
 export default function SniperDiag({ status }) {
   const t = status.trafego;
   const passos = [

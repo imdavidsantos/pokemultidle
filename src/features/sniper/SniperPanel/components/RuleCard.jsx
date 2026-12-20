@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useIconeItem } from '../../sniperStore';
 
-// Formata 415000000 -> "415M", 1500000000 -> "1,5B", 12000 -> "12K"
 const fmtCompacto = (n) => {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return null;
@@ -26,7 +25,7 @@ export default function RuleCard({ regra, onOpen, onToggle, onRemove }) {
   const [imgFalhou, setImgFalhou] = useState(false);
   const aprendido = useIconeItem(regra.tipo === 'item' ? regra.alvoId : null);
   const url = imagemDaRegra(regra, aprendido);
-  useEffect(() => { setImgFalhou(false); }, [url]);   // trocou o item da regra: tenta a imagem de novo
+  useEffect(() => { setImgFalhou(false); }, [url]);
   const nome = regra.alvoNome?.trim() || 'Sem nome';
   const ouro = fmtCompacto(regra.maxOuro);
   const gemas = fmtCompacto(regra.maxGemas);

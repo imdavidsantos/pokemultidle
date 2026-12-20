@@ -7,10 +7,10 @@ import { createStreamStore, saldoSubiuExato } from '../createStreamStore';
 // processo principal (ver createStreamStore: salvarToken / useTemToken).
 
 export const configPadrao = () => ({
-  prioridade: [],        // slugs de canais parceiros, em ordem de prioridade (o de cima é assistido primeiro)
-  desativados: [],       // slugs de parceiros que o usuário desmarcou (parceiro novo entra ativado por padrão)
-  assistidos: 2,         // quantas lives ao mesmo tempo (1 a 5)
-  proxy: '',             // opcional: socks5://usuario:senha@host:porta
+  prioridade: [],
+  desativados: [],
+  assistidos: 2,
+  proxy: '',
 });
 
 export const kick = createStreamStore({
@@ -19,11 +19,10 @@ export const kick = createStreamStore({
   reSlug: /^[A-Za-z0-9_-]{1,50}$/,
   configPadrao,
   idDoParceiro: (o) => o.slug,
-  saldoSubiu: saldoSubiuExato,   // na Kick o saldo é sempre exato
-  temCredencial: (cfg, { temToken }) => temToken,   // o login da Kick é só o token (guardado no cofre)
+  saldoSubiu: saldoSubiuExato,
+  temCredencial: (cfg, { temToken }) => temToken,
   msgSemTokenPontos: 'Cole o token da Kick desta conta.',
   montarResgate: ({ slug, rec, texto }) => [slug, rec.id, texto],
-  // ativos = canais assistidos agora (vem do log do miner); some quando o miner não está rodando
   estadoExtra: { ativos: [] },
   extraEstadoDoEvento: (ev) => (ev.estado === 'rodando' ? {} : { ativos: [] }),
   extraEstadoDoStatus: (s) => ({ ativos: s.ativos || [] }),
@@ -34,7 +33,6 @@ export const kick = createStreamStore({
   },
 });
 
-// Nomes antigos, mantidos para os painéis continuarem funcionando sem mudança.
 export const autoIniciarAtivo = kick.autoIniciarAtivo;
 export const useKickAutoIniciar = kick.useAutoIniciar;
 export const definirAutoIniciar = kick.definirAutoIniciar;
@@ -72,5 +70,4 @@ export const useKickResgate = kick.useResgate;
 export const resgatarKick = kick.resgatar;
 export const useKickTemToken = kick.useTemToken;
 
-// Hook que retoma o miner desta plataforma ao abrir o app (usado uma vez no App.jsx).
 export const useKickAutoStart = createStreamAutoStart(kick);

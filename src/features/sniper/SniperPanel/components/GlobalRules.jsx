@@ -9,14 +9,11 @@ const LINHAS = [
   { chave: 'nota', titulo: '⭐ Nota mínima' },
 ];
 
-// Campos em grade: preenchem a largura e quebram de linha sozinhos.
 const GRADE = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 8, alignItems: 'start' };
 
-// Atalhos de nota mínima.
 const NOTAS_RAPIDAS = [3.5, 4, 6];
 const ESTILO_ATIVO = { borderColor: '#f5b800', color: '#f5b800', background: 'rgba(245, 184, 0, 0.12)' };
 
-// Regras que valem para QUALQUER pokémon anunciado (não precisa dizer a espécie).
 export default function GlobalRules({ global, scan, ligado, onChange }) {
   const ligar = (k, ligado) => onChange({
     ...global,

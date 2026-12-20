@@ -1,8 +1,7 @@
 const CHAVE_STAT = { HP: 'hp', ATK: 'atk', DEF: 'def', 'SP.ATK': 'spAtk', 'SP.DEF': 'spDef', SPD: 'speed' };
 
-// Lê o texto da ficha do jogo. Devolve os dados, mais `erros` e `avisos`.
 export function lerFicha(texto) {
-  const num = (s) => Number(String(s).replace(/,/g, ''));   // "1,390" -> 1390
+  const num = (s) => Number(String(s).replace(/,/g, ''));
   const campo = (rotulo) => {
     const m = texto.match(new RegExp(`^\\s*[-*]\\s*${rotulo}[^:\\n]*:\\s*(.+)$`, 'im'));
     return m ? m[1].trim() : '';
@@ -11,13 +10,13 @@ export function lerFicha(texto) {
   const nota = parseFloat(campo('Nota da Calculadora').replace(',', '.'));
   const ficha = {
     nome: campo('Esp[ée]cie').replace(/\s*\(#\d+\).*$/, '').trim(),  
-    shiny: /^s/i.test(campo('Shiny')),                                // "sim" / "não"
+    shiny: /^s/i.test(campo('Shiny')),
     nivel: num(campo('N[ií]vel').match(/[\d,]+/)?.[0] ?? NaN),
     pot: Number(campo('Pot[êe]ncia').match(/P(\d)/i)?.[1]),
     q: parseFloat(campo('Qualidade').replace(',', '.')),
     percentil: Number(campo('Qualidade').match(/(\d+)\s*%/)?.[1]) || null,
     ivSoma: Number(campo('IV somado').match(/\d+/)?.[0]),
-    nota: Number.isNaN(nota) ? null : nota,                           // null = lendário (sem nota)
+    nota: Number.isNaN(nota) ? null : nota,
     refino: Number(campo('Refino').match(/\d+/)?.[0]) || 0,
     ivs: {},
     stats: {},

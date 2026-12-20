@@ -3,14 +3,13 @@ import { pedirMeusAnuncios, useMercado } from '../mercadoStore';
 import { buscar, fmtPreco, norm, taxaDoAnuncio, textoIdade, textoLiberacao } from '../mercadoUtils';
 import MeuAnuncioPopup from './MeuAnuncioPopup';
 
-const INTERVALO_MS = 15000;  // relê a lista só enquanto esta vista estiver aberta (anunciar/editar/cancelar já relê na hora)
+const INTERVALO_MS = 15000;
 export const MEUS_SEG = INTERVALO_MS / 1000;
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
 const Ouro = () => <span className="merc__moeda merc__moeda--ouro" aria-label="ouro" />;
 const Gema = () => <span className="merc__moeda merc__moeda--gema" aria-label="gemas" />;
 
-// O jogo nem sempre manda o nome no mesmo campo: tenta os mais comuns (ficha.nome, nome, descricao…)
 function nomeDoAnuncio(l) {
   const c = l.campos || {};
   const n = buscar(c, ['ficha.nome', 'nome', 'pokemonNome', 'itemNome', 'descricao']);
@@ -23,13 +22,12 @@ function fmtDataHora(ms) {
   return `${d.toLocaleDateString('pt-BR')}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-// Vista "Meus anúncios": o que a conta lida está vendendo agora (só leitura; sem cancelar/editar por enquanto)
 export default function MeusAnuncios({ slot, conectado, contaNome, agora }) {
   const merc = useMercado(slot);
   const { meus, meusPedido } = merc;
   const [desde, setDesde] = useState(0);
   const [filtro, setFiltro] = useState('');
-  const [aberto, setAberto] = useState(null);   // id do anúncio com o popup aberto
+  const [aberto, setAberto] = useState(null);
 
   useEffect(() => {
     if (!slot || !conectado) return undefined;
@@ -39,8 +37,8 @@ export default function MeusAnuncios({ slot, conectado, contaNome, agora }) {
     return () => clearInterval(t);
   }, [slot, conectado]);
 
-  const dados = meus || null;   // o que já chegou sozinho (ao entrar no jogo, ao anunciar…) aparece na hora
-  const aprendido = meusPedido?.aprendido !== false;   // só é "false" quando o preload avisou que ainda não viu o pedido do jogo
+  const dados = meus || null;
+  const aprendido = meusPedido?.aprendido !== false;
   const semResposta = agora - desde > 8000;
 
   const linhas = useMemo(() => {

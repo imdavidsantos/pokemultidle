@@ -50,7 +50,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  font-size: 15px;      /* emojis ocupam o mesmo espaço que os ícones desenhados */
+  font-size: 15px;
   line-height: 1;
   overflow: hidden;
 }

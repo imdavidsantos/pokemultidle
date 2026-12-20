@@ -7,34 +7,33 @@ import { createStreamStore, saldoSubiuComAproximacao } from '../createStreamStor
 // config: vai para o cofre criptografado do processo principal (ver createStreamStore: salvarToken / useTemToken).
 
 export const configPadrao = () => ({
-  username: '',          // usuário da Twitch desta conta
-  prioridade: [],        // logins de canais parceiros, em ordem de prioridade (o de cima é assistido primeiro)
-  desativados: [],       // logins de parceiros que o usuário desmarcou (parceiro novo entra ativado por padrão)
-  seguidores: false,     // também assistir canais que a conta segue
-  chat: 'ONLINE',        // presença no chat: ONLINE | ALWAYS | NEVER | OFFLINE
-  drops: false,          // resgatar drops (desligado por padrão)
-  moments: true,         // resgatar moments automaticamente
+  username: '',
+  prioridade: [],
+  desativados: [],
+  seguidores: false,
+  chat: 'ONLINE',
+  drops: false,
+  moments: true,
   streak: true,
   raid: false,
-  assistidos: 2,         // 1 ou 2 streams ao mesmo tempo
+  assistidos: 2,
 });
 
 export const twitch = createStreamStore({
   id: 'twitch',
   nome: 'Twitch',
-  reSlug: /^[A-Za-z0-9_]{1,25}$/,   // login da Twitch
+  reSlug: /^[A-Za-z0-9_]{1,25}$/,
   configPadrao,
-  idDoParceiro: (o) => o.slug || o.login,   // `slug` (mandado pelo preload) ou `login` (formato cru do jogo)
-  saldoSubiu: saldoSubiuComAproximacao,     // o log do miner pode abreviar o saldo (1.08k)
+  idDoParceiro: (o) => o.slug || o.login,
+  saldoSubiu: saldoSubiuComAproximacao,
   temCredencial: (cfg) => !!String(cfg.username).trim(),
   msgSemTokenRecompensas: 'Cole o token da Twitch no painel Twitch (campo opcional) para ver e resgatar recompensas.',
-  exigeCanalId: true,   // o resgate da Twitch precisa do id do canal (vem junto com a lista de recompensas)
+  exigeCanalId: true,
   montarResgate: ({ slug, rec, texto, canalId }) => [
     slug, rec.id, texto, canalId, rec.custo, { titulo: rec.tituloOriginal, prompt: rec.promptOriginal },
   ],
 });
 
-// Nomes antigos, mantidos para os painéis continuarem funcionando sem mudança.
 export const autoIniciarAtivo = twitch.autoIniciarAtivo;
 export const useTwitchAutoIniciar = twitch.useAutoIniciar;
 export const definirAutoIniciar = twitch.definirAutoIniciar;
@@ -72,5 +71,4 @@ export const useTwitchResgate = twitch.useResgate;
 export const resgatarTwitch = twitch.resgatar;
 export const useTwitchTemToken = twitch.useTemToken;
 
-// Hook que retoma o miner desta plataforma ao abrir o app (usado uma vez no App.jsx).
 export const useTwitchAutoStart = createStreamAutoStart(twitch);

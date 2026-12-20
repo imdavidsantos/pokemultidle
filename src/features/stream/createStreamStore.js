@@ -2,28 +2,19 @@ import { useSyncExternalStore } from 'react';
 import { createStore } from '../../shared/createStore';
 import { gravarJson as gravar, gravarVersionado, lerVersionado } from '../../shared/storage';
 
-// Store compartilhado pelas plataformas de pontos de canal (Twitch, Kick).
-// Guarda por conta: config, estado do miner (vindo do processo principal), saldos, recompensas e resgates.
-// Cada plataforma só descreve o que é diferente (config padrão, regex do slug, credencial, argumentos do resgate...)
-// em um adaptador fino (ver twitchStore.js e kickStore.js). Toda a lógica comum fica aqui, em um lugar só.
-//
-// As chaves do localStorage continuam as mesmas de antes (pokemultidle-<id>-...), então nada salvo se perde.
-
 // Versão do formato da config por conta (chave pokemultidle-<id>-v1). Salvo como { v, dados: { slot: config } }.
 // Ao mudar o formato, suba VERSAO e crie o passo em MIGRACOES (versão antiga -> nova); o que foi salvo antes do
 // versionamento (o objeto { slot: config } direto) conta como versão 0.
 const VERSAO_CONFIG = 1;
 const MIGRACOES_CONFIG = {
-  0: (dados) => (dados && typeof dados === 'object' && !Array.isArray(dados) ? dados : {}),   // 0 -> 1: só ganhou o envelope
+  0: (dados) => (dados && typeof dados === 'object' && !Array.isArray(dados) ? dados : {}),
 };
 
 const MAX_LINHAS = 40;
-const MAX_CANAIS = 100;   // por conta (com "canais que sigo" ligado podem ser muitos)
+const MAX_CANAIS = 100;
 const DIA_MS = 24 * 60 * 60 * 1000;
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-
-// ---------- como decidir que o saldo "subiu" (usado no resumo "Farmando") ----------
 // Twitch: o log do miner pode abreviar o saldo (1.08k). Saldo abreviado não serve para comparar:
 // só conta como alta o ganho informado ou a diferença entre saldos exatos.
 export const saldoSubiuComAproximacao = (antes, dados) => {
@@ -32,7 +23,6 @@ export const saldoSubiuComAproximacao = (antes, dados) => {
     ? (exato && Number(dados.pontos) > Number(antes.pontos)) || (dados.ganho || 0) > (antes.ganho || 0)
     : (dados.ganho || 0) > 0;
 };
-// Kick: o saldo é sempre exato.
 export const saldoSubiuExato = (antes, dados) => (antes
   ? Number(dados.pontos) > Number(antes.pontos)
   : dados.ganho > 0);
@@ -63,22 +53,20 @@ export function createStreamStore(op) {
   } = op;
 
   const CHAVE = `pokemultidle-${id}-v1`;
-  const CHAVE_AUTO = `pokemultidle-${id}-auto-v1`;           // retomar as contas ao abrir o app
-  const CHAVE_LIGADAS = `pokemultidle-${id}-ligadas-v1`;     // contas que ficaram ligadas (as que serão retomadas)
-  const CHAVE_SALDOS = `pokemultidle-${id}-saldos-v1`;       // último saldo conhecido por conta e canal
-  const CHAVE_PARCEIROS = `pokemultidle-${id}-parceiros-v1`; // última lista de canais parceiros vista no jogo
+  const CHAVE_AUTO = `pokemultidle-${id}-auto-v1`;
+  const CHAVE_LIGADAS = `pokemultidle-${id}-ligadas-v1`;
+  const CHAVE_SALDOS = `pokemultidle-${id}-saldos-v1`;
+  const CHAVE_PARCEIROS = `pokemultidle-${id}-parceiros-v1`;
 
   const SEM_ESTADO = { estado: 'parado', codigo: null, mensagem: '', linhas: [], ...estadoExtra };
   const DESKTOP = { ok: false, mensagem: 'Disponível só no app desktop.' };
 
-  // ---------- assinatura (useSyncExternalStore) ----------
   const { subscribe: assinar, emit: avisar } = createStore();
 
-  // ---------- config por conta ----------
-  let contas = lerVersionado(CHAVE, { versao: VERSAO_CONFIG, migrar: MIGRACOES_CONFIG, padrao: {} });   // slot -> config
-  let estados = {};     // slot -> { estado, codigo, mensagem, linhas, ...extras }
-  let checagem = null;  // resultado de window[id].checar()
-  let pip = [];         // linhas da instalação de dependências
+  let contas = lerVersionado(CHAVE, { versao: VERSAO_CONFIG, migrar: MIGRACOES_CONFIG, padrao: {} });
+  let estados = {};
+  let checagem = null;
+  let pip = [];
   const persistir = () => gravarVersionado(CHAVE, VERSAO_CONFIG, contas);
 
   const ponte = () => (typeof window !== 'undefined' ? window[id] : undefined);
@@ -86,7 +74,7 @@ export function createStreamStore(op) {
 
   const cfgDe = (slot) => ({ ...configPadrao(), ...(contas[String(slot)] || {}) });
   const VAZIA = configPadrao();
-  const cache = {};   // slot -> última config mesclada (mantém a referência estável para o React)
+  const cache = {};
   const snapshotCfg = (slot) => {
     const bruta = contas[String(slot)];
     if (!bruta) return VAZIA;
@@ -97,7 +85,6 @@ export function createStreamStore(op) {
     return mesclada;
   };
 
-  // ---------- contas ligadas / retomar ao abrir ----------
   // Entra ao iniciar, sai ao parar (botão Parar / Parar todas). Fechar o app NÃO mexe nisso,
   // por isso elas voltam a ligar na próxima abertura.
   let ligadas = (() => {
@@ -119,13 +106,10 @@ export function createStreamStore(op) {
   const useAutoIniciar = () => useSyncExternalStore(assinar, () => autoIniciar);
   function definirAutoIniciar(valor) {
     autoIniciar = !!valor;
-    try { localStorage.setItem(CHAVE_AUTO, autoIniciar ? '1' : '0'); } catch { /* sem espaço */ }
+    try { localStorage.setItem(CHAVE_AUTO, autoIniciar ? '1' : '0'); } catch { }
     avisar();
   }
 
-  // ---------- saldos: slot -> { canal -> { pontos, texto, aprox, ganho, online, t, tGanho } } ----------
-  // `texto` é como o miner escreveu (pode vir abreviado, ex.: 61.38k, e então `aprox` é true); `ganho` é a soma
-  // dos "+N" da sessão; `t` é quando foi visto pela última vez. Fica salvo para aparecer mesmo com o miner parado.
   const SEM_SALDOS = {};
   let saldos = (() => {
     try {
@@ -134,18 +118,17 @@ export function createStreamStore(op) {
     } catch { return {}; }
   })();
   let tSaldos = null;
-  const persistirSaldos = () => {   // agrupa as gravações: chegam várias por minuto
+  const persistirSaldos = () => {
     if (tSaldos) return;
     tSaldos = setTimeout(() => { tSaldos = null; gravar(CHAVE_SALDOS, saldos); }, 2000);
   };
   function guardarSaldo(slot, canal, dados) {
     const s = String(slot);
-    // tGanho = quando o saldo SUBIU pela última vez (o resumo "Farmando" usa isso; `t` também muda a cada consulta)
     const antes = saldos[s]?.[canal];
     const subiu = saldoSubiu(antes, dados);
     const atual = { ...(saldos[s] ?? {}), [canal]: { ...dados, tGanho: subiu ? (dados.t || Date.now()) : antes?.tGanho } };
     const nomes = Object.keys(atual);
-    if (nomes.length > MAX_CANAIS) {   // mantém só os vistos mais recentemente
+    if (nomes.length > MAX_CANAIS) {
       nomes.sort((a, b) => (atual[b].t || 0) - (atual[a].t || 0)).slice(MAX_CANAIS).forEach((n) => { delete atual[n]; });
     }
     saldos = { ...saldos, [s]: atual };
@@ -166,16 +149,13 @@ export function createStreamStore(op) {
   const usePip = () => useSyncExternalStore(assinar, () => pip);
 
   function salvar(slot, patch) {
-    const { token: _naoPersiste, ...seguro } = patch || {};   // o token não vai para a config: ver salvarToken (cofre)
+    const { token: _naoPersiste, ...seguro } = patch || {};
     contas = { ...contas, [String(slot)]: { ...cfgDe(slot), ...seguro } };
     persistir();
     avisar();
-    agendarReinicio();   // se a lista de streamers mudou com o miner ligado, reinicia (com espera, juntando vários cliques)
+    agendarReinicio();
   }
 
-  // ---------- canais parceiros (vêm do jogo) ----------
-  // { lista: [{ slug, nome }], atualizadoEm (última vez que a lista MUDOU), checadoEm (última vez que o jogo confirmou),
-  //   novos: [nomes que entraram na última mudança] }
   const PARCEIROS_VAZIO = { lista: [], atualizadoEm: 0, checadoEm: 0, novos: [] };
   let parceiros = (() => {
     try {
@@ -187,8 +167,6 @@ export function createStreamStore(op) {
   const useParceiros = () => useSyncExternalStore(assinar, () => parceiros);
   const slugsParceiros = () => parceiros.lista.map((p) => p.slug);
 
-  // Lista final enviada ao miner: só parceiros ativados; os da prioridade vêm primeiro (na ordem escolhida),
-  // depois os demais na ordem da lista do jogo.
   function streamersDaConta(cfg) {
     const off = new Set(cfg.desativados || []);
     const ativos = slugsParceiros().filter((s) => !off.has(s));
@@ -196,7 +174,6 @@ export function createStreamStore(op) {
     return [...new Set([...prio, ...ativos])];
   }
 
-  // Prioridade limpa: só slugs que ainda existem na lista de parceiros.
   const prioridadeDaConta = (cfg) => (cfg.prioridade || []).filter((s) => slugsParceiros().includes(s));
 
   function alternarStreamer(slot, slug, ativo) {
@@ -220,8 +197,7 @@ export function createStreamStore(op) {
     salvar(slot, { prioridade: p });
   }
 
-  // ---------- reinício quando a lista de streamers muda ----------
-  const iniciadoCom = {};   // slot -> lista de streamers com que o miner foi iniciado (para saber se precisa reiniciar)
+  const iniciadoCom = {};
   const emUso = (slot) => ['rodando', 'iniciando', 'login'].includes((estados[String(slot)] ?? SEM_ESTADO).estado);
 
   const esperarParado = async (slot, ms = 15000) => {
@@ -250,14 +226,13 @@ export function createStreamStore(op) {
           await ponte().parar(String(slot));
           if (await esperarParado(slot)) {
             await iniciar(slot);
-            await esperar(2500);   // espaça uma conta da outra
+            await esperar(2500);
           }
         }
       } finally { reiniciando = false; }
-    }, 5000);   // espera: várias contas do jogo mandam a mesma lista quase junto
+    }, 5000);
   }
 
-  // Chamado quando uma tela do jogo informa a lista de parceiros (dados = { oficiais: [...] }).
   function atualizarParceiros(dados) {
     const lista = (dados?.oficiais || [])
       .map((o) => (o ? { ...o, id: String(idDoParceiro(o) || '') } : null))
@@ -271,15 +246,14 @@ export function createStreamStore(op) {
     const saiu = [...antes].some((s) => !depois.has(s));
     const mudou = novos.length > 0 || saiu;
     parceiros = mudou
-      ? { lista, atualizadoEm: agora, checadoEm: agora, novos: antes.size ? novos : [] }   // na 1ª vez não conta como "novos"
+      ? { lista, atualizadoEm: agora, checadoEm: agora, novos: antes.size ? novos : [] }
       : { ...parceiros, checadoEm: agora };
     persistirParceiros();
     avisar();
-    agendarReinicio();   // também cobre o caso de o miner ter subido antes da lista chegar
+    agendarReinicio();
   }
 
-  // Opcional: o app registra aqui uma função que faz o jogo mandar o estado de novo (ex.: recarregar uma tela do jogo).
-  const atualizadores = new Set();   // uma função por tela do jogo; basta chamar uma
+  const atualizadores = new Set();
   function definirAtualizadorParceiros(fn) {
     if (typeof fn !== 'function') return () => {};
     atualizadores.add(fn);
@@ -287,21 +261,19 @@ export function createStreamStore(op) {
   }
 
   let verificando = false;
-  // Verifica a cada hora; se a lista não foi confirmada pelo jogo há 24 h, pede uma nova (se houver atualizador).
   function iniciarVerificacaoParceiros() {
     if (verificando) return;
     verificando = true;
     const checar = () => {
       if (Date.now() - (parceiros.checadoEm || 0) >= DIA_MS) {
-        try { [...atualizadores][0]?.(); } catch { /* sem tela do jogo agora */ }
+        try { [...atualizadores][0]?.(); } catch { }
       }
       agendarReinicio();
     };
     setInterval(checar, 60 * 60 * 1000);
-    setTimeout(checar, 30000);   // logo depois de abrir o app
+    setTimeout(checar, 30000);
   }
 
-  // ---------- eventos vindos do processo principal ----------
   const setEstado = (slot, patch) => {
     const s = String(slot);
     estados = { ...estados, [s]: { ...(estados[s] ?? SEM_ESTADO), ...patch } };
@@ -328,12 +300,12 @@ export function createStreamStore(op) {
     ligado = true;
     t.aoMudar(aoEvento);
     try {
-      const st = await t.status();   // reaproveita o que já estava rodando (ex.: recarregou a tela)
+      const st = await t.status();
       for (const [slot, s] of Object.entries(st || {})) {
         setEstado(slot, { estado: s.estado, codigo: s.codigo, linhas: s.linhas || [], ...extraEstadoDoStatus(s) });
         for (const [canal, v] of Object.entries(s.saldos || {})) guardarSaldo(slot, canal, v);
       }
-    } catch { /* sem status */ }
+    } catch { }
     await checar();
   }
 
@@ -360,7 +332,7 @@ export function createStreamStore(op) {
     const t = ponte();
     if (!t) return DESKTOP;
     const cfg = cfgDe(slot);
-    const streamers = streamersDaConta(cfg).join('\n');   // parceiros ativados, prioridade primeiro
+    const streamers = streamersDaConta(cfg).join('\n');
     if (!streamers) {
       const mensagem = parceiros.lista.length ? 'Ative pelo menos um streamer parceiro.' : 'A lista de parceiros ainda não chegou do jogo.';
       setEstado(slot, { estado: 'erro', mensagem });
@@ -376,9 +348,8 @@ export function createStreamStore(op) {
   const parar = (slot) => { marcarLigada(slot, false); return ponte()?.parar(String(slot)); };
   const pararTodas = () => { ligadas = new Set(); salvarLigadas(); return ponte()?.pararTodas(); };
 
-  // Inicia só as contas com credencial preenchida. intervaloMs espaça uma conta da outra.
   async function iniciarTodas(slots, intervaloMs = 0) {
-    await cofrePronto;   // precisa saber quais contas têm token (Kick só inicia com token)
+    await cofrePronto;
     let primeira = true;
     for (const slot of slots) {
       if (!temCredencial(cfgDe(slot), { temToken: temToken(slot) })) continue;
@@ -388,12 +359,9 @@ export function createStreamStore(op) {
     }
   }
 
-  // Usado ao abrir o app: retoma só as contas que estavam ligadas quando o app foi fechado.
-  // Liga a ponte, confere a pasta do miner e só então inicia. Se a pasta/Python/dependências não
-  // estiverem prontos, não inicia nada (o painel mostra o motivo).
   async function iniciarAutomatico(slots, intervaloMs = 0) {
     const retomar = slots.filter((s) => ligadas.has(String(s)));
-    if (!retomar.length) return { ok: true, mensagem: 'Nenhuma conta para retomar.' };   // nem checa o Python
+    if (!retomar.length) return { ok: true, mensagem: 'Nenhuma conta para retomar.' };
     if (!ponte()) return DESKTOP;
     await iniciarPonte();
     const chk = checagem ?? (await checar());
@@ -402,11 +370,8 @@ export function createStreamStore(op) {
     return { ok: true };
   }
 
-  // ---------- saldo de pontos pela API (token) ----------
-  // O processo principal consulta a plataforma com o token da conta e o resultado entra no mesmo `saldos`
-  // que o painel já lê. Funciona com o miner parado. `ganho` aqui = soma das altas vistas entre uma consulta e outra.
   const SEM_STATUS_PONTOS = { carregando: false, erro: '', t: 0 };
-  let statusPontos = {};   // slot -> { carregando, erro, t (última consulta ok) }
+  let statusPontos = {};
   const setStatusPontos = (slot, patch) => {
     const k = String(slot);
     statusPontos = { ...statusPontos, [k]: { ...(statusPontos[k] ?? SEM_STATUS_PONTOS), ...patch } };
@@ -424,13 +389,13 @@ export function createStreamStore(op) {
       if (msgSemTokenPontos) setStatusPontos(k, { carregando: false, erro: msgSemTokenPontos });
       return { ok: false, mensagem: 'Sem token.' };
     }
-    const slugs = slugsParceiros();   // todos os parceiros (os desativados aparecem apagados no painel)
+    const slugs = slugsParceiros();
     if (!slugs.length) return { ok: false, mensagem: 'A lista de parceiros ainda não chegou do jogo.' };
 
     buscandoPontos.add(k);
     setStatusPontos(k, { carregando: true });
     try {
-      const r = await t.pontos(k, slugs);   // o processo principal usa o token do cofre desta conta
+      const r = await t.pontos(k, slugs);
       const agora = Date.now();
       for (const [canal, v] of Object.entries(r?.saldos || {})) {
         const antes = saldos[k]?.[canal];
@@ -450,9 +415,8 @@ export function createStreamStore(op) {
     } finally { buscandoPontos.delete(k); }
   }
 
-  // ---------- recompensas de um streamer (pedidas com o token) ----------
   const SEM_REC = { carregando: false, erro: '', lista: [], ...(exigeCanalId ? { canalId: '' } : {}), t: 0 };
-  let recompensas = {};   // "slot:slug" -> { carregando, erro, lista, canalId (só onde o resgate exige), t }
+  let recompensas = {};
   const setRec = (chave, patch) => {
     recompensas = { ...recompensas, [chave]: { ...(recompensas[chave] ?? SEM_REC), ...patch } };
     avisar();
@@ -483,7 +447,7 @@ export function createStreamStore(op) {
 
   // Resgate em andamento / último resultado, por conta (só um por vez, para não gastar pontos em dobro).
   const SEM_RESGATE = { id: '', msg: '', ok: true };
-  let resgate = {};   // slot -> { id (em andamento), msg, ok }
+  let resgate = {};
   const setResgate = (slot, patch) => { resgate = { ...resgate, [String(slot)]: { ...(resgate[String(slot)] ?? SEM_RESGATE), ...patch } }; avisar(); };
   const useResgate = (slot) => useSyncExternalStore(assinar, () => resgate[String(slot)] ?? SEM_RESGATE);
 
@@ -500,7 +464,7 @@ export function createStreamStore(op) {
     try {
       const r = await t.resgatar(String(slot), ...montarResgate({ slug, rec, texto, canalId }));
       setResgate(slot, { id: '', msg: r?.mensagem || (r?.ok ? 'Resgatado! Chegará no jogo em 1 minuto!' : 'Falha ao resgatar.'), ok: !!r?.ok });
-      if (r?.ok) { buscarPontos(slot); buscarRecompensas(slot, slug); }   // atualiza saldo e limites
+      if (r?.ok) { buscarPontos(slot); buscarRecompensas(slot, slug); }
       return r;
     } catch (e) {
       setResgate(slot, { id: '', msg: e?.message || 'Falha ao resgatar.', ok: false });
@@ -508,14 +472,10 @@ export function createStreamStore(op) {
     }
   }
 
-  // ---------- tokens ----------
-  // Os tokens ficam criptografados no processo principal (electron/tokenVault.js, safeStorage). Aqui o app só sabe
-  // QUAIS contas têm token (nunca o valor): quem consulta a plataforma e inicia o miner é o processo principal,
-  // que busca o token no cofre pelo número da conta.
   const cofre = () => (typeof window !== 'undefined' ? window.tokens : undefined);
-  let tokens = {};                                          // slot -> true (tem token no cofre)
-  let infoCofre = { pronto: false, persistente: null };     // persistente: false = sem cofre do sistema (token só em memória)
-  let cofrePronto = Promise.resolve();                      // termina quando a lista de tokens foi lida e a migração acabou
+  let tokens = {};
+  let infoCofre = { pronto: false, persistente: null };
+  let cofrePronto = Promise.resolve();
   const temToken = (slot) => !!tokens[String(slot)];
   const useTemToken = (slot) => useSyncExternalStore(assinar, () => !!tokens[String(slot)]);
   const useTokenInfo = () => useSyncExternalStore(assinar, () => infoCofre);
@@ -528,7 +488,7 @@ export function createStreamStore(op) {
       const antigo = String(cfg?.token || '').trim();
       if (!antigo) continue;
       const r = await c.salvar(id, slot, antigo);
-      const apagarAntigo = (r?.ok && r.persistente) || r?.motivo === 'invalido';   // gravado criptografado, ou lixo que nunca funcionou
+      const apagarAntigo = (r?.ok && r.persistente) || r?.motivo === 'invalido';
       if (r?.ok) tokens = { ...tokens, [slot]: true };
       if (apagarAntigo) {
         const { token: _antigo, ...resto } = cfg;
@@ -563,7 +523,7 @@ export function createStreamStore(op) {
         tokens = { ...tokens, [k]: true };
         if (r.persistente === false) infoCofre = { ...infoCofre, persistente: false };
         setStatusPontos(k, { erro: '' });
-        buscarPontos(k);   // com o token novo, já atualiza o saldo
+        buscarPontos(k);
       }
       return r;
     } catch (e) {
@@ -580,7 +540,7 @@ export function createStreamStore(op) {
       if (r?.ok) {
         const { [k]: _removido, ...resto } = tokens;
         tokens = resto;
-        if (contas[k]?.token) {   // cópia antiga em texto puro (caso sem cofre do sistema): senão voltaria na próxima abertura
+        if (contas[k]?.token) {
           const { token: _antigo, ...semToken } = contas[k];
           contas = { ...contas, [k]: semToken };
           persistir();

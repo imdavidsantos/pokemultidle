@@ -29,20 +29,16 @@ const regraVazia = () => ({
 
 export default function SniperPanel({ accounts, nomesPokemon = [], onClose }) {
   const [slot, setSlot] = useState(accounts[0]?.slot);
-  // Regra aberta para edição completa (null = todas fechadas, só os cards)
   const [editandoId, setEditandoId] = useState(null);
-  // Regra nova ainda não salva: só entra na lista quando clicar em "Adicionar"
   const [rascunho, setRascunho] = useState(null);
 
-  // Painel grande no meio da tela. Lembra a última escolha entre aberturas.
   const [centro, setCentro] = useState(() => {
     try { return localStorage.getItem(CHAVE_CENTRO) === '1'; } catch { return false; }
   });
   useEffect(() => {
-    try { localStorage.setItem(CHAVE_CENTRO, centro ? '1' : '0'); } catch { /* sem storage */ }
+    try { localStorage.setItem(CHAVE_CENTRO, centro ? '1' : '0'); } catch { }
   }, [centro]);
 
-  // Esc fecha o painel (só quando está centralizado)
   useEffect(() => {
     if (!centro) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -56,17 +52,14 @@ export default function SniperPanel({ accounts, nomesPokemon = [], onClose }) {
   const status = useSniperStatus(slotAtual);
   const logs = useSniperLogs(slotAtual);
 
-  // Fora do modo dev a simulação não existe: garante dryRun sempre false.
   const mudar = (patch) => salvarConfig(slotAtual, { ...cfg, ...patch, ...(DEV ? {} : { dryRun: false }) });
 
   const modo = !cfg.enabled ? 'off' : DEV && cfg.dryRun ? 'sim' : 'real';
 
-  // Um único seletor substitui os dois checkboxes (Ligado + Modo simulação).
   const escolherModo = (novo) => {
     if (novo === modo) return;
     if (novo === 'off') return mudar({ enabled: false });
     if (novo === 'sim') return mudar({ enabled: true, dryRun: true });
-    // novo === 'real'
     if (DEV && !window.confirm(CONFIRMA_REAL)) return;
     return mudar({ enabled: true, dryRun: false });
   };
@@ -83,7 +76,6 @@ export default function SniperPanel({ accounts, nomesPokemon = [], onClose }) {
     setRascunho(null);
   };
 
-  // Nova regra: abre o editor vazio no topo; só salva ao confirmar
   const novaRegra = () => {
     setEditandoId(null);
     setRascunho(regraVazia());
@@ -147,7 +139,6 @@ export default function SniperPanel({ accounts, nomesPokemon = [], onClose }) {
             ))}
           </div>
 
-          {/* Topo fixo: sempre visível, mesmo rolando as regras */}
           <div className="sniper__topo">
             <div className="sniper__seg" role="radiogroup" aria-label="Modo do sniper">
               {MODOS.map((m) => (
@@ -206,7 +197,6 @@ export default function SniperPanel({ accounts, nomesPokemon = [], onClose }) {
               )}
 
               <div className="sniper__cards">
-                {/* Regra nova: aparece só enquanto está sendo criada */}
                 {rascunho && (
                   <div className="sniper__editor sniper__editor--novo">
                     <RuleRow

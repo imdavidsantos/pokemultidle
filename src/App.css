@@ -6,7 +6,7 @@
 }
 
 .app__grid {
-  position: relative; /* painéis ocultos (modo foco) ficam sobrepostos, mas continuam rodando */
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;

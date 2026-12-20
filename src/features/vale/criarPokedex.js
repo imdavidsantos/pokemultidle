@@ -1,6 +1,5 @@
 import { norm } from "./pokeInfo";
 
-// cria uma Pokédex para buscar criaturas pelo ID ou pelo nome normalizado
 export function criarPokedex(json) {
   const lista = json.creatures ?? json;
   const porId = new Map();

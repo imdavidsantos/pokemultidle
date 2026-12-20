@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { INTERVALO_USO_MS, INTERVALO_USO_ULTRA_MS, definirEcoUltra, formatarCpu, formatarMb, useRecargaAuto } from '../../features/accounts/recargaAuto';
 
-// Consumo do app inteiro (todos os processos do Electron: janela, jogos, GPU...) ao lado do nome.
-// Só consulta enquanto o interruptor das Configurações está ligado; some em janela estreita (CSS) e sem medição.
-// 5 s normalmente; 1 min no modo ultra economia (janela oculta). Também avisa os medidores de cada conta sobre o modo ultra.
-
 export default function ConsumoGeral({ eco }) {
   const { mostrarUso } = useRecargaAuto();
   const [uso, setUso] = useState(null);

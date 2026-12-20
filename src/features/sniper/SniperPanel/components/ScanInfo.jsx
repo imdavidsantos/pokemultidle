@@ -3,7 +3,6 @@ import React from 'react';
 const fmt = (n) => (Number(n) > 0 ? Number(n).toLocaleString('pt-BR') : '—');
 const hora = (t) => new Date(t).toLocaleTimeString('pt-BR');
 
-// O que o último scan do mercado viu para esta regra (é como você confere se está funcionando).
 export default function ScanInfo({ info, ligado }) {
   if (!ligado) return null;
   if (!info) return <div className="sniper__scan">Aguardando o primeiro scan do mercado...</div>;

@@ -11,8 +11,6 @@ const Moeda = ({ gema }) => (gema ? <Gema /> : <Ouro />);
 const inteiro = (v) => Math.floor(Number(String(v).replace(/\D/g, ''))) || 0;
 const pt = (n) => Number(n).toLocaleString('pt-BR');
 
-// Popup que abre ao clicar num dos MEUS anúncios: mostra o anúncio e deixa editar ou remover.
-// Na edição o usuário marca o que quer mudar (preço, quantidade, moeda) e só esses campos aparecem.
 export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora, situacao, onFechar }) {
   const gemaAtual = ehGema(anuncio.moeda);
   const precoAtual = Math.floor(Number(anuncio.preco) || 0);
@@ -20,21 +18,20 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
   const pokemon = ehPokemonAnuncio(anuncio);
   const tipo = pokemon ? 'pokemon' : 'item';
 
-  const [vista, setVista] = useState('ver');                 // 'ver' | 'editar'
+  const [vista, setVista] = useState('ver');
   const [mudar, setMudar] = useState({ preco: false, moeda: false });
   const [precoNovo, setPrecoNovo] = useState(String(precoAtual));
-  const [moedaNova, setMoedaNova] = useState(gemaAtual ? 'gold' : 'orb');   // só vale se "moeda" estiver marcada
-  const [confirmando, setConfirmando] = useState(false);     // confirmação de remover
-  const [confirmandoEdicao, setConfirmandoEdicao] = useState(false);   // confirmação de salvar a edição
-  const [msg, setMsg] = useState(null);                      // { tipo: 'ok' | 'erro' | 'espera', texto }
+  const [moedaNova, setMoedaNova] = useState(gemaAtual ? 'gold' : 'orb');
+  const [confirmando, setConfirmando] = useState(false);
+  const [confirmandoEdicao, setConfirmandoEdicao] = useState(false);
+  const [msg, setMsg] = useState(null);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    // captura o Esc antes do painel RMT: fecha primeiro a confirmação, depois a edição, depois o popup
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      if (confirmandoEdicao) return;   // a própria confirmação fecha com o Esc
+      if (confirmandoEdicao) return;
       if (confirmando) setConfirmando(false); else if (vista === 'editar') setVista('ver'); else onFechar();
     };
     window.addEventListener('keydown', onKey, true);
@@ -46,9 +43,8 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
   const { pct, taxa } = taxaDoAnuncio(anuncio, bruto, gemaAtual);
   const lib = textoLiberacao(anuncio.compravelEm, agora);
 
-  // valores finais da edição (o que não foi marcado fica como está)
   const novoPreco = mudar.preco ? inteiro(precoNovo) : precoAtual;
-  const novaQtd = qtdAtual;   // o jogo só deixa editar preço e moeda
+  const novaQtd = qtdAtual;
   const novaGema = mudar.moeda ? moedaNova === 'orb' : gemaAtual;
   const novoBruto = total(novoPreco, novaQtd);
   const novaTaxa = taxaDoAnuncio(anuncio, novoBruto, novaGema);
@@ -99,7 +95,6 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
           <button className="sniper__fechar" onClick={onFechar} aria-label="Fechar">✕</button>
         </div>
 
-        {/* o anúncio */}
         <section className="merc__meu-info" aria-label="Dados do anúncio">
           <div><span>Quantidade</span><b>{pt(qtdAtual)}</b></div>
           <div><span>Preço{qtdAtual > 1 ? ' por unidade' : ''}</span><b><Moeda gema={gemaAtual} />{fmtPreco(precoAtual, gemaAtual ? 'orb' : 'gold')}</b></div>
@@ -116,7 +111,6 @@ export default function MeuAnuncioPopup({ anuncio, nome, slot, contaNome, agora,
           </div>
         )}
 
-        {/* edição: marque o que quer mudar */}
         {vista === 'editar' && (
           <section className="merc__menu-sec">
             <h4>O que você quer mudar?</h4>

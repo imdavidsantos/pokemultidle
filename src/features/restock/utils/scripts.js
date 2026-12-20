@@ -1,6 +1,5 @@
 import { HELPERS } from './paginaHelpers';
 
-// Lê os itens do cofre (mochila) e quanto você tem de cada um
 const SCRIPT_LISTAR = `
 (async () => {
   const cofre = document.querySelector('#eco-cofre');
@@ -13,7 +12,6 @@ const SCRIPT_LISTAR = `
     return cond();
   };
 
-  // sem itens na grade = outra aba do cofre está ativa (ex.: depot): seleciona a de itens
   if (!botoesItem().length) {
     const abas = [...cofre.querySelectorAll('[role="tab"]')].filter((t) => !t.closest('.eco-cats'));
     const textoDe = (t) => [t.textContent, t.id, t.getAttribute('aria-controls')].join(' ');
@@ -34,7 +32,6 @@ const SCRIPT_LISTAR = `
 })()
 `;
 
-// Passa por cada categoria do market lendo o preço unitário de cada item
 const SCRIPT_PRECOS = `
 (async () => {
   ${HELPERS}
@@ -65,7 +62,6 @@ const SCRIPT_PRECOS = `
 })()
 `;
 
-// Passo 1 da compra: abre o market, acha o item, preenche a quantidade e lê o custo
 const scriptPreparar = (id, qtd) => `
 (async () => {
   ${HELPERS}
@@ -75,7 +71,6 @@ const scriptPreparar = (id, qtd) => `
 
   await abrirMarketNaCompra();
 
-  // procura o item na categoria atual e, se não achar, nas outras
   let card = q(cardSel);
   if (!card) {
     const cats = botoesDoMarket().filter((b) => sel.categoriasTexto.some((t) => comTexto(b, t)));
@@ -89,7 +84,6 @@ const scriptPreparar = (id, qtd) => `
   if (!card) throw new Error('Item não encontrado em nenhuma categoria do market');
   const nome = q('.mk-nome', card)?.title || id;
 
-  // quantidade (o jogo pode redesenhar o cartão, então busca de novo)
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
   const campo = q(sel.input, card);
   if (!campo) throw new Error('Campo de quantidade não encontrado');
@@ -101,7 +95,6 @@ const scriptPreparar = (id, qtd) => `
   const valor = Number(q(sel.input, card)?.value);
   if (valor !== qtd) throw new Error('O jogo não aceitou a quantidade (campo ficou em ' + valor + ')');
 
-  // custo mostrado no botão de comprar (é o total)
   const botao = q(sel.botaoComprar, card);
   if (!botao) throw new Error('Botão de comprar não encontrado');
   const custo = q('.mk-moeda', botao)?.textContent.trim() ?? '';
@@ -109,7 +102,6 @@ const scriptPreparar = (id, qtd) => `
 })()
 `;
 
-// Passo 2 da compra: clica em comprar (confere de novo a quantidade) e fecha o market
 const scriptClicar = (id, qtd) => `
 (async () => {
   ${HELPERS}

@@ -1,5 +1,4 @@
 
-// Bolinha: verde = ligado, vermelho = desligado
 export default function StatusDot({ ligado }) {
   return (
     <span

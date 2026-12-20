@@ -5,13 +5,12 @@ import {
 import StreamRecompensas from '../../StreamRecompensas/StreamRecompensas';
 import '../StreamPontos.css';
 
-const INTERVALO_MS = 60000;   // reconsulta os saldos enquanto o painel está aberto
+const INTERVALO_MS = 60000;
 
 const ROTULO_ESTADO = {
   parado: 'Miner parado', iniciando: 'Miner iniciando…', login: 'Aguardando login', rodando: 'Miner rodando', erro: 'Miner com erro',
 };
 
-// Faz o "há X min" se atualizar sozinho.
 function useAgora(ms = 30000) {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => {
@@ -31,10 +30,6 @@ function tempoRelativo(t, agora) {
   return `há ${Math.floor(s / 86400)} d`;
 }
 
-// Os streamers vêm da lista de canais parceiros (estado.kick.oficiais do jogo).
-// Os saldos vêm de uma requisição à Kick com o token da conta (kickStore.buscarPontosKick):
-// consulta ao abrir e a cada 60 s, e funciona mesmo com o miner parado.
-// Parceiro sem saldo lido ainda aparece com "—"; saldos de canais que não são mais parceiros não são mostrados.
 export default function KickPontosPanel({ slot, nome, onClose }) {
   const saldos = useKickSaldos(slot);
   const est = useKickEstado(slot);
@@ -42,9 +37,9 @@ export default function KickPontosPanel({ slot, nome, onClose }) {
   const parc = useKickParceiros();
   const st = useKickPontosStatus(slot);
   const agora = useAgora();
-  const [aberto, setAberto] = useState(null);   // slug do streamer cuja aba de recompensas está aberta
+  const [aberto, setAberto] = useState(null);
 
-  const token = kick.useTemToken(slot);   // o token fica no cofre do app; aqui só se sabe se existe
+  const token = kick.useTemToken(slot);
   const qtdParceiros = parc.lista.length;
 
   useEffect(() => {
@@ -56,7 +51,7 @@ export default function KickPontosPanel({ slot, nome, onClose }) {
 
   const nomeDe = Object.fromEntries(parc.lista.map((p) => [p.slug, p.nome]));
   const off = new Set(cfg.desativados || []);
-  const comSaldo = ordenarCanais(saldos).filter(([canal]) => canal.toLowerCase() in nomeDe);   // maior saldo primeiro
+  const comSaldo = ordenarCanais(saldos).filter(([canal]) => canal.toLowerCase() in nomeDe);
   const lidos = new Set(comSaldo.map(([canal]) => canal.toLowerCase()));
   const semSaldo = parc.lista
     .filter((p) => !lidos.has(p.slug))

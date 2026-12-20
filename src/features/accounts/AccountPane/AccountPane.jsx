@@ -28,7 +28,7 @@ export default function AccountPane({ account, hidden, economia, leve, focused, 
 
   return (
     <section className={`pane ${hidden ? 'pane--hidden' : ''} ${focused ? 'pane--focused' : ''}`} aria-hidden={hidden}>
-      <ErrorBoundary compacto> {/* Para não quebrar o app quando estiver algo errado */}
+      <ErrorBoundary compacto> 
         <PaneControls
           account={account}
           focused={focused}

@@ -8,7 +8,6 @@ import './HelpMenu.css';
 // Aumente se os ícones começarem a ser cortados; diminua para o menu aparecer só em telas bem estreitas.
 const INLINE_MIN_PX = 600;
 
-// Largura da barra de controles desta tela (cada tela tem a sua: depende do layout e de quantas telas há)
 function useLarguraDaBarra(ref) {
   const [largura, setLargura] = useState(0);
   useLayoutEffect(() => {
@@ -38,7 +37,7 @@ export default function HelpMenu({ actions }) {
 
   const executar = (a) => {
     a.onClick();
-    if (a.fechaMenu) fechar();   // ações que abrem outro painel fecham o menu para não sobrepor
+    if (a.fechaMenu) fechar();
   };
 
   return (

@@ -1,6 +1,5 @@
 import { SEL } from './config';
 
-// Código que roda DENTRO da página do jogo
 const BASE = `
   const sel = ${JSON.stringify(SEL)};
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,7 +12,6 @@ const BASE = `
   const visivel = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 `;
 
-// Leva o jogo até a página de anúncio do tipo escolhido (item, pokemon ou diamante)
 export const scriptAbrirAnuncio = (tipo) => `
 (async () => {
   ${BASE}
@@ -23,7 +21,6 @@ export const scriptAbrirAnuncio = (tipo) => `
 
   let opcao = achaOpcao();
   if (!opcao) {
-    // 1. abre o market RMT (se o "+ Anunciar" ainda não estiver na tela)
     let anunciar = achaAnunciar();
     if (!anunciar) {
       const abrir = q(sel.abrirRmt);
@@ -32,12 +29,10 @@ export const scriptAbrirAnuncio = (tipo) => `
       anunciar = await esperar(achaAnunciar);
       if (!anunciar) throw new Error('O market RMT não abriu');
     }
-    // 2. + Anunciar
     anunciar.click();
     opcao = await esperar(achaOpcao);
     if (!opcao) throw new Error('A tela de escolha do anúncio não abriu');
   }
-  // 3. Um item / Um pokemon / Diamantes
   opcao.click();
   return true;
 })()

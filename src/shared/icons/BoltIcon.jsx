@@ -1,4 +1,3 @@
-// Raiozinho do modo economia (usa a cor do texto, igual aos outros ícones da barra)
 export function BoltIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">

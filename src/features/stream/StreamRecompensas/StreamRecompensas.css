@@ -1,4 +1,3 @@
-/* Aba de recompensas: renderizada dentro do .streampontos (mesmo encaixe do painel de pontos). */
 .streamrec__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
 .streamrec__voltar, .streamrec__close { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
 .streamrec__voltar:hover, .streamrec__close:hover { color: var(--text); }

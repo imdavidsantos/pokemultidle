@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import './StreamRecompensas.css';
 
-// Aba de um streamer: lista as recompensas (pedidas à plataforma com o token) e deixa resgatar com os pontos da conta.
-// `plataforma` é o store da plataforma (adapters/kick.js ou adapters/twitch.js).
 export default function StreamRecompensas({ plataforma, slot, slug, nome, pontos, onVoltar, onClose }) {
   const { nome: nomePlataforma, useRecompensas, useResgate, buscarRecompensas, resgatar: resgatarNaPlataforma } = plataforma;
   const rec = useRecompensas(slot, slug);
   const res = useResgate(slot);
-  const [textos, setTextos] = useState({});   // id da recompensa -> texto digitado
+  const [textos, setTextos] = useState({});
 
   useEffect(() => { buscarRecompensas(slot, slug); }, [buscarRecompensas, slot, slug]);
 

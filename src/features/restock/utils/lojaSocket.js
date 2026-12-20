@@ -8,8 +8,6 @@ import { comprarLojaSocket } from '../../sniper/sniperStore';
 // e vale também para os itens que você ainda não capturou (ex.: Beast Ball = b5).
 // CONFIRA cada item novo comprando 1 unidade antes de ligar o auto.
 
-// Só para item que NÃO segue esse padrão (ou que você queira forçar), pelo nome:
-//   { casa: /^nome do item$/i, kind: 'item', id: 123 }
 export const EXCECOES = [];
 
 export function alvoDaCompra(itemId, nome) {
@@ -20,8 +18,6 @@ export function alvoDaCompra(itemId, nome) {
   return { kind: m[1] === 'b' ? 'ball' : 'item', id: Number(m[2]) };
 }
 
-// Cria o `onBuy` do RestockPanel. Item sem alvo conhecido usa o `onBuyAntigo` (cliques na tela), se houver.
-//   const onBuy = criarOnBuy(slot, onBuyAntigo);   // onBuyAntigo é opcional
 export const criarOnBuy = (slot, onBuyAntigo) => async (itemId, qtd, opcoes = {}) => {
   const alvo = alvoDaCompra(itemId, opcoes.item && opcoes.item.nome);
   if (!alvo) {
@@ -30,7 +26,6 @@ export const criarOnBuy = (slot, onBuyAntigo) => async (itemId, qtd, opcoes = {}
   }
   const r = await comprarLojaSocket(slot, { kind: alvo.kind, id: alvo.id, qty: qtd });
   if (r && r.semResposta) {
-    // a compra saiu, mas o jogo não mandou uma resposta reconhecida; estes são os pacotes que chegaram
     console.info(`[loja] ${itemId} x${qtd}: sem resposta reconhecida. Pacotes vistos:`, r.vistos);
   }
   return true;

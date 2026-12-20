@@ -13,8 +13,6 @@ const ESTILO_ATIVO = {
   background: 'rgba(245, 184, 0, 0.12)',
 };
 
-// Botão de alternar (liga/desliga) para o canto superior direito do título da regra.
-// Ligado: compra sem limite de quantidade até você clicar de novo para parar.
 export default function BotaoInfinito({ ativo, onChange }) {
   return (
     <button

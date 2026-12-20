@@ -1,8 +1,6 @@
 import { lerFicha } from './lerFicha.js';
 import { BONUS_POT, norm, PODER_MAX_GOLPE, RARIDADES_LENDARIAS } from './pokeInfo.js';
 
-
-// Fórmula do jogo (serve para conferir a ficha).
 export function calcularStat(esp, chave, { nivel, q, pot, shiny, refino, iv, lendario }) {
   const baseKey = { hp: 'baseHp', atk: 'baseAtk', def: 'baseDef', spAtk: 'baseSpAtk', spDef: 'baseSpDef', speed: 'baseSpeed' }[chave];
   const expoente = chave === 'hp' || chave === 'speed' ? 0.95 : 0.8;
@@ -10,7 +8,6 @@ export function calcularStat(esp, chave, { nivel, q, pot, shiny, refino, iv, len
     * (1 + BONUS_POT[pot - 1]) * (shiny ? 3 : 1) * (lendario ? 4 : 1);
 }
 
-// Papel: soma o poder dos golpes por categoria; empate -> decide pelos stats base.
 function detectarPapel(esp) {
   const soma = (cat) => (esp.attacks ?? [])
     .filter((a) => a.category === cat && a.power < PODER_MAX_GOLPE)
@@ -21,7 +18,6 @@ function detectarPapel(esp) {
   return especial > fisico ? 'especial' : 'físico';
 }
 
-// avaliação da ficha do pokemon
 export function avaliarFicha(texto, pokedex) {
   const ficha = lerFicha(texto);
   if (ficha.erros.length) return { erros: ficha.erros };
@@ -41,7 +37,6 @@ export function avaliarFicha(texto, pokedex) {
   const checks = [];
   const ck = (status, titulo, texto) => checks.push({ status, titulo, texto });
 
-  // Nota: usa a REAL da ficha. Lendário não tem nota, então pula o check.
   if (ficha.nota != null) {
     ck(ficha.nota >= limNota ? 'ok' : ficha.nota >= limNota - 0.5 ? 'warn' : 'no', 'Nota',
       `${ficha.nota.toFixed(1)} (referência ${limNota}+${aindaEvolui ? ', ainda evolui, dá pra relevar' : ''})`);
@@ -68,7 +63,6 @@ export function avaliarFicha(texto, pokedex) {
   if (ivChaveMin < 14) dicas.push(`falta IV nos stats, ${papel}`);
   if (pot < 4) dicas.push('potência baixa, P4+ multiplicaria todos os stats e ficaria bom');
 
-  // Confere a pokedex contra a ficha: se divergir, a pokedex está desatualizada (ou lendário/forma errada).
   const avisos = [...ficha.avisos];
   for (const k of Object.keys(ficha.stats)) {
     const calc = calcularStat(esp, k, { nivel: ficha.nivel, q, pot, shiny, refino: ficha.refino, iv: ivs[k], lendario });

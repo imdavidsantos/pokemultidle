@@ -1,6 +1,5 @@
 import { SEL } from './config';
 
-// Código que roda DENTRO da página do jogo
 const BASE = `
   const sel = ${JSON.stringify(SEL)};
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,7 +15,6 @@ const BASE = `
 
   const abaDepot = () => [...document.querySelectorAll(sel.abas)].find((b) => norm(b.textContent).startsWith('depot'));
 
-  // Garante que a aba Depot está aberta (clica nela se não estiver)
   const irParaDepot = async () => {
     const aba = abaDepot();
     if (!aba) throw new Error('Aba Depot não encontrada');
@@ -26,7 +24,6 @@ const BASE = `
     }
   };
 
-  // Acha o painel "vender tudo" visível: quantos pokémon há e o botão
   const lerInfo = () => {
     const caixa = [...document.querySelectorAll(sel.venderTudo)].find(visivel);
     if (!caixa) return null;
@@ -37,7 +34,6 @@ const BASE = `
   };
 `;
 
-// Abre a aba Depot (se preciso) e clica em "Vender todo o Depot". O jogo pede a confirmação.
 export const SCRIPT_VENDER = `
 (async () => {
   ${BASE}

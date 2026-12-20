@@ -1,15 +1,10 @@
 import { useEffect } from 'react';
 
-const ESPERA_INICIAL_MS = 8000;   // deixa os jogos carregarem antes de subir os miners
-const INTERVALO_MS = 2500;        // espaço entre uma conta e outra
+const ESPERA_INICIAL_MS = 8000;
+const INTERVALO_MS = 2500;
 
-// Cria o hook que retoma o miner de uma plataforma (Twitch, Kick) ao abrir o app.
-// `loja` é o objeto devolvido por createStreamStore.
-// Também liga a verificação dos canais parceiros (a cada hora confere se passou 24 h sem confirmação).
-// Use uma vez em um componente que fica sempre montado (ex.: App.jsx), com a lista de contas abertas.
-// Retoma só as contas que estavam ligadas quando o app foi fechado (se a opção estiver ligada).
 export function createStreamAutoStart(loja) {
-  let jaIniciou = false;   // uma vez por abertura da tela
+  let jaIniciou = false;
 
   return function useStreamAutoStart(accounts) {
     const chave = accounts.map((a) => a.slot).join(',');

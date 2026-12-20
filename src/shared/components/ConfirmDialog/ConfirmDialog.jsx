@@ -8,7 +8,6 @@ export default function ConfirmDialog({
 }) {
   const cancelRef = useRef(null);
 
-  // o foco começa no Cancelar, para um Enter sem querer não confirmar
   useEffect(() => { cancelRef.current?.focus(); }, []);
 
   return (
@@ -19,7 +18,7 @@ export default function ConfirmDialog({
       aria-label={titulo}
       onMouseDown={(e) => { if (e.target === e.currentTarget && !ocupado) onCancel(); }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') { e.stopPropagation(); if (!ocupado) onCancel(); }   // não sai do modo foco junto
+        if (e.key === 'Escape') { e.stopPropagation(); if (!ocupado) onCancel(); }
       }}
     >
       <div className="confirm__card">

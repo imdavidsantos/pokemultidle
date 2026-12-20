@@ -6,7 +6,6 @@
   overflow: hidden;
 }
 
-/* Tela virtual de PC, reduzida/ampliada com transform para caber no painel */
 .gameview__screen {
   position: absolute;
   top: 0;
@@ -15,12 +14,11 @@
 }
 
 .gameview__webview {
-  display: inline-flex; /* webview precisa de display flex/inline-flex para dimensionar corretamente */
+  display: inline-flex;
   width: 100%;
   height: 100%;
 }
 
-/* Aviso quando a conta está desligada ou resetando (fora da tela virtual, sem escala) */
 .gameview__off {
   position: absolute;
   inset: 0;

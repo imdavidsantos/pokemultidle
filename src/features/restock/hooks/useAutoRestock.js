@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clampQtd, pausa } from '../utils/loja';
 
-// Reabastecimento automático: de tempos em tempos lê o estoque (via `carregar` do useRestock)
-// e, se o item escolhido estiver abaixo do limite, compra sozinho com o mesmo `onBuy` do botão "Comprar".
-// Roda em SEGUNDO PLANO: este hook é usado no PaneControls (sempre montado, um por conta), não no painel.
-
 const CHAVE = 'pokemultidle-restock-auto-v1';
-const RESTAURAR_LIGADO = true;    // true: lembra o que estava ligado ao fechar/reabrir o painel
-export const INTERVALO_LISTA = 30 * 60 * 1000;   // 30 min: a cada quanto tempo relê o estoque (e verifica) enquanto algum grupo está ligado
-const ESPERA_COMPRA = 20000;      // intervalo mínimo entre duas compras do mesmo grupo
-const ESPERA_APOS_PRONTO = 5000;  // depois que o jogo conecta, espera a tela montar antes de ler o estoque
-const RETRY_MS = 60 * 1000;       // leitura falhou/veio vazia: tenta de novo em 1 min (não espera os 30 min)
+const RESTAURAR_LIGADO = true;
+export const INTERVALO_LISTA = 30 * 60 * 1000;
+const ESPERA_COMPRA = 20000;
+const ESPERA_APOS_PRONTO = 5000;
+const RETRY_MS = 60 * 1000;
 export const MAX_LIMITE = 1000000;
 
-// Como cada grupo é reconhecido (pelo NOME do item). Ajuste os padrões aqui se precisar.
 export const GRUPOS = [
   { id: 'pokebola', titulo: 'Pokébola', casa: /ball/i, limite: 3000, compra: 3000 },
   { id: 'revive', titulo: 'Revive', casa: /revive/i, limite: 200, compra: 200 },
@@ -42,7 +37,6 @@ function lerConfig(chave) {
 // (itens vindos do inventário do jogo trazem `compravel`; Revive/Potion compram mesmo sem preço conhecido)
 export const temPreco = (item) => (item.compravel !== undefined ? item.compravel : item.preco != null && Number(item.preco) > 0);
 
-// O auto só mexe em item comprado com ouro.
 const MOEDAS_OURO = ['ouro', 'gold', 'coin', 'coins'];
 const compraComOuro = (item) => temPreco(item) && MOEDAS_OURO.includes(String(item.moeda || 'ouro').toLowerCase());
 
@@ -50,8 +44,6 @@ const candidatos = (grupo, itens) => (itens || []).filter(
   (i) => (i.grupo === grupo.id || grupo.casa.test(String(i.nome || ''))) && compraComOuro(i),
 );
 
-// Escolha manual -> usa ela. Automático -> o item cujo estoque mais caiu desde que o painel abriu
-// (é o que você está gastando); sem queda ainda, o de maior estoque.
 function resolver(grupo, cfgGrupo, itens, quedas) {
   const cands = candidatos(grupo, itens);
   if (!cands.length) return null;
@@ -61,24 +53,23 @@ function resolver(grupo, cfgGrupo, itens, quedas) {
 
 export default function useAutoRestock({ itens, erro, carregar, onBuy, chave = 'default', pronto = true }) {
   const [cfg, setCfg] = useState(() => lerConfig(chave));
-  const [estados, setEstados] = useState({});   // { [grupo]: { situacao, msg } }
-  const [quedas, setQuedas] = useState({});     // { [itemId]: unidades gastas desde que abriu }
+  const [estados, setEstados] = useState({});
+  const [quedas, setQuedas] = useState({});
 
   const cfgRef = useRef(cfg); cfgRef.current = cfg;
   const itensRef = useRef(itens); itensRef.current = itens;
   const carregarRef = useRef(carregar); carregarRef.current = carregar;
   const onBuyRef = useRef(onBuy); onBuyRef.current = onBuy;
-  const prontoRef = useRef(pronto); prontoRef.current = pronto;   // o jogo está conectado (logado)?
+  const prontoRef = useRef(pronto); prontoRef.current = pronto;
   const quedasRef = useRef({});
-  const ultimo = useRef({});          // última quantidade vista de cada item
-  const ultimaCompra = useRef({});    // grupo -> carimbo da última tentativa
-  const ocupado = useRef(false);      // só uma compra por vez
+  const ultimo = useRef({});
+  const ultimaCompra = useRef({});
+  const ocupado = useRef(false);
 
   useEffect(() => {
-    try { localStorage.setItem(`${CHAVE}:${chave}`, JSON.stringify(cfg)); } catch { /* sem espaço */ }
+    try { localStorage.setItem(`${CHAVE}:${chave}`, JSON.stringify(cfg)); } catch { }
   }, [cfg, chave]);
 
-  // acompanha o que está sendo gasto
   useEffect(() => {
     if (!itens) return;
     const q = { ...quedasRef.current };
@@ -94,9 +85,9 @@ export default function useAutoRestock({ itens, erro, carregar, onBuy, chave = '
   const marcar = (id, patch) => setEstados((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
 
   const avaliar = useCallback(async () => {
-    if (ocupado.current || !prontoRef.current) return;   // sem jogo conectado não compra
+    if (ocupado.current || !prontoRef.current) return;
     const lista = itensRef.current;
-    if (!lista || !lista.length) return;                 // leitura falhou/vazia: não conclui nada (o retry cuida)
+    if (!lista || !lista.length) return;
 
     for (const g of GRUPOS) {
       const c = cfgRef.current[g.id];
@@ -117,42 +108,37 @@ export default function useAutoRestock({ itens, erro, carregar, onBuy, chave = '
         const feito = await onBuyRef.current(alvo.id, qtd, { auto: true });
         if (feito === false) throw new Error('A compra foi recusada ou cancelada.');
         marcar(g.id, { situacao: 'ok', msg: `Comprou ${qtd.toLocaleString('pt-BR')} × ${alvo.nome}.` });
-        await pausa(1500);              // dá tempo do jogo mandar o inventário novo
-        await carregarRef.current();    // relê o estoque; isso dispara a próxima avaliação
+        await pausa(1500);
+        await carregarRef.current();
       } catch (err) {
         console.warn('Auto-reabastecimento falhou:', err);
-        // desliga só este grupo para não ficar tentando (e gastando) em loop
         setCfg((atual) => ({ ...atual, [g.id]: { ...atual[g.id], ativo: false } }));
         marcar(g.id, { situacao: 'erro', msg: `Parou: ${err?.message || 'erro desconhecido'}` });
       } finally {
         ocupado.current = false;
       }
-      return;   // uma compra por avaliação; a releitura chama de novo para o próximo grupo
+      return;
     }
   }, []);
 
-  // só reavalia quando chega estoque novo ou quando liga/desliga/troca o item (não a cada tecla digitada)
   const gatilho = GRUPOS.map((g) => `${cfg[g.id].ativo}:${cfg[g.id].itemId}`).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { avaliar(); }, [itens, gatilho]);
 
   const ligado = GRUPOS.some((g) => cfg[g.id].ativo);
 
-  // mantém o estoque atualizado enquanto algum grupo estiver ligado
   useEffect(() => {
     if (!ligado) return undefined;
     const t = setInterval(() => carregarRef.current(), INTERVALO_LISTA);
     return () => clearInterval(t);
   }, [ligado]);
 
-  // jogo conectou (ou reconectou depois de recarregar a tela): lê o estoque assim que ele estiver montado
   useEffect(() => {
     if (!ligado || !pronto) return undefined;
     const t = setTimeout(() => carregarRef.current(), ESPERA_APOS_PRONTO);
     return () => clearTimeout(t);
   }, [ligado, pronto]);
 
-  // leitura que falhou ou veio vazia: tenta de novo em 1 min, até dar certo
   useEffect(() => {
     if (!ligado || !pronto) return undefined;
     if (!erro && itens && itens.length) return undefined;

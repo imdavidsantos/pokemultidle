@@ -7,18 +7,15 @@ import { registrarIcones } from '../../sniper/sniperStore';
  * digitada em cada card e comprar. O RestockPanel só desenha o que vem daqui.
  */
 export default function useRestock({ onList, onBuy }) {
-  const [itens, setItens] = useState(null);   // null = carregando
+  const [itens, setItens] = useState(null);
   const [erro, setErro] = useState('');
-  const [qtds, setQtds] = useState({});       // { [id]: texto digitado }
-  const [status, setStatus] = useState({});   // { [id]: 'buying' | 'ok' | 'err' }
-  const [msgs, setMsgs] = useState({});       // { [id]: mensagem de erro }
+  const [qtds, setQtds] = useState({});
+  const [status, setStatus] = useState({});
+  const [msgs, setMsgs] = useState({});
 
-  // guarda a função mais recente sem recriar o `carregar` a cada render
   const onListRef = useRef(onList);
   onListRef.current = onList;
 
-  // Uma leitura por vez: se já tem uma em andamento (ex.: o automático e você abrindo o painel
-  // ao mesmo tempo), reaproveita a mesma em vez de rodar o script no jogo duas vezes.
   const lendo = useRef(null);
   const carregar = useCallback(() => {
     if (lendo.current) return lendo.current;
@@ -26,7 +23,7 @@ export default function useRestock({ onList, onBuy }) {
       try {
         setErro('');
         const lista = (await onListRef.current()) ?? [];
-        registrarIcones(lista);   // o sniper reaproveita os ícones reais lidos da tela
+        registrarIcones(lista);
         setItens(lista);
       } catch (err) {
         console.warn('Falha ao listar itens:', err);
@@ -39,9 +36,6 @@ export default function useRestock({ onList, onBuy }) {
     return lendo.current;
   }, []);
 
-  // A leitura inicial NÃO é mais feita aqui: este hook agora fica sempre montado (roda em segundo plano),
-  // e ler no start do app, antes do jogo carregar, só daria erro. Quem lê é o painel (ao abrir) e o automático.
-
   const marcar = (id, valor) => {
     setStatus((s) => ({ ...s, [id]: valor }));
     if (valor === 'ok' || valor === 'err') {
@@ -53,7 +47,6 @@ export default function useRestock({ onList, onBuy }) {
     setQtds((q) => ({ ...q, [id]: valor }));
   }, []);
 
-  // ao sair do campo, ajusta o número para dentro dos limites
   const normalizarQtd = (id) => {
     const v = qtds[id];
     if (v !== undefined && v !== '') setQtd(id, String(clampQtd(v)));
@@ -62,20 +55,20 @@ export default function useRestock({ onList, onBuy }) {
   const comprar = async (item) => {
     const qtd = clampQtd(qtds[item.id] || QTD_MIN);
     setQtd(item.id, String(qtd));
-    setMsgs((m) => ({ ...m, [item.id]: '' }));   // limpa o erro anterior
+    setMsgs((m) => ({ ...m, [item.id]: '' }));
     marcar(item.id, 'buying');
 
     try {
       const feito = await onBuy(item.id, qtd);
-      if (feito === false) { marcar(item.id, undefined); return; }   // cancelada na confirmação
+      if (feito === false) { marcar(item.id, undefined); return; }
       marcar(item.id, 'ok');
-      await pausa(400);   // dá tempo do jogo atualizar o inventário
-      await carregar();   // atualiza o "Tem"
+      await pausa(400);
+      await carregar();
     } catch (err) {
       console.warn('Falha ao comprar:', err);
       setMsgs((m) => ({ ...m, [item.id]: err?.message || 'Erro desconhecido' }));
       marcar(item.id, 'err');
-      if (err?.precoAtualizado) await carregar();   // mostra o preço novo
+      if (err?.precoAtualizado) await carregar();
     }
   };
 

@@ -1,7 +1,5 @@
 import React from 'react';
 
-// Mostra o erro na tela em vez de deixar a interface em branco.
-// `compacto` = faixa pequena (para a barra de controle); sem ele ocupa a tela toda.
 export default class ErrorBoundary extends React.Component {
   state = { erro: null, pilha: '' };
 

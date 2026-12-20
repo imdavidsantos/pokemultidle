@@ -1,9 +1,6 @@
 import React from 'react';
 import { formatarCpu, formatarMb, nivelUso, useRecargaAuto, useUsoConta } from '../../recargaAuto';
 
-// RAM e CPU do jogo desta conta, no espaço livre da barra de controles, encostado à esquerda (ocupa o lugar do espaçador).
-// Some sozinho quando falta espaço (container query no CSS: primeiro a CPU, depois tudo), quando a conta está
-// desligada (sem jogo, sem medição) ou quando o interruptor das Configurações está desligado.
 export default function UsoConta({ slot }) {
   const uso = useUsoConta(slot);
   const { mostrarUso, limiteMb } = useRecargaAuto();

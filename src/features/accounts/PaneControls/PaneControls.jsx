@@ -21,24 +21,22 @@ export default function PaneControls({
   onRemove, onReload, onCopySheet, onListItems, onBuyItem, onSellDepot,
   onToggleUltraJogo, onResetData,
 }) {
-  const [painel, setPainel] = useState(null);   // null | 'restock' | 'zoom' | 'config' | 'twitch' | 'kick'
+  const [painel, setPainel] = useState(null);
   const alternar = (nome) => setPainel((p) => (p === nome ? null : nome));
 
-  // Ligado por padrão; desligado quando account.enabled === false
   const ligado = account.enabled !== false;
-
 
   // O estoque e o reabastecimento automático ficam AQUI (sempre montado, uma vez por conta), e não dentro
   // do painel: assim o automático continua rodando em segundo plano com o painel fechado.
   const restock = useRestock({ onList: onListItems, onBuy: onBuyItem });
-  const jogoPronto = !!useSniperStatus(account.slot).socket;   // jogo conectado/logado
+  const jogoPronto = !!useSniperStatus(account.slot).socket;
   const auto = useAutoRestock({
     itens: restock.itens,
     erro: restock.erro,
     carregar: restock.carregar,
     onBuy: onBuyItem,
     chave: account.slot,
-    pronto: jogoPronto && ligado,   // desligado = automático também para
+    pronto: jogoPronto && ligado,
   });
   const helpActions = useHelpActions({
     onCopySheet,

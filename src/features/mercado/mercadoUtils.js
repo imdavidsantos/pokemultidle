@@ -1,5 +1,3 @@
-// Funções puras do painel RMT (formatação, categorias, busca).
-
 export const ORIGEM = 'https://pokeidle.io';
 
 export const urlIcone = (u) => {
@@ -10,7 +8,6 @@ export const urlIcone = (u) => {
 
 const num = (n, casas) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: casas });
 
-// Ouro abreviado como no jogo: 1,12B · 437M · 28,5M · 820K
 export function fmtOuro(n) {
   const v = Number(n);
   if (!(v > 0)) return '—';
@@ -26,7 +23,6 @@ export function fmtOuro(n) {
 export const fmtGemas = (n) => (Number(n) > 0 ? Number(n).toLocaleString('pt-BR') : '—');
 export const fmtPreco = (n, moeda) => (moeda === 'orb' ? fmtGemas(n) : Number(n) > 0 ? Number(n).toLocaleString('pt-BR') : '—');
 
-// ---- categorias (a chave vem do catálogo do jogo: casa, bicicleta, fragment…) ----
 const ORDEM = ['casa', 'bicicleta', 'fragment', 'stone', 'pedra', 'boss', 'ticket'];
 const PLURAL = { casa: 'Casas', bicicleta: 'Bicicletas', fragment: 'Fragmentos', stone: 'Pedras', pedra: 'Pedras', boss: 'Boss Tokens', ticket: 'Tickets' };
 const SINGULAR = { casa: 'Casa', bicicleta: 'Bicicleta', fragment: 'Fragmento', stone: 'Pedra', pedra: 'Pedra', boss: 'Ficha de boss', ticket: 'Ticket' };
@@ -43,8 +39,7 @@ export function categoriasDoCatalogo(catalogo) {
 
 export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-// Dados de uma linha só valem enquanto o painel está recebendo respostas novas (some sozinha se o estoque zerar)
-export const VALIDADE_MS = 35000;   // maior que o intervalo de leitura do painel RMT (10 s) + resposta lenta / pausa do "Devagar aí"
+export const VALIDADE_MS = 35000;
 export const vivo = (lin, agora) => (lin && agora - lin.em < VALIDADE_MS ? lin : null);
 
 export function textoIdade(em, agora) {
@@ -53,7 +48,6 @@ export function textoIdade(em, agora) {
   return s < 2 ? 'agora' : `há ${s}s`;
 }
 
-// "daqui a 3 min" para a data em que o anúncio pode ser comprado (compravelEm); vazio se já passou
 export function textoLiberacao(compravelEm, agora) {
   const ms = Number(compravelEm) - agora;
   if (!(ms > 0)) return '';
@@ -61,7 +55,6 @@ export function textoLiberacao(compravelEm, agora) {
   return min < 60 ? `libera em ${min} min` : `libera em ${Math.ceil(min / 60)} h`;
 }
 
-// ---- Pokémon ----
 export const TIPOS_POKEMON = ['NORMAL', 'FIRE', 'WATER', 'ELECTRIC', 'GRASS', 'ICE', 'FIGHTING', 'POISON', 'GROUND', 'FLYING', 'PSYCHIC', 'BUG', 'ROCK', 'GHOST', 'DRAGON', 'DARK', 'STEEL', 'FAIRY'];
 
 // Valores de `ordem` que o jogo envia (capturados do market do próprio jogo): 'caros' = maior preço, 'baratos' = menor preço.
@@ -90,7 +83,6 @@ export const CRITERIOS = [
   { id: 'ivSpd', rotulo: 'Maior IV SPD' },
 ];
 
-// Os anúncios chegam com os campos achatados (ficha.nome, ficha.level…). Acha o primeiro que bate com algum dos nomes (último trecho da chave).
 export function buscar(campos, nomes) {
   if (!campos) return undefined;
   for (const nome of nomes) {
@@ -101,7 +93,6 @@ export function buscar(campos, nomes) {
   return undefined;
 }
 
-// Campos que o painel já mostra de outro jeito (não repetir na lista de detalhes)
 const JA_MOSTRADOS = new Set(['id', 'vendedor', 'vendedorId', 'preco', 'moeda', 'qtd', 'tipo', 'estado', 'compravelEm', 'criadoEm', 'expiraEm', 'dias', 'comprador', 'favoritos', 'itemId', 'pokemonId', 'npc', 'speciesId', 'level', 'nivel', 'potencia', 'nota', 'shiny', 'isShiny']);
 export function detalhesPokemon(campos) {
   return Object.entries(campos || {})
@@ -109,7 +100,6 @@ export function detalhesPokemon(campos) {
     .slice(0, 24);
 }
 
-// Acha um campo pelo final do caminho (ex.: 'ivs.hp' casa com 'ficha.ivs.hp' mas não com 'stats.hp' nem 'maxHp')
 export function buscarSufixo(campos, sufixo) {
   if (!campos) return undefined;
   if (campos[sufixo] !== undefined) return campos[sufixo];
@@ -117,17 +107,13 @@ export function buscarSufixo(campos, sufixo) {
   return k !== undefined ? campos[k] : undefined;
 }
 
-// Escala da nota (0 a 10): uma barrinha por ponto, nas cores do jogo (cinza, vermelho, laranja, verdes, roxos, rosas)
 export const BANDAS_NOTA = ['#9a9aa6', '#d24b3f', '#ec8a2c', '#2f9d50', '#86e6a6', '#27e87c', '#c4a6ff', '#a866f2', '#f3aedc', '#f46ac9'];
 export const faixaNota = (nota) => Math.max(0, Math.min(9, Math.floor(Number(nota) || 0)));
 export const fmtDecimal = (n, casas = 3) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: casas });
 
-// Cores da potência (P1 a P5), como na tela "A potência deste Pokémon" do jogo
 export const COR_POTENCIA = { 1: '#c9a8b4', 2: '#6ccb6a', 3: '#1fa6f5', 4: '#bb63ff', 5: '#ffc425' };
 export const corPotencia = (p) => COR_POTENCIA[Math.max(1, Math.min(5, Math.round(Number(p) || 1)))];
 
-
-// ---- taxa do mercado (usada em "Meus anúncios" e no popup de edição) ----
 // Ouro sempre 15%; em gemas, Pokémon pagam por faixa do preço (13% até 500, 10% até 5.000, 7,5% acima) e itens 15%.
 // A comissão é calculada sobre o total do anúncio e arredondada para cima (valor inteiro).
 // Itens também vêm com "ficha" (nome, categoria…), então o que decide é o itemId; Pokémon têm espécie/nível.
@@ -142,13 +128,6 @@ export function taxaDoAnuncio(l, bruto, gema) {
   return { pct, taxa: Math.ceil(bruto * pct - 1e-9) };
 }
 
-
-// ---- preços de um item no mercado (usado em "Anunciar") ----
-// linhas: ofertas do item na moeda escolhida ({ preco por unidade, compravelEm }). Um anúncio com `compravelEm` no futuro ainda está em espera (ninguém compra).
-//   menor:         o preço mais barato do mercado (mesmo que ainda em espera)
-//   pisoLiberado:  o preço mais barato entre os anúncios que já podem ser comprados agora (null se nenhum está liberado)
-//   recomendado:   1 abaixo do pisoLiberado: é o preço que passa na frente de quem já pode ser comprado. Ex.: 7, 8 e 9 em espera e
-//                  10 liberado -> recomenda 9. Se nada está liberado, acompanha o mais barato.
 export function analisarPrecos(linhas, agora) {
   const v = (linhas || []).filter((l) => Number(l.preco) > 0);
   if (!v.length) return null;

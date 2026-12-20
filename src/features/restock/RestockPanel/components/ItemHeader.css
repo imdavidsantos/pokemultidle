@@ -14,7 +14,6 @@
   object-fit: contain;
 }
 
-/* ocupa o lugar do ícone quando a imagem não carrega */
 .restock__ico--vazio {
   display: inline-block;
   border-radius: 6px;
@@ -22,7 +21,6 @@
   opacity: 0.5;
 }
 
-/* nome ao lado do ícone: corta com "…" se for comprido */
 .restock__topo .restock__nome {
   min-width: 0;
   overflow: hidden;

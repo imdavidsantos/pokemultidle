@@ -5,10 +5,8 @@ import ItemPicker, { ItemStatus } from './ItemPicker';
 import ScanInfo from './ScanInfo';
 import BotaoInfinito from './BotaoInfinito';
 
-// Campos em grade: preenchem a largura e quebram de linha sozinhos.
 const GRADE = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 8, alignItems: 'start' };
 
-// Uma regra: "compre este item/pokémon até este preço, no máximo X unidades".
 export default function RuleRow({ regra, scan, ligado, onChange, onRemove }) {
   const infinito = !!regra.infinito;
   const limite = regra.maxQtd || 1;

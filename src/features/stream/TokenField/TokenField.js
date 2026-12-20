@@ -1,11 +1,5 @@
 import { createElement as h, useState } from 'react';
 
-// Campo do token de uma conta (Twitch/Kick).
-// O token digitado vai para o processo principal, que o guarda criptografado (safeStorage). Este campo NUNCA recebe
-// o valor de volta: só sabe se a conta TEM token (por isso não mostra o token salvo, só "salvo" + Trocar/Remover).
-// `loja` é o objeto devolvido por createStreamStore (adapters/twitch.js -> `twitch`, adapters/kick.js -> `kick`).
-// Escrito com createElement (sem JSX) para poder ser testado como JS puro.
-
 const LINHA = { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' };
 const INPUT = { flex: 1, minWidth: 0, boxSizing: 'border-box' };
 const AVISO = { color: '#f5b800' };
@@ -19,9 +13,9 @@ export default function TokenField({ loja, slot, placeholder = '', desabilitado 
   const [valor, setValor] = useState('');
   const [ver, setVer] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [msg, setMsg] = useState(null);   // { ok, texto }
+  const [msg, setMsg] = useState(null);
 
-  const semCofre = info.persistente === false;   // o sistema não tem cofre de senhas: o token fica só em memória
+  const semCofre = info.persistente === false;
   const editando = !tem || trocando;
   const travado = desabilitado || ocupado;
 

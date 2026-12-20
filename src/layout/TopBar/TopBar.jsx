@@ -59,7 +59,6 @@ export default function TopBar({
 }) {
   const layoutAtual = layout === 'colunas' ? 'colunas' : '2x2';
 
-  // Os mesmos painéis aparecem como botões (janela larga) ou dentro do menu burger (janela estreita)
   const paineis = [
     { id: 'hunt', nome: 'Hunt', aberto: huntOpen, onClick: onToggleHunt, titulo: 'Abrir o simulador de hunt' },
     { id: 'sniper', nome: 'Sniper', aberto: sniperOpen, onClick: onToggleSniper, titulo: 'Configurar a compra automática' },

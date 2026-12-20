@@ -1,7 +1,6 @@
 import React from 'react';
 import Icone from './Icone';
 
-// cantos se afastando: "tela cheia"
 export default function IconeExpandir(props) {
   return (
     <Icone {...props}>

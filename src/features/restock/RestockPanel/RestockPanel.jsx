@@ -4,14 +4,10 @@ import AutoRestock from './components/AutoRestock';
 import { temPreco } from '../hooks/useAutoRestock';
 import './RestockPanel.css';
 
-// O painel agora é só a TELA do estoque. A lógica (ler itens, comprar, automático) mora no
-// PaneControls, que fica sempre montado: por isso o automático roda com este painel fechado.
-//   restock = retorno do useRestock    auto = retorno do useAutoRestock
 export default function RestockPanel({ restock, auto, onClose }) {
   const { itens, erro, qtds, status, msgs, setQtd, normalizarQtd, comprar, carregar } = restock;
   const { grupos, atualizar } = auto;
 
-  // ao abrir o painel, atualiza o estoque que aparece na tela
   useEffect(() => { carregar(); }, [carregar]);
 
   return (

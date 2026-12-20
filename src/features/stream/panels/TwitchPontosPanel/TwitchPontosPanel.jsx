@@ -5,12 +5,10 @@ import {
 import StreamRecompensas from '../../StreamRecompensas/StreamRecompensas';
 import '../StreamPontos.css';
 
-const INTERVALO_MS = 60000;   // com token: reconsulta os saldos enquanto o painel está aberto
+const INTERVALO_MS = 60000;
 
-// Formatação local (não depende mais do utils/twitch/formatos.js).
-// "≈ 1.08k" quando o miner abreviou o saldo; senão o número exato em pt-BR.
 const textoPontos = (d) => (d.aprox ? `≈ ${d.texto}` : Number(d.pontos).toLocaleString('pt-BR'));
-const ordenarCanais = (saldos) => Object.entries(saldos).sort((a, b) => (b[1].pontos || 0) - (a[1].pontos || 0));   // maior saldo primeiro
+const ordenarCanais = (saldos) => Object.entries(saldos).sort((a, b) => (b[1].pontos || 0) - (a[1].pontos || 0));
 function tempoRelativo(t, agora) {
   const s = Math.max(0, Math.floor((agora - t) / 1000));
   if (s < 60) return 'agora';
@@ -23,7 +21,6 @@ const ROTULO_ESTADO = {
   parado: 'Miner parado', iniciando: 'Miner iniciando…', login: 'Aguardando login', rodando: 'Miner rodando', erro: 'Miner com erro',
 };
 
-// Faz o "há X min" se atualizar sozinho.
 function useAgora(ms = 30000) {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => {
@@ -33,11 +30,6 @@ function useAgora(ms = 30000) {
   return agora;
 }
 
-// Os streamers vem da lista de canais parceiros.
-// Os saldos vêm do log do miner (twitchStore): atualizam a cada ganho (~5 min) ou quando o canal fica online.
-// Se a conta tiver o token (opcional, painel Twitch), os saldos também são consultados na Twitch ao abrir e a cada 60 s,
-// mesmo com o miner parado, e o nome do streamer abre a aba de recompensas para resgatar.
-// Parceiro sem saldo lido ainda aparece com "—"; saldos de canais que não são mais parceiros não são mostrados.
 export default function TwitchPontosPanel({ slot, nome, onClose }) {
   const saldos = useTwitchSaldos(slot);
   const est = useTwitchEstado(slot);
@@ -45,9 +37,9 @@ export default function TwitchPontosPanel({ slot, nome, onClose }) {
   const parc = useTwitchParceiros();
   const st = useTwitchPontosStatus(slot);
   const agora = useAgora();
-  const [aberto, setAberto] = useState(null);   // login do streamer cuja aba de recompensas está aberta
+  const [aberto, setAberto] = useState(null);
 
-  const token = twitch.useTemToken(slot);   // o token fica no cofre do app; aqui só se sabe se existe
+  const token = twitch.useTemToken(slot);
   const qtdParceiros = parc.lista.length;
 
   useEffect(() => {
@@ -59,7 +51,7 @@ export default function TwitchPontosPanel({ slot, nome, onClose }) {
 
   const nomeDe = Object.fromEntries(parc.lista.map((p) => [p.slug, p.nome]));
   const off = new Set(cfg.desativados || []);
-  const comSaldo = ordenarCanais(saldos).filter(([canal]) => canal.toLowerCase() in nomeDe);   // maior saldo primeiro
+  const comSaldo = ordenarCanais(saldos).filter(([canal]) => canal.toLowerCase() in nomeDe);
   const lidos = new Set(comSaldo.map(([canal]) => canal.toLowerCase()));
   const semSaldo = parc.lista
     .filter((p) => !lidos.has(p.slug))

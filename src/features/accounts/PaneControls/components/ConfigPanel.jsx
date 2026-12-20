@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 
-// Popover de configuração: liga/desliga a conta e reseta os dados do webview (com confirmação em 2 cliques)
 export default function ConfigPanel({ onReset, onClose, slot, ligado, onTogglePower }) {
   const [confirmando, setConfirmando] = useState(false);
   const conta = 'Conta ' + slot;

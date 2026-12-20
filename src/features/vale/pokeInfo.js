@@ -1,6 +1,6 @@
-const BONUS_POT = [0, 0.05, 0.10, 0.25, 1];          // P1..P5 => ×1, ×1.05, ×1.1, ×1.25, ×2
-const RARIDADES_LENDARIAS = new Set(['LEGENDARY', 'MYTHIC']); // confira os valores reais do seu JSON
-const PODER_MAX_GOLPE = 500;                          // ignora golpes "600" (Petal Bloom etc.) ao detectar o papel
+const BONUS_POT = [0, 0.05, 0.10, 0.25, 1];
+const RARIDADES_LENDARIAS = new Set(['LEGENDARY', 'MYTHIC']);
+const PODER_MAX_GOLPE = 500;
 
 const ICONE = { ok: '✅', warn: '⚠️', no: '❌' };
 

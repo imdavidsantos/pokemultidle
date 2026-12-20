@@ -9,12 +9,12 @@ import { INTERVALO_USO_MS, INTERVALO_USO_ULTRA_MS, lerEcoUltra, lerRecargaAuto, 
 // Cuidados: espera a conta ficar sem compra/anúncio em andamento (no máximo 5 min), nunca recarrega duas
 // contas juntas (1 a cada 90 s no app todo) e não repete por memória antes de 15 min depois de carregar.
 
-const TICK_MS = INTERVALO_USO_MS;   // também alimenta o indicador de RAM/CPU de cada conta (no modo ultra economia, só a cada 1 min: ver tick)
+const TICK_MS = INTERVALO_USO_MS;
 const ESPERA_OCIOSO_MS = 5 * 60 * 1000;
 const ENTRE_RECARGAS_MS = 90 * 1000;
 const MIN_POR_MEMORIA_MS = 15 * 60 * 1000;
 
-let ultimaRecargaEm = 0;   // do app inteiro: escalona as contas
+let ultimaRecargaEm = 0;
 
 export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) {
   useEffect(() => {
@@ -24,26 +24,26 @@ export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) 
     let cancelado = false;
     let rodando = false;
     let carregadoEm = Date.now();
-    let ultimoTickEm = 0;   // para espaçar as medições (1 min) no modo ultra economia
-    let devidoDesde = 0;   // desde quando a recarga está "vencida" mas esperando a conta ficar livre
+    let ultimoTickEm = 0;
+    let devidoDesde = 0;
 
     const onCarregou = () => { carregadoEm = Date.now(); devidoDesde = 0; };
     wv.addEventListener('dom-ready', onCarregou);
 
     const tick = async () => {
       if (rodando || cancelado) return;
-      if (lerEcoUltra() && Date.now() - ultimoTickEm < INTERVALO_USO_ULTRA_MS) return;   // ultra economia: 1 medição por minuto
+      if (lerEcoUltra() && Date.now() - ultimoTickEm < INTERVALO_USO_ULTRA_MS) return;
       ultimoTickEm = Date.now();
       rodando = true;
       try {
         let id;
-        try { id = wv.getWebContentsId(); } catch { return; }   // o jogo ainda não carregou
+        try { id = wv.getWebContentsId(); } catch { return; }
 
         let mb = null;
         try {
           const r = await window.pokemultidle?.memoriaWebview?.(id);
-          if (r?.ok) { mb = r.mb; publicarUso(slot, mb, Number.isFinite(r.cpu) ? r.cpu : null); }   // cpu null = o processo principal não mandou (app aberto com versão antiga)
-        } catch { /* sem a medição: só vale o tempo */ }
+          if (r?.ok) { mb = r.mb; publicarUso(slot, mb, Number.isFinite(r.cpu) ? r.cpu : null); }
+        } catch { }
         if (cancelado) return;
 
         const cfg = lerRecargaAuto();
@@ -57,8 +57,8 @@ export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) 
 
         if (!devidoDesde) devidoDesde = agora;
         const ocupada = temPedidoPendente(slot) || temLojaPendente(slot);
-        if (ocupada && agora - devidoDesde < ESPERA_OCIOSO_MS) return;   // espera a compra/anúncio terminar
-        if (agora - ultimaRecargaEm < ENTRE_RECARGAS_MS) return;         // outra conta acabou de recarregar
+        if (ocupada && agora - devidoDesde < ESPERA_OCIOSO_MS) return;
+        if (agora - ultimaRecargaEm < ENTRE_RECARGAS_MS) return;
 
         ultimaRecargaEm = agora;
         carregadoEm = agora;

@@ -1,7 +1,7 @@
 import React from 'react';
 import './ResumoFarm.css';
 
-const RECENTE_MS = 10 * 60 * 1000;   // sem `ativos` (Twitch): ganho/visto nos últimos 10 min = "farmando agora"
+const RECENTE_MS = 10 * 60 * 1000;
 
 const num = (n) => Number(n).toLocaleString('pt-BR');
 
@@ -14,17 +14,12 @@ const ha = (t) => {
   return h < 48 ? `${h} h` : `${Math.round(h / 24)} d`;
 };
 
-// "≈ 1.08k" quando o miner abreviou o saldo; senão o número exato em pt-BR.
 const textoSaldo = (d) => {
   if (d.aprox && d.texto) return `≈ ${d.texto}`;
   const n = Number(d.pontos);
   return Number.isFinite(n) ? num(n) : (d.texto ?? '—');
 };
 
-// Fechado por padrão (igual ao "Registro"). Lista só os canais cujos pontos aumentaram (ganho > 0).
-// Verde (cor) = sendo farmado agora. Se vier `ativos` (lista de canais que o miner assiste neste momento, como na Kick),
-// só esses ficam destacados; sem `ativos` (Twitch), vale a regra dos últimos 10 min.
-// O total ganho fica no resumo, visível mesmo com a lista fechada.
 export default function ResumoFarm({ saldos, cor = '#53fc18', ativos }) {
   const agora = Date.now();
   const quando = (d) => d.tGanho || d.t || 0;
@@ -34,7 +29,7 @@ export default function ResumoFarm({ saldos, cor = '#53fc18', ativos }) {
   const lista = Object.entries(saldos || {})
     .filter(([, d]) => d.ganho > 0)
     .map(([canal, d]) => [canal, d, estaFarmando(canal, d)])
-    .sort((a, b) => (b[2] - a[2]) || (quando(b[1]) - quando(a[1])));   // quem está farmando primeiro
+    .sort((a, b) => (b[2] - a[2]) || (quando(b[1]) - quando(a[1])));
   const total = lista.reduce((soma, [, d]) => soma + (d.ganho || 0), 0);
   const nAtivos = lista.filter(([, , f]) => f).length;
   const nParados = lista.length - nAtivos;

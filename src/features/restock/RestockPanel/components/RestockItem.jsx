@@ -9,7 +9,6 @@ const rotuloBotao = (status) => {
   return 'Comprar';
 };
 
-// só dígitos, sem decimais nem negativos, e nunca acima do máximo
 const limitarQtd = (texto) => {
   const digitos = String(texto).replace(/\D/g, '');
   if (digitos === '') return '';

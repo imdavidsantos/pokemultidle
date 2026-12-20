@@ -4,7 +4,6 @@ import { BANDAS_NOTA, faixaNota, fmtDecimal } from '../mercadoUtils';
 
 export const IVS = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spAtk', 'SpA'], ['spDef', 'SpD'], ['speed', 'SPD']];
 
-// Nota de 0 a 10 em 10 barrinhas (uma por ponto): as já alcançadas acesas, a atual preenchida até a fração
 export function Nota({ nota }) {
   const n = Math.max(0, Math.min(10, Number(nota) || 0));
   const faixa = faixaNota(n);
@@ -21,12 +20,10 @@ export function Nota({ nota }) {
   );
 }
 
-// Stats do Pokémon na evolução final (mesmo nível, qualidade, potência e IVs)
 function GradeStats({ stats, total }) {
   return (
     <div className={total ? 'merc__evo-grade merc__evo-grade--total' : 'merc__evo-grade'}>
       {stats.map((s) => {
-        // no "Stats total": passar o mouse mostra o stat na evolução final e nas megas
         const formas = total ? [...(s.evo ? [{ ...s.evo, extra: false }] : []), ...(s.megas || []).map((m) => ({ ...m, extra: true }))] : [];
         return (
           <div key={s.chave} className={formas.length ? 'merc__evo-stat merc__evo-stat--hov' : 'merc__evo-stat'} tabIndex={formas.length ? 0 : undefined}>
@@ -87,7 +84,6 @@ function EvoFinal({ f }) {
 const CORTES_QUALIDADE = [1.1, 1.3, 1.5, 1.7];
 const CORTES_IV = [99, 135, 164, 180];
 const faixaPorCortes = (valor, cortes) => cortes.filter((c) => valor >= c).length;
-// potência: P1 cinza, P2 verde, P3 azul, P4 roxo, P5 dourado
 const faixaPotencia = (p) => Math.max(0, Math.min(4, Math.round(Number(p)) - 1));
 
 function CaixaStat({ rotulo, faixa, children }) {
@@ -99,8 +95,6 @@ function CaixaStat({ rotulo, faixa, children }) {
   );
 }
 
-// Ficha do Pokémon no popup do anúncio: nível, nota, tipos, caixas (potência, qualidade, IV somado) e IVs.
-// f = { nivel, pot, nota, ivs: [[rotulo, valor]], ivTotal, quality, tipos: [] }
 export default function FichaPokemon({ f }) {
   if (!f) return null;
   return (

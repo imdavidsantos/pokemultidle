@@ -1,4 +1,3 @@
-/* Tela "Comprar em quantidade" (RMT): mesma estrutura da tela do jogo, nas cores do app */
 .cq { width: min(460px, calc(100vw - 24px)); gap: 10px; }
 .cq__topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 

@@ -1,8 +1,6 @@
 import { CHAVE_PRECOS } from './config';
 import { lerJson, gravarJson, removerChave } from '../../../shared/storage';
 
-// Preços unitários guardados para sempre, no formato:
-// { precos: { [id]: { unit, moeda } }, tentados: [ids já procurados no market] }
 let precosMem = null;
 
 const lerCachePrecos = () => {

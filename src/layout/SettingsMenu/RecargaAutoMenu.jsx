@@ -14,8 +14,6 @@ function Interruptor({ marcado, onChange, rotulo }) {
   );
 }
 
-// Seção "Recarga automática" do menu de configurações: liga/desliga, intervalo, limite de memória
-// e o consumo de cada conta agora (a barra mostra quanto falta para o limite).
 export default function RecargaAutoMenu() {
   const cfg = useRecargaAuto();
   const uso = useUsoContas();

@@ -3,15 +3,11 @@ import { ITENS_MERCADO } from './itensMercado';
 import { createStore } from '../../shared/createStore';
 import { migrarDados } from '../../shared/storage';
 
-// Guarda a config do sniper POR CONTA (slot), os logs e o status ao vivo.
-
-// Modo dev para simulação
 export const DEV = false;
 
 // "Quantidade infinita": um número enorme (Infinity vira null no JSON, então não serve).
 // Assim o limite `comprados >= maxQtd` nunca é atingido, sem mexer na lógica de compra.
 export const INFINITO = 1e9;
-// true: lembra quais contas estavam LIGADAS ao fechar o app e as religa ao abrir. false: toda abertura começa desligada.
 export const RESTAURAR_SNIPER_ATIVO = true;
 
 const CHAVE = 'pokemultidle-sniper-v1';
@@ -19,17 +15,15 @@ const CHAVE = 'pokemultidle-sniper-v1';
 // (versão antiga -> nova). O que foi salvo antes do versionamento (sem `v`, só { contas }) conta como versão 0.
 const VERSAO = 1;
 const MIGRACOES = {
-  0: (dados) => dados,   // 0 -> 1: só ganhou o envelope { v, dados }; o conteúdo é o mesmo
+  0: (dados) => dados,
 };
 const MAX_LOGS = 60;
 
-// Status que são só ruído interno do sniper: nem entram no registro
-// (assim também não ocupam as 60 vagas e empurram eventos úteis para fora).
 const LOGS_IGNORADOS = new Set(['REFORCO', 'DISPARADO']);
 
 export const configPadrao = () => ({
   enabled: false,
-  dryRun: DEV,                       // simulação só existe em modo dev
+  dryRun: DEV,
   rules: [],
   global: { shiny: null, p5: null, nota: null },
 });
@@ -45,9 +39,8 @@ function carregar() {
     if (migrado.futuro) throw new Error(`salvo por uma versão mais nova do app (v${migrado.v})`);
     bruto = migrado.dados;
   } catch (err) {
-    // ilegível, de versão futura ou migração falhou: guarda uma cópia para recuperar à mão e começa vazio
     console.error('[sniper] configuração salva não pôde ser lida; cópia mantida em', `${CHAVE}.bak`, err);
-    try { localStorage.setItem(`${CHAVE}.bak`, localStorage.getItem(CHAVE) || ''); } catch { /* ignora */ }
+    try { localStorage.setItem(`${CHAVE}.bak`, localStorage.getItem(CHAVE) || ''); } catch { }
     return {};
   }
   const contas = {};
@@ -64,25 +57,23 @@ function carregar() {
   return contas;
 }
 
-let contas = carregar();   // slot -> config (salva no localStorage)
-let logs = {};             // slot -> eventos recentes (só em memória)
-let status = {};           // slot -> { socket, saldo }
+let contas = carregar();
+let logs = {};
+let status = {};
 
 const { subscribe: assinar, emit: avisar } = createStore();
 let fezBackup = false;
 const persistir = () => {
   try {
-    // antes da 1ª gravação da sessão, guarda o que estava salvo ao abrir o app (rede de segurança)
     if (!fezBackup) {
       fezBackup = true;
       const atual = localStorage.getItem(CHAVE);
       if (atual) localStorage.setItem(`${CHAVE}.bak`, atual);
     }
     localStorage.setItem(CHAVE, JSON.stringify({ v: VERSAO, dados: { contas } }));
-  } catch { /* sem espaço */ }
+  } catch { }
 };
 
-// ---- catálogo de itens: lista fixa + o que o leitor aprende do jogo ----
 const CHAVE_ITENS = 'pokemultidle-sniper-itens-v1';
 const ESTATICOS = new Set(ITENS_MERCADO.map((i) => i.id));
 
@@ -94,7 +85,7 @@ function carregarItens() {
     return {};
   }
 }
-let aprendidos = carregarItens();   // id -> { id, name, cat, neg }
+let aprendidos = carregarItens();
 
 function montarCatalogo() {
   const mapa = new Map();
@@ -108,19 +99,16 @@ function montarCatalogo() {
 let catalogoLista = montarCatalogo();
 
 function persistirItens() {
-  // só guarda o que é negociável e que a lista fixa não conhece (itens novos do jogo)
   const novos = Object.values(aprendidos).filter((i) => i.neg && !ESTATICOS.has(i.id));
-  try { localStorage.setItem(CHAVE_ITENS, JSON.stringify(novos)); } catch { /* sem espaço */ }
+  try { localStorage.setItem(CHAVE_ITENS, JSON.stringify(novos)); } catch { }
 }
 
-// ---- ícones dos itens: id -> url (aprendido do jogo, guardado para a próxima abertura) ----
 const CHAVE_ICONES = 'pokemultidle-sniper-icones-v1';
 function carregarIcones() {
   try { return JSON.parse(localStorage.getItem(CHAVE_ICONES) || '{}') || {}; } catch { return {}; }
 }
 let icones = carregarIcones();
 
-// lista: [{ id, icone }]. Só grava (e avisa) se algo mudou de verdade.
 export function registrarIcones(lista) {
   let mudou = false;
   const novo = { ...icones };
@@ -130,25 +118,22 @@ export function registrarIcones(lista) {
   }
   if (!mudou) return;
   icones = novo;
-  try { localStorage.setItem(CHAVE_ICONES, JSON.stringify(icones)); } catch { /* sem espaço */ }
+  try { localStorage.setItem(CHAVE_ICONES, JSON.stringify(icones)); } catch { }
   avisar();
 }
 
-// ---- hooks (o valor só muda de referência quando algo muda de verdade) ----
 export const useSniperConfig = (slot) => useSyncExternalStore(assinar, () => contas[slot] ?? VAZIA);
 export const useSniperLogs = (slot) => useSyncExternalStore(assinar, () => logs[slot] ?? SEM_LOGS);
 export const useCatalogoItens = () => useSyncExternalStore(assinar, () => catalogoLista, () => catalogoLista);
 export const useIconeItem = (id) => useSyncExternalStore(assinar, () => (id != null ? icones[String(id)] ?? null : null), () => null);
 export const useSniperStatus = (slot) => useSyncExternalStore(assinar, () => status[slot] ?? SEM_STATUS);
 
-// ---- ações ----
 export function salvarConfig(slot, cfg) {
   contas = { ...contas, [slot]: cfg };
   persistir();
   avisar();
 }
 
-// Acrescenta uma regra à conta (usado pelo menu de clique do painel RMT). A regra entra ativa; o sniper só compra se a conta estiver ligada.
 export function adicionarRegra(slot, regra) {
   const cfg = contas[slot] ?? configPadrao();
   const nova = { id: `r${Date.now()}`, active: true, tipo: 'item', alvoNome: '', maxOuro: 0, maxGemas: 0, maxQtd: 1, infinito: false, comprados: 0, ...regra };
@@ -185,13 +170,10 @@ function somarComprados(slot, chave, qtd) {
   }
 }
 
-// ---- compra direta na loja pelo socket ----
-// O GameView registra, por conta, a função que manda o pedido ao webview (ver registrarEnviador).
-const enviadores = {};          // slot -> (pedido) => void
-const pedidosLoja = new Map();  // reqId -> { resolve, reject, timer }
+const enviadores = {};
+const pedidosLoja = new Map();
 let seqLoja = 0;
 
-// Tem compra na loja esperando resposta do jogo desta conta? (a recarga automática espera isso acabar)
 export const temLojaPendente = (slot) => { for (const reqId of pedidosLoja.keys()) if (reqId.startsWith(`${slot}-`)) return true; return false; };
 
 export function registrarEnviador(slot, fn) {
@@ -199,8 +181,6 @@ export function registrarEnviador(slot, fn) {
   return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };
 }
 
-// Compra { kind: 'ball' | 'item', id, qty } na conta `slot`. Resolve quando o jogo responde
-// (ou depois de 4 s sem resposta, como "enviado"); rejeita se o jogo recusar ou não responder.
 export function comprarLojaSocket(slot, { kind, id, qty }) {
   return new Promise((resolve, reject) => {
     const enviar = enviadores[slot];
@@ -221,12 +201,11 @@ export function comprarLojaSocket(slot, { kind, id, qty }) {
   });
 }
 
-// Chamado pelo GameView com cada evento que vem do jogo: { tipo, dados }
 export function registrarEvento(slot, ev) {
   const { tipo, dados = {} } = ev || {};
   const atualizar = (patch) => { status = { ...status, [slot]: { ...(status[slot] ?? {}), ...patch } }; };
 
-  if (tipo === 'loja') {   // resposta de uma compra na loja
+  if (tipo === 'loja') {
     const pedido = pedidosLoja.get(dados.reqId);
     if (pedido) {
       clearTimeout(pedido.timer);
@@ -246,7 +225,7 @@ export function registrarEvento(slot, ev) {
     if (LOGS_IGNORADOS.has(dados.status)) return;
     logs = { ...logs, [slot]: [{ ...dados }, ...(logs[slot] ?? [])].slice(0, MAX_LOGS) };
   }
-  else if (tipo === 'preload') status = { ...status, [slot]: { preload: true } };   // página nova: recomeça o diagnóstico
+  else if (tipo === 'preload') status = { ...status, [slot]: { preload: true } };
   else if (tipo === 'instalado') atualizar({ instalado: true });
   else if (tipo === 'pronto') atualizar({ pronto: true, socket: !!dados.socket || !!status[slot]?.socket });
   else if (tipo === 'conectado') atualizar({ socket: true, url: dados.url });
@@ -254,7 +233,7 @@ export function registrarEvento(slot, ev) {
   else if (tipo === 'saldo') atualizar({ socket: true, saldo: dados });
   else if (tipo === 'erro') atualizar({ erro: dados });
   else if (tipo === 'varredura') atualizar({ varredura: { ...(status[slot]?.varredura ?? {}), [dados.regra]: dados } });
-  else if (tipo === 'icones') { registrarIcones(dados.itens); return; }   // ícones lidos da tela do jogo
+  else if (tipo === 'icones') { registrarIcones(dados.itens); return; }
   else if (tipo === 'catalogo') {
     for (const it of dados.itens || []) aprendidos[it.id] = it;
     registrarIcones(dados.itens);
@@ -262,9 +241,8 @@ export function registrarEvento(slot, ev) {
     persistirItens();
   }
   else if (tipo === 'captura') {
-    // modo descoberta (ver CAPTURA no webview-preload.js): guarda e escreve no console do app
     (window.__pmCaptura = window.__pmCaptura || []).push({ slot, ...dados });
-    if (window.__pmCaptura.length > 200) window.__pmCaptura.shift();   // não cresce sem parar
+    if (window.__pmCaptura.length > 200) window.__pmCaptura.shift();
     console.log(`[captura:${dados.dir}]`, dados.msg);
     return;
   }

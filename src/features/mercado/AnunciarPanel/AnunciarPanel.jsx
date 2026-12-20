@@ -10,7 +10,6 @@ import './AnunciarPanel.css';
 const Ouro = () => <span className="merc__moeda merc__moeda--ouro" aria-label="ouro" />;
 const Gema = () => <span className="merc__moeda merc__moeda--gema" aria-label="gemas" />;
 
-// 50000000, 50.000.000, 50m, 1,5m, 800k, 4b
 function lerPreco(txt) {
   const t = String(txt || '').toLowerCase().replace(/\s/g, '');
   const mult = { k: 1e3, m: 1e6, b: 1e9 };
@@ -21,7 +20,6 @@ function lerPreco(txt) {
 }
 const limparPreco = (v) => v.replace(/[^\d.,kmbKMB\s]/g, '');
 
-// Seta para cima / para baixo no campo de preço: sobe ou desce 1 por vez (nunca abaixo de 1). Entende "50m", "800k" etc. e passa a mostrar o número inteiro.
 const teclaPreco = (valor, definir) => (e) => {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
   e.preventDefault();
@@ -29,7 +27,6 @@ const teclaPreco = (valor, definir) => (e) => {
   definir(String(Math.max(1, atual + (e.key === 'ArrowUp' ? 1 : -1))));
 };
 
-// Itens da conta que podem ir ao mercado (têm id no catálogo do mercado) e que ela possui
 function useItensVendaveis(slot, catalogo) {
   const inv = useInventario(slot);
   return useMemo(() => {
@@ -64,7 +61,6 @@ function SeletorMoeda({ valor, onChange }) {
   );
 }
 
-// Linha da lista (memorizada: o relógio de 1 s do painel não redesenha as linhas)
 const LinhaItem = memo(function LinhaItem({ i, on, onEscolher }) {
   return (
     <button type="button" role="option" aria-selected={on} className={`anun__item ${on ? 'is-on' : ''}`} onClick={() => onEscolher(i)}>
@@ -74,7 +70,6 @@ const LinhaItem = memo(function LinhaItem({ i, on, onEscolher }) {
   );
 });
 
-// Lista de itens com filtro por nome
 function EscolherItem({ itens, escolhido, onEscolher }) {
   const [filtro, setFiltro] = useState('');
   const q = norm(filtro);
@@ -95,8 +90,6 @@ function EscolherItem({ itens, escolhido, onEscolher }) {
 const MOEDAS_OK = { gold: ['gold', 'coins', 'coin'], orb: ['orb', 'orbs', 'gemas', 'gema', 'gems'] };
 const mesmaMoeda = (m, moeda) => !m || MOEDAS_OK[moeda].includes(String(m).toLowerCase());
 
-// Preços do item no mercado, lidos ao vivo (o mesmo pedido da tela de ofertas do RMT) enquanto o item está escolhido:
-// o mais barato e o recomendado, cada um com o botão "usar" ao lado.
 function PrecosMercado({ slot, merc, itemId, moeda, agora, onUsar }) {
   const [desde, setDesde] = useState(0);
   useEffect(() => {
@@ -157,9 +150,8 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
   const [preco, setPreco] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
-  const [confirmando, setConfirmando] = useState(false);   // popup de confirmação antes de anunciar
+  const [confirmando, setConfirmando] = useState(false);
 
-  // o item escolhido acompanha o estoque (vendeu: a quantidade cai) e some se a conta trocar
   const atual = item ? (itens || []).find((i) => i.itemId === item.itemId) || null : null;
   useEffect(() => { setItem(null); setMsg(null); setConfirmando(false); }, [slot]);
 
@@ -239,7 +231,6 @@ function AbaAnunciarItem({ contas, slot, setSlot, agora }) {
 const NOTA_MIN_PADRAO = '3.5';
 const FILTROS_LISTAR = { soShiny: false, soP5: false, soMega: false, soLendario: false, soTmElemental: false, soTmAoe: false, semOutland: false };
 
-// Preços da MESMA espécie no mercado (qualquer nota): o mais barato e o recomendado, com "usar". Lê a primeira página, do menor preço.
 function PrecosPokemon({ slot, merc, poke, moeda, agora, onUsar }) {
   const [desde, setDesde] = useState(0);
   useEffect(() => {
@@ -295,7 +286,6 @@ function NotaMini({ nota }) {
   return <span className="anun__nota" style={{ '--cor': BANDAS_NOTA[faixaNota(n)] }}>{fmtDecimal(n)}</span>;
 }
 
-// Linha da lista de Pokémon (memorizada: só redesenha quando o Pokémon muda ou é (des)selecionado)
 const LinhaPoke = memo(function LinhaPoke({ x, on, onEscolher }) {
   return (
     <button type="button" role="option" aria-selected={on} className={`anun__item anun__poke ${on ? 'is-on' : ''}`} onClick={() => onEscolher(x.id)}>
@@ -307,7 +297,6 @@ const LinhaPoke = memo(function LinhaPoke({ x, on, onEscolher }) {
   );
 });
 
-// Pokémon da conta (lidos dos pacotes do jogo) com nota mínima; o preço usa o mesmo "usar" dos itens e o envio é o market.criar do jogo.
 function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
   const merc = useMercado(slot);
   const lista = merc.meusPokemons?.lista ?? null;
@@ -322,7 +311,6 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
   const [msg, setMsg] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
   useEffect(() => { setEscolhidoId(null); setMsg(null); setConfirmando(false); }, [slot]);
-  // enquanto esta aba está aberta, o jogo manda a lista de Pokémon da conta (fechada, não manda nada)
   useEffect(() => {
     if (slot == null) return undefined;
     querMeusPokemons(slot, true);
@@ -336,12 +324,12 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
     if (!lista) return null;
     const q = norm(filtro);
     return lista
-      .filter((x) => !x.noTime)   // Pokémon do time não podem ser anunciados
+      .filter((x) => !x.noTime)
       .filter((x) => x.nota != null && x.nota >= (Number.isFinite(minimo) ? minimo : 0))
       .filter((x) => !q || norm(x.nome).includes(q) || norm(x.apelido).includes(q))
       .sort((a, b) => b.nota - a.nota || a.nome.localeCompare(b.nome));
   }, [lista, minimo, filtro]);
-  const poke = escolhidoId != null ? (lista || []).find((x) => x.id === escolhidoId && !x.noTime) || null : null;   // some da lista quando o jogo tira da box ou ele entra no time
+  const poke = escolhidoId != null ? (lista || []).find((x) => x.id === escolhidoId && !x.noTime) || null : null;
 
   const gema = moeda === 'orb';
   const unit = lerPreco(preco);
@@ -436,7 +424,7 @@ function AbaAnunciarPokemon({ contas, slot, setSlot, agora }) {
 }
 
 function AbaAnunciar(props) {
-  const [tipo, setTipo] = useState('item');   // 'item' | 'pokemon'
+  const [tipo, setTipo] = useState('item');
   return (
     <div className="anun__aba">
       <div className="anun__linha"><span className="merc__conta-rotulo">Tipo</span>
@@ -451,7 +439,6 @@ function AbaAnunciar(props) {
   );
 }
 
-// Explica em palavras simples quanto cada anúncio leva
 function dicaBloco(f) {
   if (f.todos) return 'Anuncia de uma vez tudo o que passar do estoque que você quer guardar.';
   const n = Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1);
@@ -460,7 +447,6 @@ function dicaBloco(f) {
   return `Anuncia em blocos de ${n}, num único anúncio: sobrando ${(n * 2).toLocaleString('pt-BR')}, anuncia ${(n * 2).toLocaleString('pt-BR')}; sobrando ${sobra.toLocaleString('pt-BR')}, anuncia ${(n * 3).toLocaleString('pt-BR')}; o resto espera juntar outro bloco.`;
 }
 
-// Edição de uma regra já criada (o item e a conta ficam fixos: para trocar, remova e crie outra)
 function EditorRegra({ r, agora, onSalvar, onCancelar }) {
   const merc = useMercado(r.slot);
   const [f, setF] = useState({
@@ -522,14 +508,14 @@ function AbaVendaAuto({ contas, slot, setSlot, agora }) {
   const [item, setItem] = useState(null);
   const [f, setF] = useState({ manter: '0', qtdAnuncio: '1', todos: false, moeda: 'gold', modo: 'recomendado', preco: '' });
   const [erro, setErro] = useState('');
-  const [editandoId, setEditandoId] = useState(null);   // regra aberta para edição
+  const [editandoId, setEditandoId] = useState(null);
   useEffect(() => { setItem(null); }, [slot]);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const escolherItemRegra = useCallback((i) => { setItem(i); setErro(''); }, []);
   const nomeConta = (s) => contas.find((c) => c.slot === s)?.name ?? `Conta ${s}`;
   const salvarEdicao = (id, patch) => {
     atualizarRegraVenda(id, { ...patch, aviso: null });
-    limparStatusVenda(id);   // o motor reavalia a regra logo em seguida, com os valores novos
+    limparStatusVenda(id);
     setEditandoId(null);
   };
 
@@ -638,11 +624,10 @@ export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) 
   const [slot, setSlot] = useState(slotInicial ?? contas[0]?.slot);
 
   useEffect(() => {
-    // captura o Esc antes do painel RMT: fecha só esta janela
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      if (!document.querySelector('.merc__confirma')) onFechar();   // com a confirmação aberta, só ela fecha
+      if (!document.querySelector('.merc__confirma')) onFechar();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

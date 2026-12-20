@@ -6,10 +6,8 @@ import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
 import './ComprarQuantidade.css';
 
 const nf = (n) => Number(n).toLocaleString('pt-BR');
-const liberado = (l, agora) => !(Number(l.compravelEm) - agora > 0);   // anúncio em carência (compravelEm no futuro) ninguém compra ainda
+const liberado = (l, agora) => !(Number(l.compravelEm) - agora > 0);
 
-// Monta a compra como o jogo: junta os anúncios mais baratos (só os já liberados), cada um pelo preço dele.
-// Devolve os anúncios usados, os grupos por preço ("10× 7 — 7 anúncios"), o total e quantas unidades existem para comprar.
 export function planejarCompra(linhas, qtd, agora, excluir) {
   const disp = (linhas || [])
     .filter((l) => Number(l.preco) > 0 && Math.floor(Number(l.qtd)) > 0 && liberado(l, agora) && !(excluir && excluir.has(l.id)))
@@ -34,8 +32,6 @@ export function planejarCompra(linhas, qtd, agora, excluir) {
 
 const Moeda = ({ gema }) => <span className={`merc__moeda ${gema ? 'merc__moeda--gema' : 'merc__moeda--ouro'}`} aria-label={gema ? 'gemas' : 'ouro'} />;
 
-// Tela "Comprar em quantidade" (igual à do jogo): quantidade, preço por faixa, custo total, saldo e saldo após.
-// linhas: ofertas do item na moeda escolhida (já filtradas), atualizadas a cada 3 s pelo painel.
 export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFechar }) {
   const gema = oferta.moeda === 'orb';
   const moedaTxt = gema ? 'gemas' : 'ouro';
@@ -43,8 +39,8 @@ export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFec
   const [slot, setSlot] = useState(() => contas[0]?.slot);
   const [ver, setVer] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const [exec, setExec] = useState(null);   // { comprado, falta, gasto } enquanto compra
-  const [msg, setMsg] = useState(null);     // { tipo: 'ok' | 'aviso' | 'erro', texto }
+  const [exec, setExec] = useState(null);
+  const [msg, setMsg] = useState(null);
   const [iconeFalhou, setIconeFalhou] = useState(false);
   const ocupado = !!exec;
   const status = useSniperStatus(slot);
@@ -56,7 +52,7 @@ export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFec
   const { disponivel } = useMemo(() => planejarCompra(linhas, 0, agora), [linhas, agora]);
   const qtd = Math.min(disponivel, Math.max(0, Math.floor(Number(texto)) || 0));
   const plano = useMemo(() => planejarCompra(linhas, qtd, agora), [linhas, qtd, agora]);
-  const mostrarAVenda = disponivel;   // unidades já liberadas na lista de ofertas lida do jogo
+  const mostrarAVenda = disponivel;
 
   const saldoBruto = status.saldo?.[gema ? 'gemas' : 'gold'];
   const saldo = Number.isFinite(saldoBruto) && saldoBruto >= 0 ? saldoBruto : null;
@@ -64,7 +60,6 @@ export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFec
   const podeComprar = !ocupado && qtd > 0 && !!status.socket && !faltaSaldo;
 
   useEffect(() => {
-    // captura o Esc antes do painel RMT: fecha só este popup (e nunca no meio de uma compra)
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -106,7 +101,6 @@ export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFec
           errosSeguidos += 1;
           if (errosSeguidos >= 3) { fim = { tipo: 'erro', texto: err.message }; break; }
         }
-        // 'vendido' / 'liberacao': pula este anúncio e tenta o próximo
       }
       setExec({ comprado, falta, gasto });
     }

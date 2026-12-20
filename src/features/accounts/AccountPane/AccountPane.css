@@ -11,7 +11,6 @@
 
 .pane--focused { border-color: var(--accent); }
 
-/* Em modo foco, as outras contas ficam invisíveis mas continuam rodando (e tocando som, se não estiverem mutadas) */
 .pane--hidden {
   position: absolute;
   inset: 6px;

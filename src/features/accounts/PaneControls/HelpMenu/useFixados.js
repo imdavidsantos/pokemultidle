@@ -6,7 +6,7 @@ const CHAVE = 'pokemultidle-helper-fixados';
 
 function lerSalvo() {
   const v = lerJson(CHAVE);
-  return Array.isArray(v) ? v : null;   // null = sem escolha (usa o padrão)
+  return Array.isArray(v) ? v : null;
 }
 
 const store = createStore(lerSalvo());

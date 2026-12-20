@@ -10,7 +10,6 @@ export default function SettingsMenu() {
   const [message, setMessage] = useState('');
   const ref = useRef(null);
 
-  // Fecha ao clicar fora, apertar Esc ou clicar dentro de um jogo (webview)
   useEffect(() => {
     if (!open) return undefined;
     const close = () => setOpen(false);

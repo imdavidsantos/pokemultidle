@@ -2,23 +2,22 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { pedirVendas, useMercado } from '../mercadoStore';
 import { fmtPreco, norm, textoIdade } from '../mercadoUtils';
 
-const INTERVALO_MS = 15000;    // relê a página mais recente enquanto esta vista estiver aberta
-const RESPOSTA_MAX_MS = 8000;  // espera pela resposta de uma página antes de desistir desta volta
-const MAX_PAGINAS = 100;       // trava de segurança (100 × 30 vendas)
+const INTERVALO_MS = 15000;
+const RESPOSTA_MAX_MS = 8000;
+const MAX_PAGINAS = 100;
 const CHAVE = (slot) => `rmt:vendasDesde:${slot}`;
 
 const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(String(m || '').toLowerCase());
 const Ouro = () => <span className="merc__moeda merc__moeda--ouro" aria-label="ouro" />;
 const Gema = () => <span className="merc__moeda merc__moeda--gema" aria-label="gemas" />;
 
-// Ponto de partida da contagem, guardado por conta: na primeira vez é "agora"; "Zerar" volta a ser "agora".
 function lerDesde(slot) {
   try {
     const v = Number(localStorage.getItem(CHAVE(slot)));
     if (v > 0) return v;
-  } catch { /* sem storage */ }
+  } catch { }
   const agora = Date.now();
-  try { localStorage.setItem(CHAVE(slot), String(agora)); } catch { /* sem storage */ }
+  try { localStorage.setItem(CHAVE(slot), String(agora)); } catch { }
   return agora;
 }
 
@@ -37,13 +36,11 @@ function rotuloDia(ms, agora) {
   return new Date(Number(ms)).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-// "65× Boss Token" -> { qtd: 65, nome: 'Boss Token' }
 function lerDescricao(txt) {
   const m = /^\s*(\d+)\s*[×x]\s*(.+)$/i.exec(txt || '');
   return m ? { qtd: Number(m[1]) || 1, nome: m[2] } : { qtd: 1, nome: txt || '—' };
 }
 
-// Vista "Vendas": o que a conta lida vendeu desde o último zero (histórico do próprio jogo, filtrado pelo ponto de partida)
 export default function VendasHistorico({ slot, conectado, contaNome, agora }) {
   const { vendas } = useMercado(slot);
   const [desde, setDesde] = useState(() => lerDesde(slot));
@@ -58,11 +55,10 @@ export default function VendasHistorico({ slot, conectado, contaNome, agora }) {
   useEffect(() => { setDesde(lerDesde(slot)); setConfirmando(false); }, [slot]);
   useEffect(() => {
     if (!confirmando) return undefined;
-    const t = setTimeout(() => setConfirmando(false), 5000);   // o "Confirmar" some sozinho
+    const t = setTimeout(() => setConfirmando(false), 5000);
     return () => clearTimeout(t);
   }, [confirmando]);
 
-  // Lê a página mais recente e só avança para as próximas enquanto a página inteira ainda é depois do ponto de partida.
   useEffect(() => {
     if (!slot || !conectado) return undefined;
     let parar = false;
@@ -80,7 +76,7 @@ export default function VendasHistorico({ slot, conectado, contaNome, agora }) {
           const linhas = v.paginas[pagina].linhas;
           const maisAntiga = linhas[linhas.length - 1];
           const temMais = v.porPagina > 0 && (pagina + 1) * v.porPagina < v.total;
-          if (!maisAntiga || maisAntiga.em < desdeRef.current || !temMais) break;   // chegou no que veio antes do ponto de partida
+          if (!maisAntiga || maisAntiga.em < desdeRef.current || !temMais) break;
           await esperar(300);
         }
         await esperar(INTERVALO_MS);
@@ -89,7 +85,6 @@ export default function VendasHistorico({ slot, conectado, contaNome, agora }) {
     return () => { parar = true; timers.forEach(clearTimeout); };
   }, [slot, conectado]);
 
-  // Todas as páginas lidas, sem repetidas (a lista anda enquanto lê), só o que é depois do ponto de partida, da mais nova para a mais antiga
   const lista = useMemo(() => {
     const vistos = new Set();
     const saida = [];
@@ -120,11 +115,11 @@ export default function VendasHistorico({ slot, conectado, contaNome, agora }) {
 
   const zerar = () => {
     const agoraMs = Date.now();
-    try { localStorage.setItem(CHAVE(slot), String(agoraMs)); } catch { /* sem storage */ }
+    try { localStorage.setItem(CHAVE(slot), String(agoraMs)); } catch { }
     setDesde(agoraMs); setConfirmando(false);
   };
 
-  if (!conectado) return null;   // "Meus anúncios" (acima) já avisa que a conta não está conectada
+  if (!conectado) return null;
 
   const primeiraLeitura = !vendas?.paginas?.[0];
   const semResposta = agora - desde > 8000 && primeiraLeitura;

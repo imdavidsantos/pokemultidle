@@ -8,7 +8,7 @@ const OPCOES = [
 ];
 
 export default function RmtPanel({ onChoose, onClose }) {
-  const [ocupado, setOcupado] = useState(null);   // tipo em andamento
+  const [ocupado, setOcupado] = useState(null);
   const [erro, setErro] = useState('');
 
   const escolher = async (tipo) => {
@@ -16,7 +16,7 @@ export default function RmtPanel({ onChoose, onClose }) {
     setOcupado(tipo);
     try {
       await onChoose(tipo);
-      onClose();   // o jogo já está na página escolhida
+      onClose();
     } catch (err) {
       console.warn('Falha ao abrir o anúncio:', err);
       setErro(err?.message || 'Não foi possível abrir a tela do anúncio.');

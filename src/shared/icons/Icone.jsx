@@ -1,6 +1,5 @@
 import React from 'react';
 
-// Base compartilhada: herda a cor do botão (currentColor) e aceita tamanho/props extras.
 export default function Icone({ size = 16, children, ...resto }) {
   return (
     <svg

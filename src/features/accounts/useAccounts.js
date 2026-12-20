@@ -8,7 +8,7 @@ const defaultAccount = (slot) => ({
   volume: 1,
   zoom: 1,
   phone: false,
-  enabled: true,   // false = webview desmontado (conta desligada)
+  enabled: true,
 });
 
 function load() {
@@ -16,7 +16,7 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (raw && Array.isArray(raw.accounts) && raw.accounts.length) {
       return {
-        accounts: raw.accounts.map((a) => ({ ...defaultAccount(a.slot), ...a })),   // completa contas salvas antes dos campos novos
+        accounts: raw.accounts.map((a) => ({ ...defaultAccount(a.slot), ...a })),
         focusedSlot: raw.focusedSlot ?? null,
         layout: raw.layout === '1x1' ? '1x1' : '2x2',
       };
@@ -28,11 +28,10 @@ function load() {
 export default function useAccounts() {
   const [state, setState] = useState(load);
 
-  // Grava com um pequeno atraso (zoom/volume geram muitas mudanças seguidas) e garante a gravação ao fechar
   const stateRef = useRef(state);
   stateRef.current = state;
   const salvar = useCallback(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef.current)); } catch { /* sem espaço */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef.current)); } catch { }
   }, []);
 
   useEffect(() => {
@@ -62,7 +61,7 @@ export default function useAccounts() {
 
   const removeAccount = useCallback((slot) => {
     setState((s) => {
-      if (s.accounts.length <= 1) return s; // mantém ao menos 1 tela
+      if (s.accounts.length <= 1) return s;
       return {
         ...s,
         accounts: s.accounts.filter((a) => a.slot !== slot),

@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { urlIcone } from '../../utils/loja';
 import './ItemHeader.css';
 
-// Ícone do item. Se a imagem não carregar, mostra um quadrado vazio
-// para o card não "pular" de tamanho nem exibir um ícone quebrado.
 function ItemIcon({ item }) {
   const src = urlIcone(item);
   const [falhou, setFalhou] = useState(false);

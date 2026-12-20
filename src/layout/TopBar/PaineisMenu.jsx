@@ -2,8 +2,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import useDismiss from '../../shared/hooks/useDismiss';
 import './PaineisMenu.css';
 
-// Menu "burger" com os painéis (Hunt, Sniper, RMT, Twitch, Kick).
-// Só aparece em janelas estreitas: a regra de visibilidade (.topbar__burger) está no TopBar.css.
 export default function PaineisMenu({ paineis }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);

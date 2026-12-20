@@ -4,35 +4,24 @@ import { anunciarItem, lerMercado, pedirMercado, pedirMeusAnuncios } from './mer
 import { atualizarRegraVenda, definirStatusVenda, lerVendaAuto } from './vendaAutoStore';
 import { analisarPrecos, buscar, fmtPreco, norm } from './mercadoUtils';
 
-// Motor da "Venda automática": roda em segundo plano (montado no App, não depende do painel estar aberto).
-// A cada rodada pega UMA regra ligada que já está na hora e faz:
-//   1) lê o estoque da conta (pacotes do jogo) e vê se passa do que ela quer manter. Anuncia de uma vez o maior múltiplo de `qtdAnuncio`
-//      que cabe na sobra (de 5 em 5: sobrando 18 anuncia 15; sobrando 20 anuncia 20) ou, com `todos`, tudo o que sobra
-//   2) confere os MEUS anúncios: se já existe um anúncio desse item com um preço que a regra não criou, DESLIGA a regra
-//   3) modo 'recomendado': lê os preços do item no mercado (ignorando os meus anúncios) e usa o preço recomendado, nunca abaixo do piso
-//      modo 'fixo': usa o preço da regra
-//   4) anuncia com o mesmo pedido do botão "Anunciar" (anunciarItem) e escreve o resultado no status da regra
-// Uma regra por vez e um intervalo entre ações, para não estourar o "Devagar aí" do jogo.
-// (regras antigas com modo 'menor' passam a funcionar como 'recomendado')
-
-const TICK_MS = 3000;               // de quanto em quanto tempo procura uma regra na hora
-const REAVALIAR_MS = 45000;         // regra sem nada a fazer: olha de novo daqui a quanto
-const APOS_ANUNCIO_MS = 12000;      // depois de anunciar: espera o inventário atualizar e segue com o resto do estoque
-const APOS_ERRO_MS = 120000;        // erro: tenta de novo em 2 min
-const SEM_CONTA_MS = 20000;         // conta sem jogo carregado / sem inventário
-const ENTRE_ACOES_MS = 5000;        // pausa depois de qualquer anúncio (o jogo limita mensagens)
-const LEITURA_PRECOS_MS = 8000;     // quanto espera o jogo responder os preços
-const LEITURA_MEUS_MS = 6000;       // quanto espera o jogo responder a lista dos meus anúncios
-const MAX_POSTADOS = 30;            // quantos preços já anunciados pela regra ficam guardados
-const VALE_POSTADO_MS = 40000;      // quanto tempo confia na conta "estoque - o que acabou de anunciar" enquanto o inventário não atualiza
+const TICK_MS = 3000;
+const REAVALIAR_MS = 45000;
+const APOS_ANUNCIO_MS = 12000;
+const APOS_ERRO_MS = 120000;
+const SEM_CONTA_MS = 20000;
+const ENTRE_ACOES_MS = 5000;
+const LEITURA_PRECOS_MS = 8000;
+const LEITURA_MEUS_MS = 6000;
+const MAX_POSTADOS = 30;
+const VALE_POSTADO_MS = 40000;
 
 const MOEDAS_OK = { gold: ['gold', 'coins', 'coin'], orb: ['orb', 'orbs', 'gemas', 'gema', 'gems'] };
 const mesmaMoeda = (m, moeda) => !m || MOEDAS_OK[moeda].includes(String(m).toLowerCase());
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const proxima = {};   // id da regra -> quando avaliar de novo (ms)
-const postado = {};   // id da regra -> { em, qtdEsperada }: estoque esperado logo depois de anunciar
-const assinatura = {};   // id da regra -> valores da regra na última rodada (se mudar, a regra foi editada e é reavaliada na hora)
+const proxima = {};
+const postado = {};
+const assinatura = {};
 const assinar = (r) => [r.manter, r.qtdAnuncio, r.todos, r.moeda, r.modo, r.preco].join('|');
 
 const regraAtiva = (id) => lerVendaAuto().regras.find((r) => r.id === id && r.ativa) || null;
@@ -42,7 +31,6 @@ function adiar(r, ms, tipo, texto) {
   definirStatusVenda(r.id, { tipo, texto });
 }
 
-// Ofertas do item na moeda escolhida, lidas ao vivo (o mesmo pedido da tela de ofertas). null se o jogo não respondeu.
 async function lerOfertas(slot, itemId, moeda) {
   const desde = Date.now();
   if (!pedirMercado(slot, { t: 'market.item', itemId, moeda })) return null;
@@ -56,7 +44,6 @@ async function lerOfertas(slot, itemId, moeda) {
   return null;
 }
 
-// Anúncios que são MEUS (por id e por nome do vendedor) para não competir com eu mesmo
 function meusAnuncios(slot) {
   const linhas = lerMercado(slot).meus?.linhas || [];
   return {
@@ -65,7 +52,6 @@ function meusAnuncios(slot) {
   };
 }
 
-// Lista dos meus anúncios, pedida de novo ao jogo (precisa estar fresca: acabamos de anunciar, vendeu, editou…). null se não deu para ler.
 async function lerMeus(slot) {
   const desde = Date.now();
   pedirMeusAnuncios(slot);
@@ -81,7 +67,6 @@ async function lerMeus(slot) {
 const chavePreco = (moeda, preco) => `${moeda}:${Number(preco)}`;
 const moedaDe = (m) => (MOEDAS_OK.orb.includes(String(m || '').toLowerCase()) ? 'orb' : 'gold');
 
-// Anúncios ABERTOS meus do mesmo item, em outra conta de preço que a regra não criou (ou seja: alguém, você, anunciou por fora)
 function anunciosDeFora(r, meus) {
   const permitidos = new Set();
   for (const o of lerVendaAuto().regras) {
@@ -90,7 +75,7 @@ function anunciosDeFora(r, meus) {
   if (r.modo === 'fixo') permitidos.add(chavePreco(r.moeda, r.preco));
   const nomeRegra = norm(r.nome);
   return (meus.linhas || []).filter((l) => {
-    if ((l.estado && l.estado !== 'aberto') || (l.campos && l.campos.comprador)) return false;   // já vendido/expirado
+    if ((l.estado && l.estado !== 'aberto') || (l.campos && l.campos.comprador)) return false;
     const id = buscar(l.campos, ['itemId']);
     const mesmoItem = id != null ? Number(id) === Number(r.itemId) : norm(buscar(l.campos, ['ficha.nome', 'nome', 'itemNome', 'descricao'])) === nomeRegra;
     return mesmoItem && !permitidos.has(chavePreco(moedaDe(l.moeda), l.preco));
@@ -118,18 +103,17 @@ async function processar(r) {
   const p = postado[r.id];
   if (p) {
     if (tenho <= p.qtdEsperada || agora - p.em > VALE_POSTADO_MS) delete postado[r.id];
-    else tenho = p.qtdEsperada;   // o inventário ainda não refletiu o último anúncio
+    else tenho = p.qtdEsperada;
   }
 
   const sobra = tenho - r.manter;
   const bloco = r.todos ? 1 : Math.max(1, Math.floor(Number(r.qtdAnuncio)) || 1);
-  const unidades = Math.floor(sobra / bloco) * bloco;   // todos: tudo que sobra · senão: o maior múltiplo do bloco
+  const unidades = Math.floor(sobra / bloco) * bloco;
   if (unidades < 1) {
     const detalhe = sobra > 0 ? ` (sobram ${sobra.toLocaleString('pt-BR')}, o anúncio mínimo é de ${bloco.toLocaleString('pt-BR')})` : '';
     return adiar(r, REAVALIAR_MS, 'espera', `Nada a anunciar: tem ${tenho.toLocaleString('pt-BR')}, mantém ${r.manter.toLocaleString('pt-BR')}${detalhe}.`);
   }
 
-  // já existe anúncio deste item por outro preço? então a regra se desliga
   const meus = await lerMeus(r.slot);
   if (!regraAtiva(r.id)) return;
   if (!meus) {
@@ -140,7 +124,7 @@ async function processar(r) {
 
   let preco = Number(r.preco);
   let origem = 'preço fixo';
-  if (r.modo !== 'fixo') {   // 'recomendado' (e as regras antigas 'menor')
+  if (r.modo !== 'fixo') {
     const resp = await lerOfertas(r.slot, r.itemId, r.moeda);
     if (!resp) return adiar(r, 60000, 'erro', 'O jogo não respondeu com os preços do item; tenta de novo em 1 min.');
     const meusIds = new Set((meus.linhas || []).map((l) => String(l.id)));
@@ -151,16 +135,15 @@ async function processar(r) {
     const an = analisarPrecos(linhas, Date.now());
     if (an) {
       preco = Math.max(Number(r.preco), an.recomendado);
-      // o preço vem de uma leitura feita agora, no momento de anunciar (nunca de um valor guardado de antes)
       origem = an.recomendado < Number(r.preco) ? `no mínimo; recomendado agora era ${fmtPreco(an.recomendado, r.moeda)}` : 'recomendado, conferido no mercado agora';
     } else origem = 'no mínimo (ninguém vende)';
   }
 
-  if (!regraAtiva(r.id)) return;   // foi desligada/removida durante a leitura
+  if (!regraAtiva(r.id)) return;
   await anunciarItem(r.slot, { itemId: r.itemId, nome: r.nome, qtd: unidades, preco, moeda: r.moeda });
   postado[r.id] = { em: Date.now(), qtdEsperada: tenho - unidades };
   const atual = regraAtiva(r.id);
-  if (atual) {   // lembra o preço (guardado na regra) para reconhecer este anúncio como dela nas próximas conferências
+  if (atual) {
     const chave = chavePreco(r.moeda, preco);
     const precos = [...(atual.postados || []).filter((k) => k !== chave), chave].slice(-MAX_POSTADOS);
     atualizarRegraVenda(r.id, { postados: precos });
@@ -174,10 +157,10 @@ let rodando = false;
 async function rodada() {
   if (rodando) return;
   const { regras } = lerVendaAuto();
-  for (const id of Object.keys(proxima)) {   // regra desligada ou removida: esquece
+  for (const id of Object.keys(proxima)) {
     if (!regras.some((r) => r.id === id && r.ativa)) { delete proxima[id]; delete postado[id]; delete assinatura[id]; }
   }
-  for (const r of regras) {   // regra editada: não espera o intervalo de reavaliação
+  for (const r of regras) {
     if (!r.ativa) continue;
     const sig = assinar(r);
     if (assinatura[r.id] !== undefined && assinatura[r.id] !== sig) delete proxima[r.id];

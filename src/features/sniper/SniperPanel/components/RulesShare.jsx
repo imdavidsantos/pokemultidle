@@ -4,7 +4,7 @@ import { contarRegras, lerRegras, serializarRegras } from '../../validarRegras';
 const CAIXA = { display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8 };
 
 async function copiarTexto(txt) {
-  try { await navigator.clipboard.writeText(txt); return true; } catch { /* tenta o método antigo */ }
+  try { await navigator.clipboard.writeText(txt); return true; } catch { }
   try {
     const ta = document.createElement('textarea');
     ta.value = txt;
@@ -18,10 +18,9 @@ async function copiarTexto(txt) {
   } catch { return false; }
 }
 
-// Passar as regras de uma conta para outra: copiar/exportar aqui, trocar de aba e importar na outra.
 export default function RulesShare({ cfg, nomeConta, onAplicar }) {
-  const [aviso, setAviso] = useState(null);      // { texto, erro }
-  const [aberto, setAberto] = useState(false);   // caixa de importação
+  const [aviso, setAviso] = useState(null);
+  const [aberto, setAberto] = useState(false);
   const [entrada, setEntrada] = useState('');
 
   useEffect(() => {

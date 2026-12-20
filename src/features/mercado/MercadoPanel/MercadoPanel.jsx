@@ -17,26 +17,23 @@ import './MercadoPanel.css';
 
 const CHAVE_CENTRO = 'rmt:centralizado';
 
-// Onde o usuário estava no painel (aba, filtros, item aberto…) fica guardado em memória enquanto o app está aberto:
-// fechar e abrir o RMT volta ao mesmo lugar. Fechou o app, começa do zero. As leituras do mercado continuam só com o painel aberto.
 const memoriaRmt = {};
 function useEstadoRmt(chave, inicial) {
   const [valor, setValor] = useState(() => (chave in memoriaRmt ? memoriaRmt[chave] : inicial));
   memoriaRmt[chave] = valor;
   return [valor, setValor];
 }
-const INTERVALO_MS = 10000;      // Todo anúncio novo fica ~2 min sem poder ser comprado, então não precisa reler a cada 3 s. Só roda com este painel aberto
-const ESCALONAR_MS = 250;        // "Todas": uma categoria por vez, sem mandar tudo no mesmo instante
-const RESPOSTA_MAX_MS = 8000;    // espera pela resposta de uma página antes de pedir de novo
-const MAX_PAGINAS = 200;         // trava de segurança no pedido de páginas (200 × 24 = 4.800 itens)
-const HIST_INTERVALO_MS = 15000;  // histórico de vendas: relê a página aberta enquanto a aba Histórico está aberta
-const BLOCO_ANUNCIOS = 100;      // a lista de anúncios aparece em blocos (botão "Mostrar mais") para não pesar
+const INTERVALO_MS = 10000;
+const ESCALONAR_MS = 250;
+const RESPOSTA_MAX_MS = 8000;
+const MAX_PAGINAS = 200;
+const HIST_INTERVALO_MS = 15000;
+const BLOCO_ANUNCIOS = 100;
 
-// Junta as páginas de uma resposta que ainda valem (pedidas depois da última troca de filtro e recentes). Tira repetidos (a lista anda enquanto lê).
 function juntarPaginas(d, desde, agora, chave) {
   if (!d) return null;
   const nPag = d.porPagina > 0 && d.total > 0 ? Math.min(MAX_PAGINAS, Math.ceil(d.total / d.porPagina)) : 1;
-  const validade = 90000 + nPag * 3000;   // uma volta completa pode demorar (o servidor responde uma página por vez); com o jogo limitando mensagens ("Devagar aí") a lista não some logo
+  const validade = 90000 + nPag * 3000;
   const vale = (pg) => pg && pg.em >= desde && agora - pg.em <= validade;
   if (!vale(d.paginas[0])) return null;
   const vistos = new Set();
@@ -55,7 +52,6 @@ function juntarPaginas(d, desde, agora, chave) {
   return { itens, nPag, carregadas, total: d.total };
 }
 
-// Mesmo pedido que o próprio jogo manda ao abrir a aba Pokemon (a lista sai do catálogo de espécies do servidor)
 const PEDIDO_ESPECIES = {
   t: 'market.especies', tipo: 'pokemon', busca: '', ordem: 'recentes', criterios: [], elementos: [], tiposUnidos: true, categoria: '',
   soShiny: false, soP5: false, soMega: false, soLendario: false, soTmElemental: false, soTmAoe: false, semOutland: false, nivelMin: '', nivelMax: '',
@@ -67,7 +63,6 @@ const RARIDADE = [
   ['soTmElemental', 'Possui Z-Move'], ['soTmAoe', 'Possui TM AoE'],
 ];
 
-// Filtros que o painel confere sozinho nos anúncios que chegam (o servidor nem sempre aplica esses filtros na lista de anúncios)
 const ehVerdadeiro = (v) => v === true || v === 1 || (typeof v === 'string' && /^(true|1|sim)$/i.test(v));
 function ehShiny(c, nome) {
   if (!c) return false;
@@ -76,7 +71,6 @@ function ehShiny(c, nome) {
 }
 const ehMega = (nome) => /\bmega\b/i.test(String(nome || ''));
 
-// Preço digitado: aceita 50000000, 50.000.000, 50m, 1,5m, 800k, 4b (0 = sem limite)
 function lerPreco(txt) {
   const t = String(txt || '').toLowerCase().replace(/\s/g, '');
   const mult = { k: 1e3, m: 1e6, b: 1e9 };
@@ -171,7 +165,6 @@ function CardEspecie({ e, moeda, onAbrir }) {
   );
 }
 
-// Um anúncio de Pokémon: em cima nome, nível, P, nota, vendedor e preço; embaixo só IVs, quality, IV total e tipos.
 function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const c = l.campos || {};
   const nome = buscar(c, ['nome', 'pokemonNome']) ?? '?';
@@ -225,7 +218,6 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   );
 }
 
-// "Filtrar por": escolhe vários critérios de ordenação; o número no botão é a prioridade (ordem dos cliques)
 function FiltrarPor({ valor, onChange }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef(null);
@@ -262,7 +254,6 @@ function FiltrarPor({ valor, onChange }) {
   );
 }
 
-// "xx/xx/xxx, xx:xx" como no histórico do jogo
 const fmtData = (ms) => {
   const d = new Date(Number(ms));
   if (Number.isNaN(d.getTime())) return '—';
@@ -270,7 +261,6 @@ const fmtData = (ms) => {
 };
 const fmtHora = (ms) => new Date(Number(ms)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-// "há 12 s", "há 5 min", "há 3 h", "há 2 d"
 function haQuanto(ms, agora) {
   const s = Math.max(0, Math.round((agora - Number(ms)) / 1000));
   if (s < 60) return `há ${s} s`;
@@ -279,7 +269,6 @@ function haQuanto(ms, agora) {
   return `há ${Math.floor(s / 86400)} d`;
 }
 
-// "Hoje", "Ontem" ou a data
 function rotuloDia(ms, agora) {
   const dia = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const dif = Math.round((dia(agora) - dia(ms)) / 86400000);
@@ -288,19 +277,16 @@ function rotuloDia(ms, agora) {
   return new Date(Number(ms)).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-// "3× Bicycle Fragment" -> { qtd: 3, nome: 'Bicycle Fragment' }
 function lerDescricao(txt) {
   const m = /^\s*(\d+)\s*[×x]\s*(.+)$/i.exec(txt || '');
   return m ? { qtd: Number(m[1]) || 1, nome: m[2] } : { qtd: 1, nome: txt || '—' };
 }
 
-// nome do jogador (sem avatar)
 function Jogador({ nome }) {
   const s = String(nome || '?');
   return <span className="merc__jog" title={s}><span className="merc__jog-nome">{s}</span></span>;
 }
 
-// Resumo das vendas da página: último, média, menor e maior preço (por unidade), uma faixa por moeda
 function ResumoHistorico({ linhas, moeda: filtro }) {
   const grupos = ['gold', 'orb'].filter((m) => !filtro || filtro === m).map((moeda) => {
     const un = linhas.filter((l) => (l.moeda === 'orb') === (moeda === 'orb')).map((l) => ({ v: l.bruto / lerDescricao(l.descricao).qtd, em: l.em }));
@@ -329,12 +315,10 @@ function ResumoHistorico({ linhas, moeda: filtro }) {
   );
 }
 
-// Vendas recentes do item (mesma lista da aba Histórico do jogo): data, item, vendedor, comprador e valor pago. 30 por página.
 function Historico({ hist, agora, onMoeda, onPagina }) {
   const d = hist.dados && hist.dados.em >= hist.desde && hist.dados.pagina === hist.pagina ? hist.dados : null;
   const demora = !d && agora - hist.desde > 8000;
 
-  // varia em relação à venda anterior (mais antiga) na mesma moeda, por unidade
   const linhas = useMemo(() => {
     if (!d) return [];
     const un = (l) => l.bruto / lerDescricao(l.descricao).qtd;
@@ -413,7 +397,6 @@ function Historico({ hist, agora, onMoeda, onPagina }) {
   );
 }
 
-// Normaliza o texto de moeda que o jogo manda ('gold'/'coins' -> 'gold'; 'orb'/'gemas' -> 'orb'); '' se não vier
 const moedaDe = (m) => {
   const x = String(m || '').toLowerCase();
   if (['gold', 'coins', 'coin'].includes(x)) return 'gold';
@@ -422,13 +405,12 @@ const moedaDe = (m) => {
 };
 
 function Ofertas({ oferta, dados, desde, agora, hist, contas, onHistorico, onHistMoeda, onHistPagina, onTrocarMoeda, onVoltar, onEscolher }) {
-  const [compraQtd, setCompraQtd] = useState(false);   // popup "Comprar em quantidade"
+  const [compraQtd, setCompraQtd] = useState(false);
   // Só vale resposta do MESMO item E da MESMA moeda que está marcada. Uma resposta atrasada da outra moeda
   // (pedida antes do clique em Ouro/Gemas) não pode ser desenhada com o rótulo da moeda nova.
   const moedaDados = moedaDe(dados?.moeda);
   const doItem = dados && dados.itemId === oferta.itemId && dados.em >= desde && (!moedaDados || moedaDados === oferta.moeda);
   const linhas = doItem ? dados.linhas.filter((l) => { const m = moedaDe(l.moeda); return !m || m === oferta.moeda; }) : null;
-  // Se a resposta veio inteira de outra moeda, trata como "ainda carregando" (e não como "nenhuma oferta")
   const linhasAtuais = linhas && dados.linhas.length > 0 && linhas.length === 0 ? null : linhas;
   return (
     <div className="merc__ofertas-vista">
@@ -457,7 +439,7 @@ function Ofertas({ oferta, dados, desde, agora, hist, contas, onHistorico, onHis
           </button>
           <div className="merc__seg" role="radiogroup" aria-label="Moeda">
             {[['gold', 'Ouro'], ['orb', 'Gemas']].map(([id, rot]) => {
-              const ligado = !hist.aberto && oferta.moeda === id;   // com o histórico aberto nenhuma das duas fica marcada; clicar volta para as ofertas
+              const ligado = !hist.aberto && oferta.moeda === id;
               return (
                 <button key={id} type="button" role="radio" aria-checked={ligado} className={`merc__seg-btn ${ligado ? 'is-on' : ''}`} onClick={() => onTrocarMoeda(id)}>{rot}</button>
               );
@@ -509,60 +491,58 @@ function Ofertas({ oferta, dados, desde, agora, hist, contas, onHistorico, onHis
 }
 
 export default function MercadoPanel({ accounts, onClose }) {
-  const [vista, setVista] = useEstadoRmt('vista', 'mercado');     // 'mercado' | 'meus' (meus anúncios)
-  const [tipo, setTipo] = useEstadoRmt('tipo', 'itens');           // 'itens' | 'pokemon'
-  const [categoria, setCategoria] = useEstadoRmt('categoria', '');      // '' = todas
-  const [buscaItens, setBuscaItens] = useEstadoRmt('buscaItens', '');         // cada aba guarda a sua própria busca
+  const [vista, setVista] = useEstadoRmt('vista', 'mercado');
+  const [tipo, setTipo] = useEstadoRmt('tipo', 'itens');
+  const [categoria, setCategoria] = useEstadoRmt('categoria', '');
+  const [buscaItens, setBuscaItens] = useEstadoRmt('buscaItens', '');
   const [buscaPokemon, setBuscaPokemon] = useEstadoRmt('buscaPokemon', '');
   const busca = tipo === 'pokemon' ? buscaPokemon : buscaItens;
   const setBusca = tipo === 'pokemon' ? setBuscaPokemon : setBuscaItens;
-  const [ocultar, setOcultar] = useEstadoRmt('ocultar', true);        // ocultar sem estoque
+  const [ocultar, setOcultar] = useEstadoRmt('ocultar', true);
   const [moedaPoke, setMoedaPoke] = useEstadoRmt('moedaPoke', 'gold');
-  const [filtros, setFiltros] = useEstadoRmt('filtros', FILTROS_PADRAO);   // só shiny, P5, mega…
-  const [elementos, setElementos] = useEstadoRmt('elementos', []);            // tipos escolhidos
+  const [filtros, setFiltros] = useEstadoRmt('filtros', FILTROS_PADRAO);
+  const [elementos, setElementos] = useEstadoRmt('elementos', []);
   const [nivel, setNivel] = useEstadoRmt('nivel', { min: '', max: '' });
   const [ordem, setOrdem] = useEstadoRmt('ordem', 'recentes');
-  const [criterios, setCriterios] = useEstadoRmt('criterios', []);           // "Filtrar por": ids na ordem de prioridade (ex.: ['iv'])
-  const [precoMax, setPrecoMax] = useEstadoRmt('precoMax', SEM_LIMITE);   // limite de preço por moeda (texto digitado)
-  const [agregar, setAgregar] = useEstadoRmt('agregar', true);              // agrupar por espécie (desligado = lista de anúncios)
-  const [especie, setEspecie] = useEstadoRmt('especie', null);              // { speciesId, nome } aberta em "Ver anúncios"
-  const [anunciarAberto, setAnunciarAberto] = useState(false);   // janela Anunciar / Venda automática
-  const [menu, setMenu] = useState(null);          // anúncio clicado: abre o menu de comprar / sniper / abrir no jogo
-  const [oferta, setOferta] = useEstadoRmt('oferta', null);          // { itemId, nome, icone, moeda } | null
-  const [histAberto, setHistAberto] = useEstadoRmt('histAberto', false);   // dentro das ofertas de um item: mostra o histórico de vendas
-  const [histMoeda, setHistMoeda] = useEstadoRmt('histMoeda', '');         // '' = todas | 'gold' | 'orb'
-  const [histPagina, setHistPagina] = useEstadoRmt('histPagina', 0);        // começa em 0, como no jogo
-  const [histDesde, setHistDesde] = useState(0);          // só vale resposta pedida depois da última troca de página/moeda
+  const [criterios, setCriterios] = useEstadoRmt('criterios', []);
+  const [precoMax, setPrecoMax] = useEstadoRmt('precoMax', SEM_LIMITE);
+  const [agregar, setAgregar] = useEstadoRmt('agregar', true);
+  const [especie, setEspecie] = useEstadoRmt('especie', null);
+  const [anunciarAberto, setAnunciarAberto] = useState(false);
+  const [menu, setMenu] = useState(null);
+  const [oferta, setOferta] = useEstadoRmt('oferta', null);
+  const [histAberto, setHistAberto] = useEstadoRmt('histAberto', false);
+  const [histMoeda, setHistMoeda] = useEstadoRmt('histMoeda', '');
+  const [histPagina, setHistPagina] = useEstadoRmt('histPagina', 0);
+  const [histDesde, setHistDesde] = useState(0);
   const [agora, setAgora] = useState(() => Date.now());
-  const [desde, setDesde] = useState(0);              // só vale resposta pedida depois da última troca de filtro
+  const [desde, setDesde] = useState(0);
   const [centro, setCentro] = useState(() => {
     try { return localStorage.getItem(CHAVE_CENTRO) !== '0'; } catch { return true; }
   });
 
-  // Sem seletor de conta: o mercado é o mesmo para todas, então lê da primeira que já recebeu o catálogo do jogo (logada)
   const slotComCatalogo = usePrimeiraContaComCatalogo(accounts.map((a) => a.slot));
-  const [slotLeitura, setSlotLeitura] = useEstadoRmt('slotLeitura', null);   // conta escolhida para ler o mercado (null = automático)
+  const [slotLeitura, setSlotLeitura] = useEstadoRmt('slotLeitura', null);
   const conta = accounts.find((a) => a.slot === slotLeitura) ?? accounts.find((a) => a.slot === slotComCatalogo) ?? accounts[0];
   const slotAtual = conta?.slot;
   const status = useSniperStatus(slotAtual);
   const conectado = !!status.socket;
-  // "Meus anúncios" tem a sua própria conta, separada da que lê o mercado (cada vista lembra a sua escolha)
   const [slotMeus, setSlotMeus] = useEstadoRmt('slotMeus', null);
   const contaMeus = accounts.find((a) => a.slot === slotMeus) ?? accounts[0];
   const statusMeus = useSniperStatus(contaMeus?.slot);
   const conectadoMeus = !!statusMeus.socket;
   const ehMeus = vista === 'meus';
-  const contaVista = ehMeus ? contaMeus : conta;   // conta mostrada no topo conforme a vista aberta
+  const contaVista = ehMeus ? contaMeus : conta;
   const slotVista = contaVista?.slot;
   const conectadoVista = ehMeus ? conectadoMeus : conectado;
   const cfgVista = useSniperConfig(slotVista);
   const merc = useMercado(slotAtual);
-  const nivelAplicado = useAtraso(nivel, 600);   // espera parar de digitar antes de pedir de novo
+  const nivelAplicado = useAtraso(nivel, 600);
   const buscaAplicada = useAtraso(busca, 600);
   const categorias = useMemo(() => categoriasDoCatalogo(merc.catalogo), [merc.catalogo]);
 
   useEffect(() => {
-    try { localStorage.setItem(CHAVE_CENTRO, centro ? '1' : '0'); } catch { /* sem storage */ }
+    try { localStorage.setItem(CHAVE_CENTRO, centro ? '1' : '0'); } catch { }
   }, [centro]);
 
   useEffect(() => {
@@ -572,21 +552,17 @@ export default function MercadoPanel({ accounts, onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [centro, onClose]);
 
-  // relógio só para esconder dados velhos e mostrar "atualizado há Ns"
   useEffect(() => {
     const t = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  // Leitura: ao abrir/mudar de filtro pede na hora e depois a cada 10 s, só enquanto este painel estiver aberto.
-  // Pokémon: o servidor responde uma página por vez e devagar, então pede UMA página, espera a resposta (tenta de novo se não vier)
-  // e só então pede a próxima, até a última; depois recomeça. O sniper não passa por aqui (só página 0).
   const chaveCats = categorias.join('|');
   const chaveFiltros = JSON.stringify([filtros, elementos, nivelAplicado, ordem, criterios, agregar, especie?.speciesId ?? null, agregar && !especie ? '' : buscaAplicada]);
   const mercRef = useRef(merc);
-  useEffect(() => { mercRef.current = merc; });   // o laço de páginas lê o que já chegou sem recriar o efeito
+  useEffect(() => { mercRef.current = merc; });
   useEffect(() => {
-    if (!slotAtual || !conectado || vista !== 'mercado') return undefined;   // na vista "Meus anúncios" o mercado não é lido
+    if (!slotAtual || !conectado || vista !== 'mercado') return undefined;
     const timers = [];
     let parar = false;
     setDesde(Date.now());
@@ -596,7 +572,7 @@ export default function MercadoPanel({ accounts, onClose }) {
       const anuncios = !!especie || !agregar;
       const chave = anuncios ? 'pokemons' : 'especies';
       const msgBase = anuncios
-        ? {   // anúncios de verdade (mesmo pedido que o sniper usa), acrescido dos filtros
+        ? {
           ...f, t: 'market.listar', tipo: 'pokemon', ordem, criterios, moeda: moedaPoke, elemento: elementos[0] || '',
           busca: especie ? especie.nome : buscaAplicada, speciesId: especie ? especie.speciesId : undefined,
         }
@@ -628,7 +604,7 @@ export default function MercadoPanel({ accounts, onClose }) {
 
     const pedir = () => {
       if (oferta) {
-        if (!histAberto) pedirMercado(slotAtual, { t: 'market.item', itemId: oferta.itemId, moeda: oferta.moeda });   // com o histórico aberto, não relê as ofertas
+        if (!histAberto) pedirMercado(slotAtual, { t: 'market.item', itemId: oferta.itemId, moeda: oferta.moeda });
       } else {
         const lista = categoria ? [categoria] : (categorias.length ? categorias : ['']);
         lista.forEach((cat, i) => {
@@ -642,15 +618,13 @@ export default function MercadoPanel({ accounts, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slotAtual, conectado, vista, tipo, categoria, oferta, histAberto, moedaPoke, chaveCats, chaveFiltros]);
 
-  // outro item (ou voltou para a lista): o histórico recomeça fechado, em todas as moedas e na página 1
   const itemAnterior = useRef(oferta?.itemId);
   useEffect(() => {
-    if (itemAnterior.current === oferta?.itemId) return;   // acabou de abrir o painel no mesmo item: mantém o histórico como estava
+    if (itemAnterior.current === oferta?.itemId) return;
     itemAnterior.current = oferta?.itemId;
     setHistAberto(false); setHistMoeda(''); setHistPagina(0);
   }, [oferta?.itemId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Histórico de vendas do item: pede ao abrir e ao trocar de página/moeda, e relê a página aberta a cada 15 s, só enquanto esta aba estiver aberta.
   useEffect(() => {
     if (vista !== 'mercado' || !oferta || !histAberto || !slotAtual || !conectado) return undefined;
     const pedir = () => pedirMercado(slotAtual, { t: 'market.historicoGlobal', tipo: 'item', itemId: oferta.itemId, pagina: histPagina, moeda: histMoeda || undefined });
@@ -666,7 +640,7 @@ export default function MercadoPanel({ accounts, onClose }) {
       .filter((i) => !categoria || i.categoria === categoria)
       .map((i) => ({ ...i, lin: vivo(merc.resumo[i.id], agora) }))
       .filter((i) => (!ocultar || i.lin) && (!q || norm(i.nome).includes(q)))
-      .filter((i) => {   // limite de preço: o item vale se o menor preço de ALGUMA moeda com limite cabe nele
+      .filter((i) => {
         const g = lerPreco(precoMax.gold); const o = lerPreco(precoMax.orb);
         if (!(g > 0) && !(o > 0)) return true;
         return !!i.lin && ((g > 0 && dentroDoLimite(i.lin.minGold, g)) || (o > 0 && dentroDoLimite(i.lin.minOrb, o)));
@@ -695,32 +669,29 @@ export default function MercadoPanel({ accounts, onClose }) {
     const lista = d.itens.filter((l) => {
       const c = l.campos || {};
       const nm = buscar(c, ['nome', 'pokemonNome']);
-      if (especie) {                      // só a espécie aberta (também descarta respostas de outro pedido, como as do sniper)
+      if (especie) {
         const sid = buscar(c, ['speciesId']);
         if (sid != null ? Number(sid) !== Number(especie.speciesId) : norm(nm) !== norm(especie.nome)) return false;
       } else if (q && !norm(nm).includes(q)) return false;
-      // filtros conferidos aqui também (o servidor pode ignorá-los na lista de anúncios)
       if (filtros.soShiny && !ehShiny(c, nm)) return false;
       if (filtros.soP5 && !(Number(buscar(c, ['potencia'])) >= 5)) return false;
       if (filtros.soMega && !ehMega(nm)) return false;
       if (limiteMax > 0 && !(Number(l.preco) > 0 && Number(l.preco) <= limiteMax)) return false;
-      const nv = buscar(c, ['level', 'nivel']);   // reserva caso o servidor ignore o filtro de nível
+      const nv = buscar(c, ['level', 'nivel']);
       if (nv != null) {
         if (nivelAplicado.min !== '' && Number(nv) < Number(nivelAplicado.min)) return false;
         if (nivelAplicado.max !== '' && Number(nv) > Number(nivelAplicado.max)) return false;
       }
       return true;
     });
-    // O servidor já ordena; reordenar o preço aqui é só uma garantia (e só quando não há critérios, que têm prioridade).
     if (criterios.length) return lista;
     if (ordem === 'caros') return [...lista].sort((a, b) => (Number(b.preco) || 0) - (Number(a.preco) || 0));
     if (ordem === 'baratos') return [...lista].sort((a, b) => (Number(a.preco) || 0) - (Number(b.preco) || 0));
     return lista;
   }, [anunciosJuntos, busca, especie, nivelAplicado, ordem, criterios, filtros, limiteMax]);
 
-  // quantas páginas a lista atual tem e quantas já chegaram
   const juntas = mostraAnuncios ? anunciosJuntos : especiesJuntas;
-  const [mostrando, setMostrando] = useState(BLOCO_ANUNCIOS);   // anúncios visíveis (cresce com "Mostrar mais")
+  const [mostrando, setMostrando] = useState(BLOCO_ANUNCIOS);
   useEffect(() => { setMostrando(BLOCO_ANUNCIOS); }, [chaveFiltros, limiteMax]);
 
   const ultimaAtualizacao = oferta ? merc.ofertas?.em : tipo === 'pokemon' ? (mostraAnuncios ? merc.pokemons?.em : merc.especies?.em)

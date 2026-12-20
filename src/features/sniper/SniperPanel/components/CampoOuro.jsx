@@ -8,7 +8,6 @@ const OPCOES = [
   { id: 'B', txt: 'B', titulo: 'Bilhão (× 1.000.000.000)' },
 ];
 
-// Descobre a unidade a partir do valor já salvo (ex.: 50000000 → "50" em M).
 const unidadeInicial = (v) => {
   const n = Number(v) || 0;
   if (n >= 1e9 && n % 1e9 === 0) return 'B';
@@ -16,9 +15,6 @@ const unidadeInicial = (v) => {
   return 'un';
 };
 
-// Campo de ouro com seletor de unidade embaixo (Un. / M / B).
-// O valor salvo (onChange) é SEMPRE o número final: 50 em "M" salva 50000000.
-// Trocar a unidade mantém o número digitado e só muda o multiplicador.
 export default function CampoOuro({ rotulo, valor, onChange, titulo }) {
   const [unidade, setUnidade] = useState(() => unidadeInicial(valor));
   const mult = MULT[unidade];

@@ -1,11 +1,9 @@
-// Limita o fps do jogo interceptando requestAnimationFrame dentro da página.
-// fps = 0 desliga o limite. Reaplicar é seguro (idempotente).
 const script = (fps) => `
 (() => {
   const w = window;
   const FPS = ${fps};
   if (!w.__pmFps) {
-    if (!FPS) return; // nada a desligar e nada instalado
+    if (!FPS) return;
     const state = {
       interval: 0,
       orig: w.requestAnimationFrame,
@@ -20,7 +18,6 @@ const script = (fps) => `
       const born = state.interval ? slotOf(performance.now()) : 0;
       const run = (ts) => {
         if (!pending.has(id)) return;
-        // ainda no mesmo intervalo em que foi pedido: espera o próximo quadro
         if (state.interval && slotOf(ts) <= born) {
           pending.set(id, state.orig.call(w, run));
           return;
@@ -46,9 +43,8 @@ const script = (fps) => `
 
 export function aplicarLimiteFps(webview, fps) {
   try {
-    // Antes de o webview ser anexado, o método ainda não existe
     if (typeof webview?.executeJavaScript !== 'function') return Promise.resolve();
-    return webview.executeJavaScript(script(fps)).catch(() => { /* ainda não está pronto */ });
+    return webview.executeJavaScript(script(fps)).catch(() => { });
   } catch {
     return Promise.resolve();
   }

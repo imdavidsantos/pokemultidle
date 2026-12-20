@@ -36,7 +36,7 @@
 .huntsim__close:hover { color: var(--text); }
 
 .huntsim__view {
-  display: inline-flex; /* webview precisa disso para dimensionar */
+  display: inline-flex;
   flex: 1;
   min-height: 0;
   width: 100%;

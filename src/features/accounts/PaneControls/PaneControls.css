@@ -35,7 +35,6 @@
 
 .controls__group { display: flex; align-items: center; gap: 2px; }
 
-
 .controls__btn,
 .controls__zoom {
   display: inline-flex;
@@ -65,7 +64,6 @@
 
 .controls__spacer { flex: 1; }
 
-/* Volume: botão de config com o slider num painel embaixo */
 .controls__volume { position: relative; }
 
 .controls__popover {
@@ -93,13 +91,11 @@
   text-align: right;
 }
 
-/* Âncora p/ popovers abrirem embaixo do próprio botão */
 .controls__anchor { position: relative; }
 .controls__popover--col { flex-direction: column; align-items: stretch; gap: 2px; width: max-content; max-width: 240px; padding: 6px 8px; }
 .controls__hint { color: var(--muted); white-space: normal; }
 .controls__btn--confirm { background: var(--danger); color: #fff; }
 
-/* Bolinha de status */
 .controls__dot {
   flex: none;
   width: 10px;
@@ -110,7 +106,6 @@
 .controls__dot.is-on  { background: #2ecc71; box-shadow: 0 0 6px #2ecc71aa; }
 .controls__dot.is-off { background: #e74c3c; box-shadow: 0 0 6px #e74c3caa; }
 
-/* Painel de config: mesmo tamanho de fonte em todas as opções */
 .controls__popover--col .controls__btn,
 .controls__popover--col .controls__hint,
 .controls__popover--col .controls__conta {
@@ -119,7 +114,6 @@
   border-radius: 2px;
 }
 
-/* Nome da conta, centralizado e separado das opções por um traço */
 .controls__conta {
   padding-top: 6px;
   border-top: 1px solid var(--line);
@@ -142,7 +136,6 @@
   }
 }
 
-/* RAM / CPU do jogo da conta */
 .controls__uso-area {
   flex: 1;
   min-width: 0;

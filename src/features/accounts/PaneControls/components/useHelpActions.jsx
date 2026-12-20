@@ -3,12 +3,9 @@ import { StockIcon } from '../../../../shared/icons/StockIcon';
 import { SheetIcon } from '../../../../shared/icons/SheetIcon';
 import { BoltIcon } from '../../../../shared/icons/BoltIcon';
 
-// Ações do menu de ajuda. Para acrescentar uma nova, é só colocar mais um item na lista.
 export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleUltraJogo, onToggleTwitch, onToggleKick }) {
-  // resultado de cada ação: { [id]: { tipo: 'ok' | 'err', msg? } }
   const [feedback, setFeedback] = useState({});
 
-  // Roda a ação e mostra ✓ ou ⚠ por um instante
   const executar = (id, fn) => async () => {
     try {
       const resultado = await fn();

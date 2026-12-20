@@ -25,7 +25,6 @@ export const removerRegraVenda = (id) => {
   limparStatusVenda(id);
 };
 
-// Situação de cada regra, escrita pelo motor (vendaAutoMotor.js): { tipo: 'ok' | 'erro' | 'espera', texto, em }. Não é salva.
 const statusStore = createStore({});
 export const useStatusVendaAuto = () => statusStore.use();
 export const definirStatusVenda = (id, st) => statusStore.set((s) => ({ ...s, [id]: { ...st, em: Date.now() } }));

@@ -1,7 +1,6 @@
 import React from 'react';
 import Icone from './Icone';
 
-// cantos se aproximando: "voltar para todas"
 export default function IconeReduzir(props) {
   return (
     <Icone {...props}>

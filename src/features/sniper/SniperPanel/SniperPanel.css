@@ -6,7 +6,7 @@
   --sn-radius: 5px;
 
   position: fixed;
-  top: 36px;                       /* altura da TopBar + respiro */
+  top: 36px;
   right: 6px;
   z-index: 50;
   width: min(620px, calc(100vw - 12px));
@@ -22,7 +22,6 @@
   font-size: 13px;
 }
 
-/* ---------- Cabeçalho ---------- */
 .sniper__bar {
   display: flex;
   align-items: center;
@@ -41,7 +40,6 @@
 }
 .sniper__fechar:hover { background: var(--panel-2); color: var(--text); }
 
-/* ---------- Abas de conta ---------- */
 .sniper__abas {
   display: flex; gap: 4px; flex-wrap: wrap;
   padding: 8px 12px;
@@ -65,7 +63,6 @@
   font-weight: 600;
 }
 
-/* ---------- Topo fixo: modo + status (não rola) ---------- */
 .sniper__topo {
   display: grid;
   gap: 8px;
@@ -74,7 +71,6 @@
   background: var(--panel);
 }
 
-/* Seletor de modo (Desligado / Simulação / Ligado) */
 .sniper__seg {
   display: grid;
   grid-auto-flow: column;
@@ -102,7 +98,6 @@
 .sniper__seg-btn--sim.is-on  { background: #a8841c; }
 .sniper__seg-btn--real.is-on { background: var(--sn-ok); color: #04210f; }
 
-/* Explicação do modo atual */
 .sniper__modo {
   padding: 6px 10px;
   border-left: 3px solid var(--line);
@@ -116,7 +111,6 @@
 .sniper__modo--sim  { border-left-color: var(--sn-warn); color: var(--sn-warn); }
 .sniper__modo--real { border-left-color: var(--sn-ok); color: var(--text); }
 
-/* Status de conexão com bolinha */
 .sniper__status {
   display: flex; align-items: center; gap: 8px;
   font-size: 12px; color: var(--muted);
@@ -129,7 +123,6 @@
 }
 .sniper__saldo { margin-left: auto; display: flex; gap: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
 
-/* ---------- Corpo rolável ---------- */
 .sniper__body {
   display: flex; flex-direction: column; gap: 16px;
   padding: 12px;
@@ -141,11 +134,9 @@
 .sniper__body::-webkit-scrollbar { width: 6px; }
 .sniper__body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 
-/* Compat: caso algum componente ainda use as classes antigas */
 .sniper__chaves { display: flex; gap: 18px; flex-wrap: wrap; }
 .sniper__check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
 
-/* ---------- Seções ---------- */
 .sniper__titulo-sec {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; margin-bottom: 8px;
@@ -162,7 +153,6 @@
   text-align: center; font-size: 12px; color: var(--muted);
 }
 
-/* ---------- Regras ---------- */
 .sniper__regra {
   display: grid; gap: 8px;
   padding: 10px 10px 10px 12px;
@@ -186,7 +176,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Inputs ---------- */
 .sniper__input {
   box-sizing: border-box;
   padding: 6px 8px;
@@ -206,7 +195,6 @@ input.sniper__input[type='number'] { -moz-appearance: textfield; appearance: tex
 input.sniper__input[type='number']::-webkit-outer-spin-button,
 input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-/* ---------- Botões ---------- */
 .sniper__btn {
   padding: 5px 12px;
   border: 1px solid var(--line);
@@ -223,7 +211,6 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .sniper__btn--primario:hover { background: var(--accent); color: #fff; }
 .sniper__btn--perigo:hover { background: var(--sn-bad); border-color: var(--sn-bad); color: #fff; }
 
-/* Foco visível para teclado */
 .sniper button:focus-visible,
 .sniper select:focus-visible,
 .sniper input[type='checkbox']:focus-visible {
@@ -233,7 +220,6 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 
 .sniper__aviso-regra { width: 100%; font-size: 11px; color: var(--sn-warn); }
 
-/* ---------- Log ---------- */
 .sniper__log { display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
 .sniper__log-item { display: flex; align-items: baseline; gap: 6px; font-size: 12px; }
 .sniper__hora { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
@@ -244,7 +230,6 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .sniper__selo--warn { background: var(--sn-warn); }
 .sniper__selo--erro { background: var(--sn-bad); }
 
-/* ---------- Diagnóstico ---------- */
 .sniper__diag { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--sn-radius); background: var(--panel-2); font-size: 12px; }
 .sniper__diag-titulo { font-weight: 600; }
 .sniper__diag-passo { display: grid; gap: 2px; color: var(--muted); }
@@ -254,7 +239,6 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .sniper__diag-trafego { color: var(--muted); word-break: break-word; }
 .sniper__diag-erro { color: #f85149; word-break: break-word; }
 
-/* ---------- Picker de pokémon/item ---------- */
 .sniper__linha--topo { align-items: flex-start; }
 .sniper__linha--topo > select, .sniper__linha--topo > input[type='checkbox'] { margin-top: 3px; }
 
@@ -275,14 +259,12 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .sniper__resolvido.is-ok { color: #2e9e5b; }
 .sniper__resolvido.is-erro { color: var(--sn-warn); }
 
-/* ---------- Resultado da varredura por regra ---------- */
 .sniper__scan { width: 100%; font-size: 11px; color: var(--muted); }
 .sniper__scan--dentro { color: #2e9e5b; }
 .sniper__scan--acima { color: var(--muted); }
 .sniper__scan--sem-id, .sniper__scan--sem-teto, .sniper__scan--limite, .sniper__scan--velho { color: var(--sn-warn); }
 .sniper__scan--fora-do-mercado, .sniper__scan--aguardando { color: var(--sn-info); }
 
-/* ---------- Mobile / janela estreita ---------- */
 @media (max-width: 520px) {
   .sniper__seg-btn { padding: 8px 4px; font-size: 12px; }
   .sniper__saldo { margin-left: 0; width: 100%; }
@@ -313,7 +295,7 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
   background: #8b5cf6;
   border-color: #8b5cf6;
 }
-/* Tique branco dentro da bolinha */
+
 .sniper input[type='checkbox']::after {
   content: '';
   position: absolute;
@@ -339,7 +321,7 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 }
 
 .sniper * {
-  scrollbar-width: thin;                                /* Firefox */
+  scrollbar-width: thin;
   scrollbar-color: rgba(139, 92, 246, 0.55) transparent;
 }
 .sniper *::-webkit-scrollbar { width: 4px; height: 4px; }
@@ -349,7 +331,7 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
   border-radius: 2px;
 }
 .sniper *::-webkit-scrollbar-thumb:hover { background: #8b5cf6; }
-.sniper *::-webkit-scrollbar-button { display: none; } /* tira as setinhas */
+.sniper *::-webkit-scrollbar-button { display: none; }
 
 .sniper--centro {
   --sn-centro-w: 1400px;
@@ -375,12 +357,10 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
   backdrop-filter: blur(2px);
 }
 
-/* Blocos do corpo: no painel pequeno só empilham */
 .sniper__area-share,
 .sniper__area-regras { min-width: 0; }
 .sniper__area-extra { display: grid; gap: 16px; min-width: 0; align-content: start; }
 
-/* Duas colunas: regras à esquerda; compartilhar, globais e log à direita */
 .sniper--centro .sniper__body {
   flex: 1 1 auto;
   display: grid;
@@ -391,7 +371,7 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
     "regras extra";
   gap: 16px 20px;
   padding: 16px;
-  overflow: hidden;          /* cada coluna rola sozinha */
+  overflow: hidden;
 }
 .sniper--centro .sniper__area-regras { grid-area: regras; overflow-y: auto; padding-right: 6px; }
 .sniper--centro .sniper__area-share  { grid-area: share; }
@@ -412,14 +392,12 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
   .sniper--centro .sniper__area-extra { overflow: visible; padding-right: 0; }
 }
 
-/* ---------- Cards de regras (RuleCard) ---------- */
 .sniper__cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
 }
 
-/* Editor aberto (nova regra ou regra clicada): ocupa a linha inteira */
 .sniper__editor {
   grid-column: 1 / -1;
   display: grid;
@@ -445,13 +423,12 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
 .rcard:hover { border-color: var(--accent); transform: translateY(-1px); }
 .rcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rcard.is-off { border-style: dashed; }
-/* Pausada: escurece só o conteúdo, a bolinha continua nítida para reativar */
+
 .rcard.is-off .rcard__img,
 .rcard.is-off .rcard__nome,
 .rcard.is-off .rcard__preco,
 .rcard.is-off .rcard__rodape { opacity: 0.4; filter: grayscale(1); }
 
-/* Pausada: selo no meio do card, por cima do conteúdo escurecido (não intercepta cliques) */
 .rcard__pausada {
   position: absolute; top: 60%; left: 50%;
   transform: translate(-50%, -50%);
@@ -465,7 +442,6 @@ input.sniper__input[type='number']::-webkit-inner-spin-button { -webkit-appearan
   z-index: 1;
 }
 
-/* X de excluir: canto superior direito, espelhando a bolinha da esquerda */
 .sniper .rcard button.rcard__remover {
   position: absolute; top: 6px; right: 6px;
   width: 20px; height: 20px;

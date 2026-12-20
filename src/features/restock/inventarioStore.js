@@ -2,9 +2,6 @@ import { createStore } from '../../shared/createStore';
 import { lerCachePrecos } from './utils/precos';
 import { lerJson, gravarJson } from '../../shared/storage';
 
-// Inventário de cada conta, lido dos pacotes do jogo (estado.items / estado.balls) pelo webview-preload.
-// Não depende da tela em que a conta está: o jogo manda esses dados sozinho.
-//   slot -> { items: { [id]: qtd }, balls: { [id]: qtd }, nomes: { [id]: { nome, icone } }, bolas: [...], auto: { revive, potion }, em }
 const store = createStore({});
 
 // Onde o jogo guarda os ícones (conferido no F12): bolas em .../ui/ball-ultra.png, itens do market em .../markitems/max_revive.png
@@ -28,7 +25,7 @@ export function registrarInventario(slot, d) {
       [slot]: {
         items: d.items || {},
         balls: d.balls || {},
-        nomes: { ...(ant.nomes || {}), ...(d.nomes || {}) },   // nomes só chegam para o que você tem: guarda os já vistos
+        nomes: { ...(ant.nomes || {}), ...(d.nomes || {}) },
         bolas: d.bolas || ant.bolas || [],
         auto: d.auto || ant.auto || { revive: [], potion: [] },
         em: Date.now(),
@@ -37,12 +34,11 @@ export function registrarInventario(slot, d) {
   });
 }
 
-// ---------- itens já vistos ----------
 // O jogo só manda o que você TEM: quando um item zera, ele some do inventário e, sem isso, sumiria também da lista
 // do reabastecimento (e o automático nunca mais compraria). Por isso guardamos, por conta, tudo o que já foi visto
 // (nome, ícone, preço, grupo) e, quando o item some do inventário, ele volta à lista com qtd 0.
 const CHAVE_VISTOS = 'pokemultidle-itens-vistos-v1';
-let vistosMem = null;   // { [slot]: { [id]: { id, nome, icone, preco, moeda, compravel, grupo } } }
+let vistosMem = null;
 
 const lerVistos = () => {
   if (!vistosMem) {
@@ -52,7 +48,6 @@ const lerVistos = () => {
   return vistosMem;
 };
 
-// Junta o que já se sabia com o que chegou agora, sem perder informação boa (preço/grupo) quando a leitura nova vem sem ela.
 const mesclarVisto = (ant, novo) => ({
   ...ant,
   ...novo,
@@ -68,7 +63,7 @@ function lembrarVistos(slot, lista) {
   const novoSlot = { ...doSlot };
   let mudou = false;
   for (const { qtd, ...info } of lista) {   // eslint-disable-line no-unused-vars
-    if (info.nome && /^(Item|Ball) #/.test(info.nome)) continue;   // sem nome real ainda: espera chegar o nome
+    if (info.nome && /^(Item|Ball) #/.test(info.nome)) continue;
     const junto = mesclarVisto(doSlot[info.id], info);
     if (JSON.stringify(junto) !== JSON.stringify(doSlot[info.id])) { novoSlot[info.id] = junto; mudou = true; }
   }
@@ -82,8 +77,6 @@ function lembrarVistos(slot, lista) {
 export const lerInventario = (slot) => store.get()[slot] || null;
 export const useInventario = (slot) => store.use((s) => s[slot] || null);
 
-// Itens no mesmo formato que o restock sempre usou: { id: 'b4' | 'i205', nome, qtd, icone, preco, moeda, compravel, grupo }.
-// Devolve null enquanto o jogo ainda não mandou o inventário (quem chama pode usar a leitura pela tela).
 export function listarDoSocket(slot) {
   const inv = lerInventario(slot);
   if (!inv) return null;
@@ -98,7 +91,7 @@ export function listarDoSocket(slot) {
       id: `b${id}`,
       nome: cat?.nome || `Ball #${id}`,
       qtd,
-      icone: cat?.icone || iconeBola(cat?.nome),   // a Beast Ball vem com ícone do jogo; as outras seguem ball-<nome>.png
+      icone: cat?.icone || iconeBola(cat?.nome),
       preco,
       moeda: 'ouro',
       compravel,
@@ -109,7 +102,7 @@ export function listarDoSocket(slot) {
   for (const [id, qtd] of Object.entries(inv.items)) {
     const num = Number(id);
     const grupo = inv.auto.revive.includes(num) ? 'revive' : inv.auto.potion.includes(num) ? 'potion' : null;
-    const p = precos[`i${id}`];   // preço lido do market no passado (se houver); revive/potion compram sem ele
+    const p = precos[`i${id}`];
     const nome = inv.nomes[id]?.nome || `Item #${id}`;
     lista.push({
       id: `i${id}`,
@@ -123,12 +116,11 @@ export function listarDoSocket(slot) {
     });
   }
 
-  // itens que já foram vistos mas não estão mais no inventário (zerou): voltam com qtd 0 para o reabastecimento comprar de novo
   const vistos = lembrarVistos(slot, lista);
   const naLista = new Set(lista.map((i) => i.id));
   for (const [id, v] of Object.entries(vistos)) {
     if (naLista.has(id)) continue;
-    const p = id.startsWith('i') ? precos[id] : null;   // preço atualizado do market, se houver
+    const p = id.startsWith('i') ? precos[id] : null;
     const num = Number(id.slice(1));
     const grupo = id.startsWith('i')
       ? (inv.auto.revive.includes(num) ? 'revive' : inv.auto.potion.includes(num) ? 'potion' : v.grupo ?? null)

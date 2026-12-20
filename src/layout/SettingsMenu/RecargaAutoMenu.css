@@ -1,4 +1,3 @@
-/* Seção "Recarga automática" do menu de configurações */
 .recarga {
   display: flex;
   flex-direction: column;
@@ -50,7 +49,6 @@
   color: var(--text);
 }
 
-/* Interruptor (liga/desliga) */
 .sw { position: relative; flex: none; display: inline-block; width: 34px; height: 18px; cursor: pointer; }
 .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sw__trilho { position: absolute; inset: 0; border-radius: 9px; background: var(--line); transition: background 0.15s; pointer-events: none; }

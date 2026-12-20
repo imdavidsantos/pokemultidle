@@ -1,10 +1,8 @@
 // Tudo que depende do HTML interno do jogo para copiar a ficha fica aqui.
 // Se o jogo mudar um id numa atualização, é só ajustar este arquivo.
-const OPEN_SELECTOR = '#ativo-card';     // pokémon "Em campo"
-const CLOSE_SELECTOR = '#ficha-fechar';  // botão × da ficha
+const OPEN_SELECTOR = '#ativo-card';
+const CLOSE_SELECTOR = '#ficha-fechar';
 
-// Roda dentro da página do jogo: abre a ficha do pokémon em campo (escondida),
-// captura o texto que o jogo copiaria, e fecha a ficha.
 const SCRIPT = `
 (async ({ openSel, closeSel }) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -12,7 +10,6 @@ const SCRIPT = `
   const opener = document.querySelector(openSel);
   if (!opener) throw new Error('Pokémon em campo não encontrado na tela');
 
-  // esconde a ficha enquanto copia, para não piscar
   const hide = document.createElement('style');
   hide.textContent = '#ficha { visibility: hidden !important; }';
   document.head.appendChild(hide);
@@ -20,7 +17,7 @@ const SCRIPT = `
   const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
   try {
     opener.click();
-    await wait(200); // tempo da ficha montar
+    await wait(200);
     const btn = document.getElementById('fi-gpt');
     if (!btn) throw new Error('Botão da ficha não encontrado');
     return await new Promise((resolve, reject) => {

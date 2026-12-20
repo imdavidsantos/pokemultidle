@@ -17,8 +17,8 @@ export default function useEconomia() {
 
     if (modo === 'ultra') {
       const api = window.economia;
-      if (!api) { aplicar('on'); return; }   // fora do Electron não há janela para ocultar
-      aplicar('ultra');                      // primeiro esconde/silencia as telas, depois oculta a janela
+      if (!api) { aplicar('on'); return; }
+      aplicar('ultra');
       try {
         const r = await api.ultra(true);
         if (!r?.ok) aplicar('on');
@@ -35,7 +35,6 @@ export default function useEconomia() {
     aplicar(modo);
   }, [aplicar]);
 
-  // Esc sai do modo (só 'on' e 'ultra', que escondem as telas; o 'leve' não atrapalha o uso normal)
   useEffect(() => {
     if (eco !== 'on' && eco !== 'ultra') return undefined;
     const onKey = (e) => { if (e.key === 'Escape') setEco('off'); };
@@ -43,7 +42,6 @@ export default function useEconomia() {
     return () => window.removeEventListener('keydown', onKey);
   }, [eco, setEco]);
 
-  // O processo principal avisa quando você sai pela bandeja (ou restaura a janela minimizada)
   useEffect(() => window.economia?.aoSair?.(() => aplicar('off')), [aplicar]);
 
   return { eco, setEco };
