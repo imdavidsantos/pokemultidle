@@ -3,9 +3,14 @@
 // A interface (React) continua sem throttling: sniper, restock e resgates rodam nela e não podem atrasar.
 const { Tray, Menu, nativeImage, webContents } = require('electron');
 
-function setupEconomia({ app, ipcMain, iconPath, obterJanela, log }) {
+const TITULO_TRAY = 'Pokemultidle: modo ultra economia';
+const INTERVALO_TOOLTIP_MS = 5000;
+const formatarMb = (mb) => (mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} GB` : `${mb} MB`);
+
+function setupEconomia({ app, ipcMain, iconPath, obterJanela, obterUso, log }) {
   let ativo = false;
   let tray = null;
+  let timerTooltip = null;
   let aoRestaurar = null;
 
   const janelaViva = () => {
@@ -23,10 +28,25 @@ function setupEconomia({ app, ipcMain, iconPath, obterJanela, log }) {
     }
   };
 
+  const atualizarTooltip = () => {
+    if (!tray) return;
+    try {
+      const uso = obterUso ? obterUso() : null;
+      tray.setToolTip(uso && uso.ok
+        ? `${TITULO_TRAY}\nRAM ${formatarMb(uso.mb)} · CPU ${uso.cpu}%`
+        : TITULO_TRAY);
+    } catch (err) { log.warn('Não consegui atualizar o tooltip da bandeja:', err); }
+  };
+
+  const pararTooltip = () => {
+    if (timerTooltip) { clearInterval(timerTooltip); timerTooltip = null; }
+  };
+
   function sair(avisarInterface) {
     if (!ativo) return;
     ativo = false;
-    if (tray) { try { tray.destroy(); } catch { /* já destruído */ } tray = null; }
+    pararTooltip();
+    if (tray) { try { tray.destroy(); } catch { } tray = null; }
     const janela = janelaViva();
     if (!janela) return;
     if (aoRestaurar) { janela.removeListener('restore', aoRestaurar); aoRestaurar = null; }
@@ -47,7 +67,7 @@ function setupEconomia({ app, ipcMain, iconPath, obterJanela, log }) {
       const icone = nativeImage.createFromPath(iconPath);
       if (!icone.isEmpty()) {
         tray = new Tray(icone.resize({ width: 16, height: 16 }));
-        tray.setToolTip('Pokemultidle: modo ultra economia');
+        tray.setToolTip(TITULO_TRAY);
         tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Sair do modo ultra economia', click: () => sair(true) }]));
         tray.on('click', () => sair(true));
       }
@@ -60,11 +80,12 @@ function setupEconomia({ app, ipcMain, iconPath, obterJanela, log }) {
     throttling(janela, true);
 
     if (tray) {
+      atualizarTooltip();
+      timerTooltip = setInterval(atualizarTooltip, INTERVALO_TOOLTIP_MS);
       janela.hide();
       log.info('Modo ultra economia ligado (janela oculta)');
       return { ok: true, modo: 'oculta' };
     }
-    // Plano B: sem ícone na bandeja não dá para voltar de uma janela oculta, então só minimiza
     aoRestaurar = () => sair(true);
     janela.once('restore', aoRestaurar);
     janela.minimize();
@@ -75,13 +96,13 @@ function setupEconomia({ app, ipcMain, iconPath, obterJanela, log }) {
   ipcMain.removeHandler('economia:ultra');
   ipcMain.handle('economia:ultra', (e, ligar) => {
     const janela = janelaViva();
-    if (!janela || e.sender !== janela.webContents) return { ok: false };   // só a interface principal pode pedir
+    if (!janela || e.sender !== janela.webContents) return { ok: false };
     if (ligar) return entrar();
     sair(false);
     return { ok: true };
   });
 
-  app.on('before-quit', () => { if (tray) { try { tray.destroy(); } catch { /* ok */ } tray = null; } });
+  app.on('before-quit', () => { pararTooltip(); if (tray) { try { tray.destroy(); } catch { } tray = null; } });
 }
 
 module.exports = { setupEconomia };

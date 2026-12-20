@@ -14,10 +14,9 @@ if (!app.isPackaged) {
 }
 
 const isDev = process.env.NODE_ENV === 'development';
-const ABRIR_DEVTOOLS = false;    // só vale no npm run dev; sempre mudar quando quiser abrir o devtools
-const VER_DESEMPENHO = false;   // só vale no npm run dev; sempre mudar quando quiser ver o desempenho
+const ABRIR_DEVTOOLS = false;
+const VER_DESEMPENHO = false;
 
-// <webview>: só pode abrir os sites que o app usa e só o jogo recebe o preload do app
 const ORIGEM_JOGO = 'https://pokeidle.io';
 const ORIGENS_WEBVIEW = [ORIGEM_JOGO, 'https://pokeidleguide.io'];
 const PRELOAD_JOGO = path.resolve(__dirname, 'webview-preload.js');
@@ -29,13 +28,10 @@ const ehPreloadDoJogo = (v) => {
   } catch { return false; }
 };
 
-const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 horas
-const PRIMEIRA_CHECAGEM_MS = 8000;             // deixa o app abrir antes de checar atualização
-const FALHAS_PARA_AVISAR = 3;                  // checagens seguidas com erro até avisar o usuário
+const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const PRIMEIRA_CHECAGEM_MS = 8000;
+const FALHAS_PARA_AVISAR = 3;
 
-// ---------------------------------------------------------------------------
-// Log em arquivo (sem dependência nova). Fica na pasta de dados do app: <userData>/logs/main.log
-// ---------------------------------------------------------------------------
 const PASTA_LOGS = path.join(app.getPath('userData'), 'logs');
 const ARQ_LOG = path.join(PASTA_LOGS, 'main.log');
 const LOG_MAX_BYTES = 512 * 1024;
@@ -50,9 +46,9 @@ function escrever(nivel, args) {
   const linha = `${new Date().toISOString()} [${nivel}] ${args.map(texto).join(' ')}\n`;
   try {
     fs.mkdirSync(PASTA_LOGS, { recursive: true });
-    try { if (fs.statSync(ARQ_LOG).size > LOG_MAX_BYTES) fs.renameSync(ARQ_LOG, `${ARQ_LOG}.old`); } catch { /* ainda não existe */ }
+    try { if (fs.statSync(ARQ_LOG).size > LOG_MAX_BYTES) fs.renameSync(ARQ_LOG, `${ARQ_LOG}.old`); } catch { }
     fs.appendFileSync(ARQ_LOG, linha);
-  } catch { /* log nunca pode derrubar o app */ }
+  } catch { }
 }
 
 const log = {
@@ -61,7 +57,6 @@ const log = {
   error: (...a) => { console.error(...a); escrever('error', a); },
 };
 
-// Único caminho para abrir links no navegador do usuário: só https: dos sites conhecidos (ver linksExternos.js).
 function abrirExterno(url) {
   if (!urlExternaPermitida(url)) {
     log.warn(`Link externo bloqueado: ${url}`);
@@ -70,9 +65,6 @@ function abrirExterno(url) {
   shell.openExternal(url).catch((err) => log.warn('Não consegui abrir o link externo:', err));
 }
 
-// ---------------------------------------------------------------------------
-// Estado de saúde: detecta "abriu mal" e "atualização não foi aplicada" na abertura seguinte.
-// ---------------------------------------------------------------------------
 const ARQ_ESTADO = path.join(app.getPath('userData'), 'saude.json');
 
 function lerEstado() {
@@ -80,12 +72,11 @@ function lerEstado() {
 }
 
 function salvarEstado(patch) {
-  const novo = { ...lerEstado(), ...patch };   // valor undefined some do JSON
+  const novo = { ...lerEstado(), ...patch };
   try { fs.writeFileSync(ARQ_ESTADO, JSON.stringify(novo)); } catch (err) { log.warn('Não consegui gravar saude.json:', err); }
   return novo;
 }
 
-// Lê o que ficou da última execução, devolve os avisos e já marca esta abertura como "em andamento".
 function verificarSaude() {
   const est = lerEstado();
   const versao = app.getVersion();
@@ -120,7 +111,6 @@ async function mostrarAvisos(avisos) {
   if (response === 0) shell.openPath(PASTA_LOGS);
 }
 
-// Erros que antes passavam em silêncio
 let avisouErroGlobal = false;
 process.on('uncaughtException', (err) => {
   log.error('uncaughtException:', err);
@@ -131,9 +121,6 @@ process.on('uncaughtException', (err) => {
 });
 process.on('unhandledRejection', (r) => log.error('unhandledRejection:', r));
 
-// ---------------------------------------------------------------------------
-// Atualizador: nunca pode impedir o app de abrir
-// ---------------------------------------------------------------------------
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -141,7 +128,6 @@ try {
   log.error('Não consegui carregar o electron-updater (confira se ele está em "dependencies" do package.json):', err);
 }
 
-// Motivo pelo qual o atualizador não pode funcionar neste pacote (ou null se está tudo certo).
 function motivoSemAtualizador() {
   if (!autoUpdater) return 'o módulo de atualização não está no pacote instalado';
   if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) {
@@ -150,9 +136,6 @@ function motivoSemAtualizador() {
   return null;
 }
 
-// Verificação manual (menu Configurações → Verificar atualizações).
-// Devolve o resultado para a interface. Se houver versão nova, o diálogo de
-// "Atualização disponível" continua sendo aberto pelo handler normal.
 function manualCheck() {
   return new Promise((resolve) => {
     let settled = false;
@@ -179,10 +162,10 @@ function manualCheck() {
 }
 
 function setupAutoUpdate(win) {
-  let busy = false;           // pergunta aberta ou download em andamento
-  let dismissed = false;      // usuário escolheu "Depois": a checagem automática não pergunta de novo
-  let readyToInstall = false; // atualização já baixada
-  let baixando = false;       // download em andamento (para saber se um erro foi de download)
+  let busy = false;
+  let dismissed = false;
+  let readyToInstall = false;
+  let baixando = false;
   let versaoBaixada = null;
   let falhasChecagem = 0;
   let avisouFalhas = false;
@@ -190,26 +173,23 @@ function setupAutoUpdate(win) {
 
   const motivo = app.isPackaged ? motivoSemAtualizador() : null;
 
-  // Diálogo preso à janela só se ela ainda existe
   const caixa = (opts) => (win && !win.isDestroyed() ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
   const barra = (v) => { if (win && !win.isDestroyed()) win.setProgressBar(v); };
 
-  // Pedido vindo do botão da interface (registrado antes do return do modo dev)
-  ipcMain.removeHandler('updater:check'); // evita registro duplicado se a janela for recriada
+  ipcMain.removeHandler('updater:check');
   ipcMain.handle('updater:check', async () => {
     if (!app.isPackaged) return { status: 'dev' };
     if (motivo) return { status: 'error', message: `Atualização indisponível: ${motivo}.` };
     if (readyToInstall) return { status: 'ready' };
     if (busy) return { status: 'busy' };
-    dismissed = false; // pedido manual: volta a perguntar se houver versão nova
+    dismissed = false;
     return manualCheck();
   });
 
-  if (!app.isPackaged) return; // em desenvolvimento não há o que atualizar
+  if (!app.isPackaged) return;
 
   if (motivo) {
     log.error(`Atualizador desativado: ${motivo}.`);
-    // avisa uma vez por versão, para não incomodar a cada abertura
     if (lerEstado().avisouSemAtualizador !== app.getVersion()) {
       salvarEstado({ avisouSemAtualizador: app.getVersion() });
       mostrarAvisos([`O atualizador automático não vai funcionar: ${motivo}.`]);
@@ -223,9 +203,8 @@ function setupAutoUpdate(win) {
     error: (...a) => log.error('[updater]', ...a),
     debug: () => {},
   };
-  autoUpdater.autoDownload = false; // só baixa se o usuário aceitar
+  autoUpdater.autoDownload = false;
 
-  // Marca "instalando" para conferir, na próxima abertura, se a versão realmente mudou.
   const marcarInstalacao = () => {
     if (!versaoBaixada) return;
     salvarEstado({ instalando: { de: app.getVersion(), para: versaoBaixada, em: Date.now() } });
@@ -256,14 +235,14 @@ function setupAutoUpdate(win) {
       });
     } else {
       busy = false;
-      dismissed = true; // a checagem automática para de perguntar nesta sessão
+      dismissed = true;
     }
   });
 
   autoUpdater.on('update-not-available', () => { falhasChecagem = 0; });
 
   autoUpdater.on('download-progress', (p) => {
-    barra(p.percent / 100);   // progresso na barra de tarefas
+    barra(p.percent / 100);
     const pct = Math.floor(p.percent);
     if (pct % 25 === 0 && pct !== ultimoPct) { ultimoPct = pct; log.info(`Download da atualização: ${pct}%`); }
   });
@@ -287,7 +266,7 @@ function setupAutoUpdate(win) {
     if (response === 0) {
       marcarInstalacao();
       log.info('Reiniciando para instalar a atualização');
-      autoUpdater.quitAndInstall(false, true);   // false = mostra o instalador, true = reabre o app depois
+      autoUpdater.quitAndInstall(false, true);
     }
   });
 
@@ -295,7 +274,7 @@ function setupAutoUpdate(win) {
     log.error('Erro ao atualizar:', err);
     barra(-1);
     busy = false;
-    if (baixando) {   // erro durante o download: o usuário precisa saber
+    if (baixando) {
       baixando = false;
       await caixa({
         type: 'error',
@@ -313,7 +292,7 @@ function setupAutoUpdate(win) {
       falhasChecagem += 1;
       log.error(`Falha ao checar atualização (${falhasChecagem} seguidas):`, err);
       if (falhasChecagem >= FALHAS_PARA_AVISAR && !avisouFalhas) {
-        avisouFalhas = true;   // só uma vez por sessão
+        avisouFalhas = true;
         await caixa({
           type: 'warning',
           buttons: ['OK'],
@@ -325,11 +304,11 @@ function setupAutoUpdate(win) {
     });
   };
 
-  setTimeout(check, PRIMEIRA_CHECAGEM_MS);   // logo depois de abrir o app
-  setInterval(check, CHECK_INTERVAL_MS);     // e a cada 12 horas
+  setTimeout(check, PRIMEIRA_CHECAGEM_MS);
+  setInterval(check, CHECK_INTERVAL_MS);
 }
 
-let janelaPrincipal = null;   // usada pelo Twitch Presence para avisar a interface
+let janelaPrincipal = null;
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -349,14 +328,14 @@ function createWindow() {
       // O que protege a interface: contextIsolation, nodeIntegration desligado no <webview> (ver will-attach-webview)
       // e a lista de origens permitidas.
       sandbox: false,
-      webviewTag: true,            // necessário para <webview>
-      backgroundThrottling: false, // mantém os jogos rodando mesmo em segundo plano
+      webviewTag: true,
+      backgroundThrottling: false,
     },
   });
 
   win.webContents.on('will-attach-webview', (e, webPreferences, params) => {
     let origem = '';
-    try { origem = new URL(params.src).origin; } catch { /* src inválido */ }
+    try { origem = new URL(params.src).origin; } catch { }
     if (!ORIGENS_WEBVIEW.includes(origem)) {
       log.warn(`<webview> bloqueado (origem não permitida): ${params.src}`);
       e.preventDefault();
@@ -368,19 +347,17 @@ function createWindow() {
     webPreferences.nodeIntegrationInSubFrames = false;
   });
 
-  win.on('page-title-updated', (e) => e.preventDefault()); // mantém o título do app
+  win.on('page-title-updated', (e) => e.preventDefault());
   janelaPrincipal = win;
   win.on('closed', () => { if (janelaPrincipal === win) janelaPrincipal = null; });
 
-  // A interface carregou: esta abertura deu certo.
   win.webContents.once('did-finish-load', () => {
     salvarEstado({ iniciando: false, ultimaVersaoOk: app.getVersion() });
     log.info('Interface carregada');
   });
 
-  // Falhas que antes deixavam a janela em branco ou fechavam sem dizer nada
   win.webContents.on('did-fail-load', (_e, codigo, descricao, url, principal) => {
-    if (!principal || codigo === -3) return;   // -3 = carregamento cancelado, normal
+    if (!principal || codigo === -3) return;
     log.error(`Falha ao carregar a interface: ${descricao} (${codigo}) ${url}`);
     dialog.showErrorBox('Não foi possível carregar a interface', `${descricao} (${codigo})\n${url}\n\nLog: ${ARQ_LOG}`);
   });
@@ -403,18 +380,16 @@ function createWindow() {
 
   if (isDev) {
     win.loadURL('http://localhost:5173');
-    if (ABRIR_DEVTOOLS) win.webContents.openDevTools({ mode: 'detach' });   // console numa janela separada
+    if (ABRIR_DEVTOOLS) win.webContents.openDevTools({ mode: 'detach' });
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
-  // Links externos abrem no navegador padrão, mas só https: dos sites conhecidos (ver linksExternos.js)
   win.webContents.setWindowOpenHandler(({ url }) => {
     abrirExterno(url);
     return { action: 'deny' };
   });
 
-  // A janela principal nunca sai da interface do app: qualquer outra navegação vira link externo (filtrado).
   const raizApp = isDev ? 'http://localhost:5173' : pathToFileURL(path.join(__dirname, '..', 'dist')).href;
   win.webContents.on('will-navigate', (e, url) => {
     if (url.startsWith(raizApp)) return;
@@ -425,7 +400,6 @@ function createWindow() {
   setupAutoUpdate(win);
 }
 
-// Mantém os jogos ativos mesmo com a janela minimizada/oculta
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 // Também no modo ultra economia (janela oculta): sem o "throttling intensivo" (1 tick por minuto) dos timers escondidos
@@ -433,7 +407,7 @@ app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 app.whenReady().then(() => {
-  const avisos = verificarSaude();   // lê o que ficou da última execução
+  const avisos = verificarSaude();
   // Reset dos dados de uma conta: apaga cookies, login (localStorage/IndexedDB) e cache da partição dela.
   // A partição precisa ser a mesma usada no GameView.jsx.
   ipcMain.removeHandler('conta:limpar-dados');
@@ -442,7 +416,7 @@ app.whenReady().then(() => {
     if (!Number.isInteger(n) || n < 1) return { ok: false, erro: 'Conta inválida.' };
     try {
       const ses = session.fromPartition(`persist:pokemultidle-slot-${n}`);
-      await ses.clearStorageData();   // cookies, localStorage, IndexedDB, service workers...
+      await ses.clearStorageData();
       await ses.clearCache();
       await ses.clearAuthCache();
       log.info(`Dados da conta ${n} resetados`);
@@ -454,22 +428,20 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
   setupEconomia({
     app, ipcMain, log,
     iconPath: path.join(__dirname, '..', 'build', 'icon.png'),
     obterJanela: () => janelaPrincipal,
+    obterUso: totalDoApp,
   });
-  setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });   // memória de cada jogo (recarga automática)
-  if (avisos.length) mostrarAvisos(avisos);   // sem await: não segura a abertura do app
+  if (avisos.length) mostrarAvisos(avisos);
 
-  // Cofre dos tokens (criptografados com o safeStorage). Os tokens só são lidos aqui, no processo principal;
-  // a interface só guarda/remove e pergunta quais contas têm token.
   const cofre = setupTokenVault({
     app, ipcMain, safeStorage, log,
-    validar: { twitch: tokenValidoTwitch, kick: tokenValidoKick },   // também normaliza (ex.: tira o "Bearer")
+    validar: { twitch: tokenValidoTwitch, kick: tokenValidoKick },
   });
 
-  // Twitch Presence: registra os canais IPC uma vez (o miner roda em processos Python, um por conta)
   setupTwitchPresence({
     app, ipcMain, shell,
     obterToken: (slot) => cofre.obter('twitch', slot),
@@ -478,7 +450,6 @@ app.whenReady().then(() => {
     },
   });
 
-  // Kick Presence: mesmo esquema do Twitch (um processo Python por conta)
   setupKickPresence({
     app, ipcMain, shell,
     obterToken: (slot) => cofre.obter('kick', slot),
@@ -487,8 +458,6 @@ app.whenReady().then(() => {
     },
   });
 
-
-  // para ver as metricas de desempenho no cmd
   if (isDev && VER_DESEMPENHO) {
     setInterval(() => {
       const metricas = app.getAppMetrics();
