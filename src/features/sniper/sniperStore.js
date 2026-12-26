@@ -177,8 +177,12 @@ let seqLoja = 0;
 export const temLojaPendente = (slot) => { for (const reqId of pedidosLoja.keys()) if (reqId.startsWith(`${slot}-`)) return true; return false; };
 
 export function registrarEnviador(slot, fn) {
+  const anterior = enviadores[slot];
   enviadores[slot] = fn;
-  return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };
+  return () => {
+    if (enviadores[slot] !== fn) return;
+    if (anterior) enviadores[slot] = anterior; else delete enviadores[slot];
+  };
 }
 
 export function comprarLojaSocket(slot, { kind, id, qty }) {

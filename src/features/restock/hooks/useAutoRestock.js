@@ -85,7 +85,8 @@ export default function useAutoRestock({ itens, erro, carregar, onBuy, chave = '
   const marcar = (id, patch) => setEstados((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
 
   const avaliar = useCallback(async () => {
-    if (ocupado.current || !prontoRef.current) return;
+    // no modo Sem jogo quem compra é o electron/farm.js
+    if (window.__pmSemJogo || ocupado.current || !prontoRef.current) return;
     const lista = itensRef.current;
     if (!lista || !lista.length) return;
 

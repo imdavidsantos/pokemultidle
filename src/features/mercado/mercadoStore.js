@@ -6,10 +6,14 @@ const store = createStore({});
 const enviadores = {};
 
 export function registrarEnviadorMercado(slot, fn) {
+  const anterior = enviadores[slot];
   enviadores[slot] = fn;
   entregarPedidoMeus(slot);
   entregarQuerPokes(slot);
-  return () => { if (enviadores[slot] === fn) delete enviadores[slot]; };
+  return () => {
+    if (enviadores[slot] !== fn) return;
+    if (anterior) enviadores[slot] = anterior; else delete enviadores[slot];
+  };
 }
 
 const querPokes = new Set();

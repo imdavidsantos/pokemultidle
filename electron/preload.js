@@ -11,6 +11,27 @@ contextBridge.exposeInMainWorld('pokemultidle', {
   memoriaTotal: () => ipcRenderer.invoke('memoria:total'),                                   // { ok, mb, cpu, processos } do app inteiro
 });
 
+contextBridge.exposeInMainWorld('farm', {
+  preparar: (restock) => ipcRenderer.invoke('farm:preparar', restock),
+  conectar: () => ipcRenderer.invoke('farm:conectar'),
+  parar: () => ipcRenderer.invoke('farm:parar'),
+  bandeja: () => ipcRenderer.invoke('farm:bandeja'),
+  jogo: (slot, d) => ipcRenderer.invoke('farm:jogo', slot, d),
+  restock: (slot, r) => ipcRenderer.invoke('farm:restock', slot, r),
+  minimo: () => ipcRenderer.invoke('farm:minimo'),
+  sniper: (slot, cfg) => ipcRenderer.invoke('farm:sniper', slot, cfg),
+  aoSniper: (cb) => {
+    const f = (_e, d) => cb(d);
+    ipcRenderer.on('farm:sniper', f);
+    return () => ipcRenderer.removeListener('farm:sniper', f);
+  },
+  aoStatus: (cb) => {
+    const f = (_e, s) => cb(s);
+    ipcRenderer.on('farm:status', f);
+    return () => ipcRenderer.removeListener('farm:status', f);
+  },
+});
+
 // Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar
 contextBridge.exposeInMainWorld('economia', {
   ultra: (ligar) => ipcRenderer.invoke('economia:ultra', !!ligar),

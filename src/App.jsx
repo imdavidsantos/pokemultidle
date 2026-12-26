@@ -9,6 +9,7 @@ import useNomesPokemon from './features/vale/useNomesPokemon';
 import useEconomia from './features/economia/useEconomia';
 import useMotorVendaAuto from './features/mercado/vendaAutoMotor';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
+import FarmPane from './features/accounts/GameView/FarmPane.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
 
@@ -31,8 +32,9 @@ export default function App() {
   const [kickOpen, setKickOpen] = useState(false);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
   const nomesPokemon = useNomesPokemon(sniperOpen);
-  const { eco, setEco } = useEconomia();
-  const economia = eco === 'on' || eco === 'ultra';
+  const { eco, setEco } = useEconomia(accounts.filter((a) => a.enabled !== false).map((a) => a.slot));
+  const semJogo = eco === 'farm';
+  const economia = eco === 'on' || eco === 'ultra' || semJogo;
 
   useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
 
@@ -96,12 +98,14 @@ export default function App() {
         className="app__grid"
         style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
       >
+        {semJogo && <FarmPane accounts={accounts.filter((a) => a.enabled !== false)} onSair={() => setEco('off')} />}
         {accounts.map((account) => (
           <AccountPane
             key={account.slot}
             account={account}
             hidden={!isVisible(account.slot)}
             economia={economia}
+            semJogo={semJogo}
             leve={eco === 'leve'}
             focused={focusing && focusedSlot === account.slot}
             canRemove={count > 1}
@@ -124,7 +128,7 @@ export default function App() {
         {rmtOpen && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
         {sniperOpen && <SniperPanel accounts={accounts} nomesPokemon={nomesPokemon} onClose={() => setSniperOpen(false)} />}
       </Suspense>
-      {economia && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
+      {economia && !semJogo && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
     </div>
   );
 }

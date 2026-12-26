@@ -64,8 +64,8 @@ export default function RecargaAutoMenu() {
       )}
 
       <div className="recarga__linha">
-        <span>Mostrar RAM/CPU nas contas e no topo do app</span>
-        <Interruptor marcado={cfg.mostrarUso} onChange={(mostrarUso) => definirRecargaAuto({ mostrarUso })} rotulo="Mostrar RAM e CPU nas contas e no topo do app" />
+        <span>Mostrar a RAM/CPU.</span>
+        <Interruptor marcado={cfg.mostrarUso} onChange={(mostrarUso) => definirRecargaAuto({ mostrarUso })} rotulo="Mostrar RAM e CPU das contas" />
       </div>
     </section>
   );
