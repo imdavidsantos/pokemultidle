@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { MULTI_URL } from '../../config';
 import { SCRIPT_BARRA } from './barraMulti';
 import { scriptFicha, scriptRaio } from './acoesMulti';
@@ -6,13 +6,14 @@ import { scriptLeve } from './ecoMulti';
 import { aplicarLimiteFps } from '../accounts/fpsLimit';
 import { ECONOMIA_FPS } from '../../config';
 import './MultiView.css';
+import preloadJogo from '../../../electron/webview-preload.js?raw';
 import { registrarEvento } from '../jogo/jogoStore';
 import { registrarEnviadorMercado, registrarMercado } from '../mercado/mercadoStore';
-import { slotMulti } from './slotMulti';
+import { montarLeitor, slotMulti } from './rmtMulti';
 
 // Modo Multi: a página oficial do jogo, com sessão própria (o login fica salvo).
 // onBarra recebe o estado da barra do jogo (null enquanto ela não existir).
-const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref) {
+const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt }, ref) {
   const view = useRef(null);
   const rodar = (codigo) => {
     try { return view.current.executeJavaScript(codigo).catch(() => null); } catch { return Promise.resolve(null); }
@@ -36,24 +37,32 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref)
     rodar(`window.__pmm?.avisar(${Number(n)}, ${JSON.stringify(acao)}, ${ok})`);
   };
 
-  // RMT: liga cada quadro do Multi ao mercado, como o GameView faz com cada conta
+  // RMT: só liga o leitor nos quadros depois que o painel é aberto pela primeira vez
+  const [usarRmt, setUsarRmt] = useState(false);
+  useEffect(() => { if (rmt) setUsarRmt(true); }, [rmt]);
   useEffect(() => {
-    const wv = view.current;
-    const remover = [1, 2, 3, 4].map((n) => registrarEnviadorMercado(slotMulti(n), (pedido) => wv.send('pm-mercado', { ...pedido, quadro: n })));
-    const onIpc = (e) => {
-      const ev = e.args[0];
-      if (e.channel !== 'pm-tap' || !ev?.quadro) return;
-      const slot = slotMulti(ev.quadro);
-      if (ev.tipo === 'instalado') registrarEvento(slot, { tipo: 'preload' }); // o quadro (re)carregou
-      registrarEvento(slot, ev);
-      registrarMercado(slot, ev);
+    if (!usarRmt) return undefined;
+    const script = montarLeitor(preloadJogo);
+    const remover = [1, 2, 3, 4].map((n) => registrarEnviadorMercado(slotMulti(n),
+      (pedido) => rodar(`window.__pmmRmt?.pedir(${n}, ${JSON.stringify(pedido)})`)));
+    let ocupado = false;
+    const ler = async () => {
+      if (ocupado) return;
+      ocupado = true;
+      let eventos = await rodar('window.__pmmRmt ? window.__pmmRmt.ler() : null');
+      if (eventos === null) { await rodar(script); eventos = await rodar('window.__pmmRmt?.ler() ?? null'); }
+      for (const ev of eventos || []) {
+        const slot = slotMulti(ev.n);
+        if (ev.tipo === 'instalado') registrarEvento(slot, { tipo: 'preload' });
+        if (ev.tipo === 'conectado') registrarEvento(slot, ev);
+        registrarMercado(slot, ev);
+      }
+      ocupado = false;
     };
-    wv.addEventListener('ipc-message', onIpc);
-    return () => {
-      wv.removeEventListener('ipc-message', onIpc);
-      remover.forEach((r) => r());
-    };
-  }, []);
+    ler();
+    const timer = setInterval(ler, 300);
+    return () => { clearInterval(timer); remover.forEach((r) => r()); };
+  }, [usarRmt]);
 
   useImperativeHandle(ref, () => ({
     clicar: (id) => rodar(`window.__pmm?.clicar(${JSON.stringify(id)})`),
@@ -99,7 +108,7 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref)
 
   return (
     <main className="multi">
-      <webview ref={view} preload={window.pokemultidle?.webviewPreload} allowpopups="true" className="multi__webview" style={escondido ? { visibility: 'hidden' } : undefined} src={MULTI_URL} partition="persist:pokemultidle-multi" />
+      <webview ref={view} allowpopups="true" className="multi__webview" style={escondido ? { visibility: 'hidden' } : undefined} src={MULTI_URL} partition="persist:pokemultidle-multi" />
     </main>
   );
 });

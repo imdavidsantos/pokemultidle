@@ -375,8 +375,7 @@ function createWindow() {
     const preloadOk = origem === ORIGEM_JOGO && (ehPreloadDoJogo(webPreferences.preload) || ehPreloadDoJogo(webPreferences.preloadURL));
     if (!preloadOk) { delete webPreferences.preload; delete webPreferences.preloadURL; }
     webPreferences.nodeIntegration = false;
-    // Só o Multi roda o preload dentro dos quadros (as contas são iframes da página); o RMT lê o mercado por eles.
-    webPreferences.nodeIntegrationInSubFrames = preloadOk && new URL(params.src).pathname.startsWith('/multi');
+    webPreferences.nodeIntegrationInSubFrames = false;
   });
 
   win.on('page-title-updated', (e) => e.preventDefault());

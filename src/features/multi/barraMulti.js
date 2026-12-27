@@ -84,8 +84,10 @@ export const SCRIPT_BARRA = `(() => {
         quadros: [...document.querySelectorAll('section.mt-vaga')]
           .filter((s) => s.querySelector('iframe'))
           .map((s) => {
-            const texto = (s.querySelector('.mt-nome')?.textContent || '').trim();
-            return { n: parseInt(texto, 10), nome: texto.replace(/^[0-9]\\s*/, '') };
+            return {
+              n: parseInt(s.querySelector('.mt-nome .mt-num')?.textContent, 10),
+              nome: (s.querySelector('.mt-nick')?.textContent || '').trim(),
+            };
           })
           .filter((q) => q.n),
         abas: contas.map((b, i) => ({

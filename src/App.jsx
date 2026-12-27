@@ -9,7 +9,7 @@ import useEconomia from './features/economia/useEconomia';
 import MultiView from './features/multi/MultiView.jsx';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
-import { slotMulti } from './features/multi/slotMulti';
+import { slotMulti } from './features/multi/rmtMulti';
 import './App.css';
 
 const TwitchPontos = lazy(() => import('./features/stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx'));
@@ -37,7 +37,6 @@ export default function App() {
   const [twitchOpen, setTwitchOpen] = useState(false);
   const [kickOpen, setKickOpen] = useState(false);
   const [rmtOpen, setRmtOpen] = useState(false);
-  const contasMulti = (barraMulti?.quadros ?? []).map((q) => ({ slot: slotMulti(q.n), name: q.nome || `Conta ${q.n}` }));
   useEffect(() => { if (!multi) setPontos(null); }, [multi]);
   useEffect(() => {
     if (!pontos) return undefined;
@@ -45,6 +44,7 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [pontos]);
+  const contasMulti = (barraMulti?.quadros ?? []).map((q) => ({ slot: slotMulti(q.n), name: q.nome || `Conta ${q.n}` }));
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
   const { eco, setEco } = useEconomia();
   const economia = eco === 'on' || eco === 'ultra';
@@ -109,7 +109,7 @@ export default function App() {
         onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />
 
-      {multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} /> : (
+      {multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} rmt={rmtOpen} /> : (
         <main
           className="app__grid"
           style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
@@ -139,7 +139,7 @@ export default function App() {
       <Suspense fallback={null}>
         {multi && pontos && (() => {
           const Painel = pontos.tipo === 'twitch' ? TwitchPontos : KickPontos;
-          const nome = contasMulti.find((c) => c.slot === slotMulti(pontos.slot))?.name ?? `Conta ${pontos.slot}`;
+          const nome = barraMulti?.quadros?.find((q) => q.n === pontos.slot)?.nome || `Conta ${pontos.slot}`;
           return (
             <div className="pontos-centro" onClick={(e) => e.target === e.currentTarget && setPontos(null)}>
               <Painel key={`${pontos.tipo}${pontos.slot}`} slot={pontos.slot} nome={nome} onClose={() => setPontos(null)} />

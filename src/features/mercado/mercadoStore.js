@@ -60,7 +60,14 @@ export function registrarMercado(slot, ev) {
     try { localStorage.setItem(CHAVE_PEDIDO_MEUS, JSON.stringify(pedidoMeus)); } catch { }
     for (const outro of Object.keys(enviadores)) if (outro !== String(slot)) entregarPedidoMeus(outro);
   }
+  if (tipo === 'instalado' && String(slot).startsWith('m')) {
+    try {
+      const itens = JSON.parse(localStorage.getItem('rmt:catalogo') || 'null');
+      if (itens?.length) atualizar(slot, (m) => (m.catalogo.length ? m : { ...m, catalogo: itens }));
+    } catch { }
+  }
   if (tipo === 'mercadoCatalogo') {
+    try { if (dados.itens?.length) localStorage.setItem('rmt:catalogo', JSON.stringify(dados.itens)); } catch { }
     atualizar(slot, (m) => ({ ...m, catalogo: dados.itens || [] }));
   } else if (tipo === 'mercadoItens') {
     atualizar(slot, (m) => {
