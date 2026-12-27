@@ -7,7 +7,7 @@ import { executarNoWebview } from '../../shared/webview';
 // sem pintar a tela no meio), então a tela de configurações nem chega a aparecer.
 const CHAVE = 'cfg-ultra';
 
-const montarScript = (alvo) => `
+export const montarScript = (alvo) => `
 (async () => {
   const chave = ${JSON.stringify(CHAVE)};
   const alvo = ${JSON.stringify(alvo)};

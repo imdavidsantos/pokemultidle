@@ -6,6 +6,7 @@ import SettingsMenu from '../SettingsMenu/SettingsMenu';
 import EcoMenu from './EcoMenu.jsx';
 import PaineisMenu from './PaineisMenu.jsx';
 import ConsumoGeral from './ConsumoGeral.jsx';
+import ControlesMulti from './ControlesMulti.jsx';
 
 const IconeGrade = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
@@ -54,6 +55,7 @@ const MODOS = [
 
 export default function TopBar({
   modo, onModo,
+  barraMulti, onMulti,
   layout, focusedSlot, onLayout,
   telas, onTelas,
   huntOpen, onToggleHunt,
@@ -95,6 +97,7 @@ export default function TopBar({
       </nav>
 
       <div className="topbar__direita">
+        {modo === 'multi' && barraMulti && <ControlesMulti {...barraMulti} onClicar={onMulti} />}
         {modo === 'contas' && (
           <>
             <nav className="topbar__seg" aria-label="Layout das telas">
@@ -127,12 +130,11 @@ export default function TopBar({
             </nav>
 
             <span className="topbar__sep" aria-hidden="true" />
-
-            <EcoMenu eco={eco} onEco={onEco} />
-
-            <span className="topbar__sep" aria-hidden="true" />
           </>
         )}
+
+        <EcoMenu eco={eco} onEco={onEco} />
+        <span className="topbar__sep" aria-hidden="true" />
 
         <div className="topbar__paineis">
           {paineis.map((p) => (

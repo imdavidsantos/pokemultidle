@@ -3,7 +3,7 @@
 const OPEN_SELECTOR = '#ativo-card';
 const CLOSE_SELECTOR = '#ficha-fechar';
 
-const SCRIPT = `
+export const SCRIPT = `
 (async ({ openSel, closeSel }) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

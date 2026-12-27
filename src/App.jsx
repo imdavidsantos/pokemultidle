@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useTwitchAutoStart } from './features/stream/adapters/twitch';
 import { useKickAutoStart } from './features/stream/adapters/kick';
 import AccountPane from './features/accounts/AccountPane/AccountPane.jsx';
@@ -11,6 +11,8 @@ import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
 
+const TwitchPontos = lazy(() => import('./features/stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx'));
+const KickPontos = lazy(() => import('./features/stream/panels/KickPontosPanel/KickPontosPanel.jsx'));
 const ValePanel = lazy(() => import('./features/vale/ValePanel.jsx'));
 const TwitchPanel = lazy(() => import('./features/stream/panels/TwitchPanel/TwitchPanel.jsx'));
 const KickPanel = lazy(() => import('./features/stream/panels/KickPanel/KickPanel.jsx'));
@@ -26,6 +28,9 @@ export default function App() {
   useKickAutoStart(accounts);
   const [modo, setModo] = useState(lerModo);
   const multi = modo === 'multi';
+  const multiRef = useRef(null);
+  const [pontos, setPontos] = useState(null);
+  const [barraMulti, setBarraMulti] = useState(null);
   useEffect(() => { try { localStorage.setItem(CHAVE_MODO, modo); } catch { /* sem armazenamento */ } }, [modo]);
   const [huntOpen, setHuntOpen] = useState(false);
   const [twitchOpen, setTwitchOpen] = useState(false);
@@ -73,6 +78,8 @@ export default function App() {
     <div className="app">
       <TopBar
         modo={modo}
+        barraMulti={barraMulti}
+        onMulti={(id) => multiRef.current?.clicar(id)}
         onModo={(m) => { setModo(m); setFocus(null); }}
         accounts={accounts}
         layout={layout}
@@ -93,7 +100,7 @@ export default function App() {
         onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />
 
-      {multi ? <MultiView /> : (
+      {multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} /> : (
         <main
           className="app__grid"
           style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
@@ -121,6 +128,15 @@ export default function App() {
         </main>
       )}
       <Suspense fallback={null}>
+        {multi && pontos && (() => {
+          const Painel = pontos.tipo === 'twitch' ? TwitchPontos : KickPontos;
+          const nome = accounts.find((c) => c.slot === pontos.slot)?.name ?? `Conta ${pontos.slot}`;
+          return (
+            <div style={{ position: 'fixed', top: 40, right: 0, width: 440, zIndex: 40 }}>
+              <Painel key={`${pontos.tipo}${pontos.slot}`} slot={pontos.slot} nome={nome} onClose={() => setPontos(null)} />
+            </div>
+          );
+        })()}
         {huntOpen && <HuntSim onClose={() => setHuntOpen(false)} />}
         {rmtOpen && !multi && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
