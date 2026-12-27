@@ -1,9 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import { BOOST_FPS, ECONOMIA_FPS, PHONE_HEIGHT, PHONE_WIDTH, GAME_URL, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../../../config';
 import { aplicarLimiteFps } from '../fpsLimit';
-import { registrarEvento } from '../../jogo/jogoStore';
-import { registrarInventario } from '../../inventario/inventarioStore';
-import { registrarEnviadorMercado, registrarMercado } from '../../mercado/mercadoStore';
 import { copiarFicha } from '../../vale/copiarFicha';
 import { REAPPLY_EVENTS } from '../zoom';
 import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
@@ -120,7 +117,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   useEffect(() => definirAtualizadorParceirosKick(() => { try { webviewRef.current?.reload(); } catch { } }), []);
   useEffect(() => definirAtualizadorParceirosTwitch(() => { try { webviewRef.current?.reload(); } catch { } }), []);
 
-  useEffect(() => registrarEnviadorMercado(slot, (pedido) => webviewRef.current?.send('pm-mercado', pedido)), [slot]);
 
   useRecargaAutomatica(slot, webviewRef, ativo, resetKey);
 
@@ -134,9 +130,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     const onIpc = (e) => {
       if (e.channel !== 'pm-tap') return;
       const ev = e.args[0];
-      registrarEvento(slot, ev);
-      if (ev?.tipo === 'inventario') registrarInventario(slot, ev.dados);
-      registrarMercado(slot, ev);
       if (ev?.tipo === 'kickParceiros') atualizarParceirosKick(ev.dados);
       if (ev?.tipo === 'twitchParceiros') atualizarParceirosTwitch(ev.dados);
     };

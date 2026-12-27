@@ -47,11 +47,16 @@ function BotaoPainel({ aberto, onClick, titulo, children, marca }) {
   );
 }
 
+const MODOS = [
+  { id: 'contas', nome: 'Contas', title: 'Contas lado a lado' },
+  { id: 'multi', nome: 'Multi', title: 'Modo Multi do jogo (pokeidle.io/multi)' },
+];
+
 export default function TopBar({
+  modo, onModo,
   layout, focusedSlot, onLayout,
   telas, onTelas,
   huntOpen, onToggleHunt,
-  rmtOpen, onToggleRmt,
   twitchOpen, onToggleTwitch,
   kickOpen, onToggleKick,
   eco, onEco,
@@ -60,7 +65,6 @@ export default function TopBar({
 
   const paineis = [
     { id: 'hunt', nome: 'Hunt', aberto: huntOpen, onClick: onToggleHunt, titulo: 'Abrir o simulador de hunt' },
-    { id: 'rmt', nome: 'RMT', aberto: rmtOpen, onClick: onToggleRmt, titulo: 'RMT: Mercado da Comunidade' },
     { id: 'twitch', nome: 'Twitch', aberto: twitchOpen, onClick: onToggleTwitch, marca: 'twitch', titulo: 'Configuração miner da twitch' },
     { id: 'kick', nome: 'Kick', aberto: kickOpen, onClick: onToggleKick, marca: 'kick', titulo: 'Configuração miner da kick' },
   ];
@@ -73,41 +77,60 @@ export default function TopBar({
         <ConsumoGeral eco={eco} />
       </div>
 
+      <nav className="topbar__seg" aria-label="Modo">
+        {MODOS.map(({ id, nome, title }) => (
+          <button
+            key={id}
+            type="button"
+            className={`topbar__seg-btn ${modo === id ? 'is-active' : ''}`}
+            onClick={() => onModo(id)}
+            aria-pressed={modo === id}
+            title={title}
+          >
+            {nome}
+          </button>
+        ))}
+      </nav>
+
       <div className="topbar__direita">
-        <nav className="topbar__seg" aria-label="Layout das telas">
-          {LAYOUTS.map(({ id, Icone, title }) => (
-            <button
-              key={id}
-              type="button"
-              className={`topbar__seg-btn topbar__seg-btn--icone ${focusedSlot === null && layoutAtual === id ? 'is-active' : ''}`}
-              onClick={() => onLayout(id)}
-              title={title}
-              aria-label={title}
-            >
-              <Icone />
-            </button>
-          ))}
-        </nav>
+        {modo === 'contas' && (
+          <>
+            <nav className="topbar__seg" aria-label="Layout das telas">
+              {LAYOUTS.map(({ id, Icone, title }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`topbar__seg-btn topbar__seg-btn--icone ${focusedSlot === null && layoutAtual === id ? 'is-active' : ''}`}
+                  onClick={() => onLayout(id)}
+                  title={title}
+                  aria-label={title}
+                >
+                  <Icone />
+                </button>
+              ))}
+            </nav>
 
-        <nav className="topbar__seg" aria-label="Quantidade de telas">
-          {QTD_TELAS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              className={`topbar__seg-btn ${focusedSlot === null && telas === n ? 'is-active' : ''}`}
-              onClick={() => onTelas(n)}
-              title={`Mostrar ${n} telas`}
-            >
-              {n}
-            </button>
-          ))}
-        </nav>
+            <nav className="topbar__seg" aria-label="Quantidade de telas">
+              {QTD_TELAS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`topbar__seg-btn ${focusedSlot === null && telas === n ? 'is-active' : ''}`}
+                  onClick={() => onTelas(n)}
+                  title={`Mostrar ${n} telas`}
+                >
+                  {n}
+                </button>
+              ))}
+            </nav>
 
-        <span className="topbar__sep" aria-hidden="true" />
+            <span className="topbar__sep" aria-hidden="true" />
 
-        <EcoMenu eco={eco} onEco={onEco} />
+            <EcoMenu eco={eco} onEco={onEco} />
 
-        <span className="topbar__sep" aria-hidden="true" />
+            <span className="topbar__sep" aria-hidden="true" />
+          </>
+        )}
 
         <div className="topbar__paineis">
           {paineis.map((p) => (

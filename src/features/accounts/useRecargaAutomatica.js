@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { temPedidoPendente } from '../mercado/mercadoStore';
 import { INTERVALO_USO_MS, INTERVALO_USO_ULTRA_MS, lerEcoUltra, lerRecargaAuto, limparUso, publicarUso } from './recargaAuto';
 
 // Mede o consumo do jogo de uma conta (RAM/CPU, a cada 5 s) e recarrega a página quando:
@@ -9,7 +8,6 @@ import { INTERVALO_USO_MS, INTERVALO_USO_ULTRA_MS, lerEcoUltra, lerRecargaAuto, 
 // contas juntas (1 a cada 90 s no app todo) e não repete por memória antes de 15 min depois de carregar.
 
 const TICK_MS = INTERVALO_USO_MS;
-const ESPERA_OCIOSO_MS = 5 * 60 * 1000;
 const ENTRE_RECARGAS_MS = 90 * 1000;
 const MIN_POR_MEMORIA_MS = 15 * 60 * 1000;
 
@@ -24,9 +22,8 @@ export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) 
     let rodando = false;
     let carregadoEm = Date.now();
     let ultimoTickEm = 0;
-    let devidoDesde = 0;
 
-    const onCarregou = () => { carregadoEm = Date.now(); devidoDesde = 0; };
+    const onCarregou = () => { carregadoEm = Date.now(); };
     wv.addEventListener('dom-ready', onCarregou);
 
     const tick = async () => {
@@ -46,22 +43,18 @@ export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) 
         if (cancelado) return;
 
         const cfg = lerRecargaAuto();
-        if (!cfg.ativo) { devidoDesde = 0; return; }
+        if (!cfg.ativo) { return; }
 
         const agora = Date.now();
         const noAr = agora - carregadoEm;
         const porTempo = noAr >= cfg.horas * 3600 * 1000;
         const porMemoria = mb != null && mb >= cfg.limiteMb && noAr >= MIN_POR_MEMORIA_MS;
-        if (!porTempo && !porMemoria) { devidoDesde = 0; return; }
+        if (!porTempo && !porMemoria) { return; }
 
-        if (!devidoDesde) devidoDesde = agora;
-        const ocupada = temPedidoPendente(slot);
-        if (ocupada && agora - devidoDesde < ESPERA_OCIOSO_MS) return;
         if (agora - ultimaRecargaEm < ENTRE_RECARGAS_MS) return;
 
         ultimaRecargaEm = agora;
         carregadoEm = agora;
-        devidoDesde = 0;
         console.info(`[recarga-auto] conta ${slot}: recarregando (${porMemoria ? `memória ${mb} MB` : `${Math.round(noAr / 3600000)} h no ar`})`);
         wv.reload();
       } finally {

@@ -6,22 +6,27 @@ import EmptySlot from './layout/EmptySlot/EmptySlot.jsx';
 import TopBar from './layout/TopBar/TopBar.jsx';
 import useAccounts from './features/accounts/useAccounts';
 import useEconomia from './features/economia/useEconomia';
+import MultiView from './features/multi/MultiView.jsx';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
 
 const ValePanel = lazy(() => import('./features/vale/ValePanel.jsx'));
-const MercadoPanel = lazy(() => import('./features/mercado/MercadoPanel/MercadoPanel.jsx'));
 const TwitchPanel = lazy(() => import('./features/stream/panels/TwitchPanel/TwitchPanel.jsx'));
 const KickPanel = lazy(() => import('./features/stream/panels/KickPanel/KickPanel.jsx'));
 const HuntSim = lazy(() => import('./features/hunt/HuntSim/HuntSim.jsx'));
+
+const CHAVE_MODO = 'pokemultidle-modo-v1';
+const lerModo = () => { try { return localStorage.getItem(CHAVE_MODO) === 'multi' ? 'multi' : 'contas'; } catch { return 'contas'; } };
 
 export default function App() {
   const { accounts, focusedSlot, layout, addAccount, removeAccount, updateAccount, setFocus, setLayout } = useAccounts();
   useTwitchAutoStart(accounts);
   useKickAutoStart(accounts);
+  const [modo, setModo] = useState(lerModo);
+  const multi = modo === 'multi';
+  useEffect(() => { try { localStorage.setItem(CHAVE_MODO, modo); } catch { /* sem armazenamento */ } }, [modo]);
   const [huntOpen, setHuntOpen] = useState(false);
-  const [rmtOpen, setRmtOpen] = useState(false);
   const [twitchOpen, setTwitchOpen] = useState(false);
   const [kickOpen, setKickOpen] = useState(false);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
@@ -65,6 +70,8 @@ export default function App() {
   return (
     <div className="app">
       <TopBar
+        modo={modo}
+        onModo={(m) => { setModo(m); setFocus(null); }}
         accounts={accounts}
         layout={layout}
         focusedSlot={focusing ? focusedSlot : null}
@@ -75,45 +82,44 @@ export default function App() {
         eco={eco}
         onEco={setEco}
         huntOpen={huntOpen}
-        onToggleHunt={() => { setHuntOpen((o) => !o); setRmtOpen(false); }}
-        rmtOpen={rmtOpen}
-        onToggleRmt={() => { setRmtOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setKickOpen(false); }}
+        onToggleHunt={() => { setHuntOpen((o) => !o); }}
         twitchOpen={twitchOpen}
-        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); setRmtOpen(false); }}
+        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); }}
         kickOpen={kickOpen}
-        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
+        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); }}
       />
 
-      <main
-        className="app__grid"
-        style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
-      >
-        {accounts.map((account) => (
-          <AccountPane
-            key={account.slot}
-            account={account}
-            hidden={!isVisible(account.slot)}
-            economia={economia}
-            leve={eco === 'leve'}
-            focused={focusing && focusedSlot === account.slot}
-            canRemove={count > 1}
-            onChange={(patch) => updateAccount(account.slot, patch)}
-            onToggleFocus={() => setFocus(focusing && focusedSlot === account.slot ? null : account.slot)}
-            onRemove={() => removeAccount(account.slot)}
-          />
-        ))}
-        {showEmptySlot && (
-          <EmptySlot
-            onAdd={addAccount}
-            style={!colunas && totalTiles === 3 ? { gridColumn: '1 / -1' } : undefined}
-          />
-        )}
-      </main>
+      {multi ? <MultiView /> : (
+        <main
+          className="app__grid"
+          style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
+        >
+          {accounts.map((account) => (
+            <AccountPane
+              key={account.slot}
+              account={account}
+              hidden={!isVisible(account.slot)}
+              economia={economia}
+              leve={eco === 'leve'}
+              focused={focusing && focusedSlot === account.slot}
+              canRemove={count > 1}
+              onChange={(patch) => updateAccount(account.slot, patch)}
+              onToggleFocus={() => setFocus(focusing && focusedSlot === account.slot ? null : account.slot)}
+              onRemove={() => removeAccount(account.slot)}
+            />
+          ))}
+          {showEmptySlot && (
+            <EmptySlot
+              onAdd={addAccount}
+              style={!colunas && totalTiles === 3 ? { gridColumn: '1 / -1' } : undefined}
+            />
+          )}
+        </main>
+      )}
       <Suspense fallback={null}>
         {huntOpen && <HuntSim onClose={() => setHuntOpen(false)} />}
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
         {kickOpen && <KickPanel accounts={accounts} onClose={() => setKickOpen(false)} />}
-        {rmtOpen && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
       </Suspense>
       {economia && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
     </div>

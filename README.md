@@ -26,7 +26,6 @@ Gerencie até **4 contas do [PokeIdle](https://pokeidle.io/app)** em uma única 
 
 ### Menu de ajuda de cada conta
 - **Copiar ficha do pokémon:** copia a ficha do pokémon aberto no jogo.
-- **Vender no market RMT:** abre o anúncio de item, pokémon ou diamante.
 - **Pontos da Twitch / Pontos da Kick:** atalhos para os painéis de pontos da conta.
 - Até 3 ações podem ser fixadas no menu.
 

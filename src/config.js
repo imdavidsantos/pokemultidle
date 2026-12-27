@@ -1,6 +1,7 @@
 export const APP_NAME = 'Pokemultidle';
 export const GAME_URL = 'https://pokeidle.io/app';
 export const MAX_ACCOUNTS = 4;
+export const MULTI_URL = 'https://pokeidle.io/multi';
 export const GAME_ORIGIN = new URL(GAME_URL).origin;
 
 export const VIRTUAL_WIDTH = 1920;
