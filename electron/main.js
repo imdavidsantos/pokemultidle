@@ -310,6 +310,37 @@ function setupAutoUpdate(win) {
 
 let janelaPrincipal = null;
 
+// Login com Discord/Google: o jogo abre uma janelinha (window.open). Ela precisa usar a mesma sessão da conta,
+// para o login valer na tela que a abriu. Links comuns continuam indo para o navegador.
+const origemDe = (url) => { try { return new URL(url).origin; } catch { return ''; } };
+
+app.on('web-contents-created', (_e, contents) => {
+  if (contents.getType() !== 'webview') return;
+  // O Google recusa login quando o navegador se identifica como Electron.
+  const ua = contents.session.getUserAgent().replace(/ (Electron|pokemultidle)\/\S+/gi, '');
+  contents.session.setUserAgent(ua);
+  contents.setUserAgent(ua);
+
+  contents.setWindowOpenHandler(({ url, disposition }) => {
+    const doJogo = origemDe(contents.getURL()) === ORIGEM_JOGO;
+    const janelinha = disposition === 'new-window' && (url === 'about:blank' || url.startsWith('https://'));
+    if (!doJogo || !janelinha) {
+      abrirExterno(url);
+      return { action: 'deny' };
+    }
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        parent: janelaPrincipal || undefined,
+        width: 520,
+        height: 720,
+        autoHideMenuBar: true,
+        webPreferences: { preload: undefined, nodeIntegration: false, contextIsolation: true, sandbox: true },
+      },
+    };
+  });
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1600,

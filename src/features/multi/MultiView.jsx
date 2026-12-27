@@ -6,7 +6,7 @@ import './MultiView.css';
 export default function MultiView() {
   return (
     <main className="multi">
-      <webview className="multi__webview" src={MULTI_URL} partition="persist:pokemultidle-multi" />
+      <webview allowpopups="true" className="multi__webview" src={MULTI_URL} partition="persist:pokemultidle-multi" />
     </main>
   );
 }
