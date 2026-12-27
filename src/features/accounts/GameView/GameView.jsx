@@ -6,6 +6,8 @@ import { REAPPLY_EVENTS } from '../zoom';
 import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
 import useRecargaAutomatica from '../useRecargaAutomatica';
 import './GameView.css';
+import { registrarEvento } from '../../jogo/jogoStore';
+import { registrarEnviadorMercado, registrarMercado } from '../../mercado/mercadoStore';
 import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../../stream/adapters/kick';
 import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../../stream/adapters/twitch';
 
@@ -118,6 +120,8 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   useEffect(() => definirAtualizadorParceirosTwitch(() => { try { webviewRef.current?.reload(); } catch { } }), []);
 
 
+  useEffect(() => registrarEnviadorMercado(slot, (pedido) => webviewRef.current?.send('pm-mercado', pedido)), [slot]);
+
   useRecargaAutomatica(slot, webviewRef, ativo, resetKey);
 
   useEffect(() => {
@@ -130,6 +134,8 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     const onIpc = (e) => {
       if (e.channel !== 'pm-tap') return;
       const ev = e.args[0];
+      registrarEvento(slot, ev);
+      registrarMercado(slot, ev);
       if (ev?.tipo === 'kickParceiros') atualizarParceirosKick(ev.dados);
       if (ev?.tipo === 'twitchParceiros') atualizarParceirosTwitch(ev.dados);
     };

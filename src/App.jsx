@@ -14,6 +14,7 @@ import './App.css';
 const ValePanel = lazy(() => import('./features/vale/ValePanel.jsx'));
 const TwitchPanel = lazy(() => import('./features/stream/panels/TwitchPanel/TwitchPanel.jsx'));
 const KickPanel = lazy(() => import('./features/stream/panels/KickPanel/KickPanel.jsx'));
+const MercadoPanel = lazy(() => import('./features/mercado/MercadoPanel/MercadoPanel.jsx'));
 const HuntSim = lazy(() => import('./features/hunt/HuntSim/HuntSim.jsx'));
 
 const CHAVE_MODO = 'pokemultidle-modo-v1';
@@ -29,6 +30,7 @@ export default function App() {
   const [huntOpen, setHuntOpen] = useState(false);
   const [twitchOpen, setTwitchOpen] = useState(false);
   const [kickOpen, setKickOpen] = useState(false);
+  const [rmtOpen, setRmtOpen] = useState(false);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
   const { eco, setEco } = useEconomia();
   const economia = eco === 'on' || eco === 'ultra';
@@ -82,11 +84,13 @@ export default function App() {
         eco={eco}
         onEco={setEco}
         huntOpen={huntOpen}
-        onToggleHunt={() => { setHuntOpen((o) => !o); }}
+        onToggleHunt={() => { setHuntOpen((o) => !o); setRmtOpen(false); }}
+        rmtOpen={rmtOpen}
+        onToggleRmt={() => { setRmtOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setKickOpen(false); }}
         twitchOpen={twitchOpen}
-        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); }}
+        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); setRmtOpen(false); }}
         kickOpen={kickOpen}
-        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); }}
+        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />
 
       {multi ? <MultiView /> : (
@@ -118,6 +122,7 @@ export default function App() {
       )}
       <Suspense fallback={null}>
         {huntOpen && <HuntSim onClose={() => setHuntOpen(false)} />}
+        {rmtOpen && !multi && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
         {kickOpen && <KickPanel accounts={accounts} onClose={() => setKickOpen(false)} />}
       </Suspense>

@@ -19,7 +19,7 @@ export default function PaineisMenu({ paineis }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Painéis"
-        title="Painéis: Hunt, Twitch e Kick"
+        title="Painéis: Hunt, RMT, Twitch e Kick"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
           <path d="M2 3.5h10M2 7h10M2 10.5h10" />
