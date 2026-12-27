@@ -68,7 +68,7 @@ export default function TopBar({
 
   const paineis = [
     { id: 'hunt', nome: 'Hunt', aberto: huntOpen, onClick: onToggleHunt, titulo: 'Abrir o simulador de hunt' },
-    ...(modo === 'contas' ? [{ id: 'rmt', nome: 'RMT', aberto: rmtOpen, onClick: onToggleRmt, titulo: 'RMT: consultar o mercado da comunidade' }] : []),
+    { id: 'rmt', nome: 'RMT', aberto: rmtOpen, onClick: onToggleRmt, titulo: 'RMT: consultar o mercado da comunidade' },
     { id: 'twitch', nome: 'Twitch', aberto: twitchOpen, onClick: onToggleTwitch, marca: 'twitch', titulo: 'Configuração miner da twitch' },
     { id: 'kick', nome: 'Kick', aberto: kickOpen, onClick: onToggleKick, marca: 'kick', titulo: 'Configuração miner da kick' },
   ];

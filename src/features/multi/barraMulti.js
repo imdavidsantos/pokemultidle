@@ -80,8 +80,16 @@ export const SCRIPT_BARRA = `(() => {
         layout: ativo(arranjos()),
         economia: visivel(eco),
         ecoLigada: visivel(eco) && marcado(eco),
+        // contas abertas nos quadros (usadas pelo RMT e pelos popups de pontos)
+        quadros: [...document.querySelectorAll('section.mt-vaga')]
+          .filter((s) => s.querySelector('iframe'))
+          .map((s) => {
+            const texto = (s.querySelector('.mt-nome')?.textContent || '').trim();
+            return { n: parseInt(texto, 10), nome: texto.replace(/^[0-9]\\s*/, '') };
+          })
+          .filter((q) => q.n),
         abas: contas.map((b, i) => ({
-          nome: b.textContent.trim().replace(/^([0-9])/, '$1 '),
+          nome: b.textContent.trim().replace(/^[0-9]\\s*/, ''),
           ativa: i === atual,
         })),
       };

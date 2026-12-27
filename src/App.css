@@ -13,3 +13,19 @@
   gap: 4px;
   padding: 4px;
 }
+
+/* Multi: popup de pontos (Twitch/Kick) no meio da tela */
+.pontos-centro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+.pontos-centro .streampontos {
+  position: static;
+  width: min(460px, calc(100% - 32px));
+  max-height: min(640px, calc(100vh - 64px));
+}

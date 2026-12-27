@@ -9,6 +9,7 @@ import useEconomia from './features/economia/useEconomia';
 import MultiView from './features/multi/MultiView.jsx';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
 import { MAX_ACCOUNTS } from './config';
+import { slotMulti } from './features/multi/slotMulti';
 import './App.css';
 
 const TwitchPontos = lazy(() => import('./features/stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx'));
@@ -36,6 +37,14 @@ export default function App() {
   const [twitchOpen, setTwitchOpen] = useState(false);
   const [kickOpen, setKickOpen] = useState(false);
   const [rmtOpen, setRmtOpen] = useState(false);
+  const contasMulti = (barraMulti?.quadros ?? []).map((q) => ({ slot: slotMulti(q.n), name: q.nome || `Conta ${q.n}` }));
+  useEffect(() => { if (!multi) setPontos(null); }, [multi]);
+  useEffect(() => {
+    if (!pontos) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setPontos(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pontos]);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
   const { eco, setEco } = useEconomia();
   const economia = eco === 'on' || eco === 'ultra';
@@ -130,15 +139,15 @@ export default function App() {
       <Suspense fallback={null}>
         {multi && pontos && (() => {
           const Painel = pontos.tipo === 'twitch' ? TwitchPontos : KickPontos;
-          const nome = accounts.find((c) => c.slot === pontos.slot)?.name ?? `Conta ${pontos.slot}`;
+          const nome = contasMulti.find((c) => c.slot === slotMulti(pontos.slot))?.name ?? `Conta ${pontos.slot}`;
           return (
-            <div style={{ position: 'fixed', top: 40, right: 0, width: 440, zIndex: 40 }}>
+            <div className="pontos-centro" onClick={(e) => e.target === e.currentTarget && setPontos(null)}>
               <Painel key={`${pontos.tipo}${pontos.slot}`} slot={pontos.slot} nome={nome} onClose={() => setPontos(null)} />
             </div>
           );
         })()}
         {huntOpen && <HuntSim onClose={() => setHuntOpen(false)} />}
-        {rmtOpen && !multi && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
+        {rmtOpen && <MercadoPanel key={modo} accounts={multi ? contasMulti : accounts} onClose={() => setRmtOpen(false)} />}
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
         {kickOpen && <KickPanel accounts={accounts} onClose={() => setKickOpen(false)} />}
       </Suspense>

@@ -6,6 +6,9 @@ import { scriptLeve } from './ecoMulti';
 import { aplicarLimiteFps } from '../accounts/fpsLimit';
 import { ECONOMIA_FPS } from '../../config';
 import './MultiView.css';
+import { registrarEvento } from '../jogo/jogoStore';
+import { registrarEnviadorMercado, registrarMercado } from '../mercado/mercadoStore';
+import { slotMulti } from './slotMulti';
 
 // Modo Multi: a página oficial do jogo, com sessão própria (o login fica salvo).
 // onBarra recebe o estado da barra do jogo (null enquanto ela não existir).
@@ -32,6 +35,25 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref)
     } catch (err) { console.warn(`Ação "${acao}" falhou:`, err); }
     rodar(`window.__pmm?.avisar(${Number(n)}, ${JSON.stringify(acao)}, ${ok})`);
   };
+
+  // RMT: liga cada quadro do Multi ao mercado, como o GameView faz com cada conta
+  useEffect(() => {
+    const wv = view.current;
+    const remover = [1, 2, 3, 4].map((n) => registrarEnviadorMercado(slotMulti(n), (pedido) => wv.send('pm-mercado', { ...pedido, quadro: n })));
+    const onIpc = (e) => {
+      const ev = e.args[0];
+      if (e.channel !== 'pm-tap' || !ev?.quadro) return;
+      const slot = slotMulti(ev.quadro);
+      if (ev.tipo === 'instalado') registrarEvento(slot, { tipo: 'preload' }); // o quadro (re)carregou
+      registrarEvento(slot, ev);
+      registrarMercado(slot, ev);
+    };
+    wv.addEventListener('ipc-message', onIpc);
+    return () => {
+      wv.removeEventListener('ipc-message', onIpc);
+      remover.forEach((r) => r());
+    };
+  }, []);
 
   useImperativeHandle(ref, () => ({
     clicar: (id) => rodar(`window.__pmm?.clicar(${JSON.stringify(id)})`),
@@ -77,7 +99,7 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref)
 
   return (
     <main className="multi">
-      <webview ref={view} allowpopups="true" className="multi__webview" style={escondido ? { visibility: 'hidden' } : undefined} src={MULTI_URL} partition="persist:pokemultidle-multi" />
+      <webview ref={view} preload={window.pokemultidle?.webviewPreload} allowpopups="true" className="multi__webview" style={escondido ? { visibility: 'hidden' } : undefined} src={MULTI_URL} partition="persist:pokemultidle-multi" />
     </main>
   );
 });

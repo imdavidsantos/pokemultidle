@@ -8,7 +8,10 @@ const { ipcRenderer, webFrame } = require('electron');
 function dentroDaPagina() {
   const WS = window.WebSocket;
   const originalSend = WS.prototype.send;
-  const emitir = (tipo, dados) => window.postMessage({ source: 'PM_TAP', tipo, dados }, '*');
+  // no Multi cada conta roda num quadro: o aviso sobe para a página de fora, que sabe o número da conta
+  const emitir = (tipo, dados) => (window.top === window
+    ? window.postMessage({ source: 'PM_TAP', tipo, dados }, '*')
+    : window.parent.postMessage({ source: 'PM_TAP', tipo, dados }, location.origin));
 
   // MODO DESCOBERTA: manda ao app o que o PRÓPRIO jogo envia ao servidor.
   const CAPTURA = false;   // ativar para ativar o modo descoberta.
@@ -608,18 +611,29 @@ function dentroDaPagina() {
 
 // Roda no preload do webview.
 function instalarGameTap() {
-  const avisarApp = (tipo, dados) => ipcRenderer.sendToHost('pm-tap', { tipo, dados: dados || {} });
+  const avisarApp = (tipo, dados, quadro) => ipcRenderer.sendToHost('pm-tap', { tipo, dados: dados || {}, quadro });
+  // Multi: quadros das contas, identificados pelo número que aparece na barra de cada um
+  const quadros = () => [...document.querySelectorAll('section.mt-vaga')].map((s) => ({
+    n: parseInt(s.querySelector('.mt-nome')?.textContent, 10),
+    janela: s.querySelector('iframe')?.contentWindow,
+  }));
 
   // 1) escuta primeiro: assim nada que a página mandar ao ser injetada se perde
   window.addEventListener('message', (e) => {
     const d = e.data;
-    if (d && d.source === 'PM_TAP') avisarApp(d.tipo, d.dados);   // página -> app React
+    if (!d || d.source !== 'PM_TAP') return;
+    if (e.source === window) { avisarApp(d.tipo, d.dados); return; }   // página -> app React
+    if (e.origin !== location.origin) return;
+    const q = quadros().find((x) => x.janela === e.source);          // quadro do Multi -> app React
+    if (q?.n) avisarApp(d.tipo, d.dados, q.n);
   });
   ipcRenderer.on('pm-loja', (_e, pedido) => {                     // app React -> página: compra na loja
     window.postMessage({ source: 'PM_APP', tipo: 'loja', ...pedido }, '*');
   });
   ipcRenderer.on('pm-mercado', (_e, pedido) => {                  // app React -> página: leitura do mercado (painel RMT)
-    window.postMessage({ source: 'PM_APP', tipo: 'mercado', ...pedido }, '*');
+    const { quadro, ...resto } = pedido;
+    const alvo = quadro ? quadros().find((x) => x.n === quadro)?.janela : window;
+    alvo?.postMessage({ source: 'PM_APP', tipo: 'mercado', ...resto }, quadro ? location.origin : '*');
   });
 
   // 2) avisa o app que o preload carregou (o app responde mandando a config)
@@ -634,8 +648,12 @@ function instalarGameTap() {
   }
 }
 
+// Só no Multi o preload também roda nos quadros (ver main.js): ali instala apenas o leitor, e só em páginas do jogo.
+const NO_QUADRO = window.top !== window;
+
 try {
-  instalarGameTap();
+  if (!NO_QUADRO) instalarGameTap();
+  else if (location.origin === 'https://pokeidle.io') webFrame.executeJavaScript(`(${dentroDaPagina.toString()})()`);
 } catch (err) {
   ipcRenderer.sendToHost('pm-tap', {
     tipo: 'erro',
@@ -723,7 +741,7 @@ const PATCH = `(() => {
 
 // Injeta direto no mundo principal da página (funciona com ou sem contextIsolation e ignora CSP)
 try {
-  webFrame.executeJavaScript(PATCH);
+  if (!NO_QUADRO) webFrame.executeJavaScript(PATCH);
 } catch (e) {
   /* ignora */
 }
