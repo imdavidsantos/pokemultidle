@@ -6,13 +6,13 @@ import ComprarQuantidade from './ComprarQuantidade';
 import MeusAnuncios, { MEUS_SEG } from './MeusAnuncios';
 import VendasHistorico from './VendasHistorico';
 import AnunciarPanel from '../AnunciarPanel/AnunciarPanel';
-import { DEV, salvarConfig, useSniperConfig, useSniperStatus } from '../../sniper/sniperStore';
+import { useStatusJogo } from '../../jogo/jogoStore';
 import { pedirMercado, useMercado, usePrimeiraContaComCatalogo } from '../mercadoStore';
 import {
   BANDAS_NOTA, CRITERIOS, ORDENS, corPotencia, TIPOS_POKEMON, buscar, buscarSufixo, categoriasDoCatalogo, faixaNota, fmtDecimal, fmtGemas, fmtOuro, fmtPreco, norm, rotuloCategoria, rotuloItem,
   textoIdade, textoLiberacao, urlIcone, vivo,
 } from '../mercadoUtils';
-import '../../sniper/SniperPanel/SniperPanel.css';
+import '../../../shared/styles/painel.css';
 import './MercadoPanel.css';
 
 const CHAVE_CENTRO = 'rmt:centralizado';
@@ -466,7 +466,7 @@ function Ofertas({ oferta, dados, desde, agora, hist, contas, onHistorico, onHis
                 className="merc__linha merc__linha--clicavel"
                 role="row"
                 tabIndex={0}
-                title="Clique para comprar, configurar o sniper ou abrir no jogo"
+                title="Clique para comprar ou abrir no jogo"
                 onClick={() => onEscolher?.({
                   tipo: 'item', anuncioId: l.id, nome: oferta.nome, itemId: oferta.itemId,
                   preco: l.preco, moeda: l.moeda || oferta.moeda, qtd: l.qtd, compravelEm: l.compravelEm,
@@ -525,17 +525,16 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [slotLeitura, setSlotLeitura] = useEstadoRmt('slotLeitura', null);
   const conta = accounts.find((a) => a.slot === slotLeitura) ?? accounts.find((a) => a.slot === slotComCatalogo) ?? accounts[0];
   const slotAtual = conta?.slot;
-  const status = useSniperStatus(slotAtual);
+  const status = useStatusJogo(slotAtual);
   const conectado = !!status.socket;
   const [slotMeus, setSlotMeus] = useEstadoRmt('slotMeus', null);
   const contaMeus = accounts.find((a) => a.slot === slotMeus) ?? accounts[0];
-  const statusMeus = useSniperStatus(contaMeus?.slot);
+  const statusMeus = useStatusJogo(contaMeus?.slot);
   const conectadoMeus = !!statusMeus.socket;
   const ehMeus = vista === 'meus';
   const contaVista = ehMeus ? contaMeus : conta;
   const slotVista = contaVista?.slot;
   const conectadoVista = ehMeus ? conectadoMeus : conectado;
-  const cfgVista = useSniperConfig(slotVista);
   const merc = useMercado(slotAtual);
   const nivelAplicado = useAtraso(nivel, 600);
   const buscaAplicada = useAtraso(busca, 600);
@@ -734,15 +733,9 @@ export default function MercadoPanel({ accounts, onClose }) {
                   ))}
                 </div>
               </div>
-              <div className="merc__sniper">
-                <span className={`merc__sniper-estado ${cfgVista.enabled ? 'is-on' : ''}`}><i aria-hidden="true" />Sniper {cfgVista.enabled ? 'ligado' : 'desligado'}</span>
-                {cfgVista.enabled
-                  ? <button type="button" className="sniper__btn sniper__btn--perigo" onClick={() => salvarConfig(slotVista, { ...cfgVista, enabled: false })} title="Desliga o sniper só nesta conta. O sniper ligado manda muitas mensagens ao jogo e pode causar o aviso &quot;Devagar aí&quot;.">Desligar</button>
-                  : <button type="button" className="sniper__btn sniper__btn--primario" onClick={() => salvarConfig(slotVista, { ...cfgVista, enabled: true, ...(DEV ? {} : { dryRun: false }) })} title="Liga de novo a compra automática desta conta, com as regras que ela já tem no painel Sniper.">Ligar</button>}
-              </div>
               {vista === 'mercado' && <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />}
               <div className="merc__sniper merc__acoes-anuncio" role="group" aria-label="Meus anúncios">
-                <button type="button" className="sniper__btn merc__anunciar" onClick={() => setAnunciarAberto(true)} title="Anunciar um item ou configurar a venda automática">+ Anunciar</button>
+                <button type="button" className="sniper__btn merc__anunciar" onClick={() => setAnunciarAberto(true)} title="Anunciar um item ou Pokémon">+ Anunciar</button>
                 <button type="button" className={`sniper__btn merc__meus-btn ${vista === 'meus' ? 'is-on' : ''}`} aria-pressed={vista === 'meus'} onClick={() => setVista((v) => (v === 'meus' ? 'mercado' : 'meus'))} title="Anúncios que a conta lida está vendendo">Meus anúncios</button>
               </div>
             </div>

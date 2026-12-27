@@ -5,16 +5,12 @@ import AccountPane from './features/accounts/AccountPane/AccountPane.jsx';
 import EmptySlot from './layout/EmptySlot/EmptySlot.jsx';
 import TopBar from './layout/TopBar/TopBar.jsx';
 import useAccounts from './features/accounts/useAccounts';
-import useNomesPokemon from './features/vale/useNomesPokemon';
 import useEconomia from './features/economia/useEconomia';
-import useMotorVendaAuto from './features/mercado/vendaAutoMotor';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
-import FarmPane from './features/accounts/GameView/FarmPane.jsx';
 import { MAX_ACCOUNTS } from './config';
 import './App.css';
 
 const ValePanel = lazy(() => import('./features/vale/ValePanel.jsx'));
-const SniperPanel = lazy(() => import('./features/sniper/SniperPanel/SniperPanel.jsx'));
 const MercadoPanel = lazy(() => import('./features/mercado/MercadoPanel/MercadoPanel.jsx'));
 const TwitchPanel = lazy(() => import('./features/stream/panels/TwitchPanel/TwitchPanel.jsx'));
 const KickPanel = lazy(() => import('./features/stream/panels/KickPanel/KickPanel.jsx'));
@@ -24,17 +20,13 @@ export default function App() {
   const { accounts, focusedSlot, layout, addAccount, removeAccount, updateAccount, setFocus, setLayout } = useAccounts();
   useTwitchAutoStart(accounts);
   useKickAutoStart(accounts);
-  useMotorVendaAuto();
   const [huntOpen, setHuntOpen] = useState(false);
-  const [sniperOpen, setSniperOpen] = useState(false);
   const [rmtOpen, setRmtOpen] = useState(false);
   const [twitchOpen, setTwitchOpen] = useState(false);
   const [kickOpen, setKickOpen] = useState(false);
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
-  const nomesPokemon = useNomesPokemon(sniperOpen);
-  const { eco, setEco } = useEconomia(accounts.filter((a) => a.enabled !== false).map((a) => a.slot));
-  const semJogo = eco === 'farm';
-  const economia = eco === 'on' || eco === 'ultra' || semJogo;
+  const { eco, setEco } = useEconomia();
+  const economia = eco === 'on' || eco === 'ultra';
 
   useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
 
@@ -84,28 +76,24 @@ export default function App() {
         onEco={setEco}
         huntOpen={huntOpen}
         onToggleHunt={() => { setHuntOpen((o) => !o); setRmtOpen(false); }}
-        sniperOpen={sniperOpen}
-        onToggleSniper={() => { setSniperOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setKickOpen(false); setRmtOpen(false); }}
         rmtOpen={rmtOpen}
-        onToggleRmt={() => { setRmtOpen((v) => !v); setHuntOpen(false); setSniperOpen(false); setTwitchOpen(false); setKickOpen(false); }}
+        onToggleRmt={() => { setRmtOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setKickOpen(false); }}
         twitchOpen={twitchOpen}
-        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setSniperOpen(false); setKickOpen(false); setRmtOpen(false); }}
+        onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); setRmtOpen(false); }}
         kickOpen={kickOpen}
-        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setSniperOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
+        onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />
 
       <main
         className="app__grid"
         style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}
       >
-        {semJogo && <FarmPane accounts={accounts.filter((a) => a.enabled !== false)} onSair={() => setEco('off')} />}
         {accounts.map((account) => (
           <AccountPane
             key={account.slot}
             account={account}
             hidden={!isVisible(account.slot)}
             economia={economia}
-            semJogo={semJogo}
             leve={eco === 'leve'}
             focused={focusing && focusedSlot === account.slot}
             canRemove={count > 1}
@@ -126,9 +114,8 @@ export default function App() {
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
         {kickOpen && <KickPanel accounts={accounts} onClose={() => setKickOpen(false)} />}
         {rmtOpen && <MercadoPanel accounts={accounts} onClose={() => setRmtOpen(false)} />}
-        {sniperOpen && <SniperPanel accounts={accounts} nomesPokemon={nomesPokemon} onClose={() => setSniperOpen(false)} />}
       </Suspense>
-      {economia && !semJogo && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
+      {economia && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
     </div>
   );
 }

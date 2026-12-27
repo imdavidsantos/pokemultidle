@@ -2,10 +2,6 @@ import React, { useState } from 'react';
 import './PaneControls.css';
 import useHelpActions from './components/useHelpActions';
 import VolumeControl from './components/VolumeControl';
-import RestockPanel from '../../restock/RestockPanel/RestockPanel';
-import useRestock from '../../restock/hooks/useRestock';
-import useAutoRestock from '../../restock/hooks/useAutoRestock';
-import { useSniperStatus } from '../../sniper/sniperStore';
 import TwitchPontosPanel from '../../stream/panels/TwitchPontosPanel/TwitchPontosPanel';
 import KickPontosPanel from '../../stream/panels/KickPontosPanel/KickPontosPanel';
 import ZoomControl from './components/ZoomControl';
@@ -18,7 +14,7 @@ import HelpMenu from './HelpMenu/HelpMenu';
 
 export default function PaneControls({
   account, focused, canRemove, onChange, onToggleFocus,
-  onRemove, onReload, onCopySheet, onListItems, onBuyItem, onSellDepot,
+  onRemove, onReload, onCopySheet,
   onToggleUltraJogo, onResetData,
 }) {
   const [painel, setPainel] = useState(null);
@@ -26,22 +22,8 @@ export default function PaneControls({
 
   const ligado = account.enabled !== false;
 
-  // O estoque e o reabastecimento automático ficam AQUI (sempre montado, uma vez por conta), e não dentro
-  // do painel: assim o automático continua rodando em segundo plano com o painel fechado.
-  const restock = useRestock({ onList: onListItems, onBuy: onBuyItem });
-  const jogoPronto = !!useSniperStatus(account.slot).socket;
-  const auto = useAutoRestock({
-    itens: restock.itens,
-    erro: restock.erro,
-    carregar: restock.carregar,
-    onBuy: onBuyItem,
-    chave: account.slot,
-    pronto: jogoPronto && ligado,
-  });
   const helpActions = useHelpActions({
     onCopySheet,
-    onToggleRestock: () => alternar('restock'),
-    onSellDepot,
     onToggleUltraJogo,
     onToggleTwitch: () => alternar('twitch'),
     onToggleKick: () => alternar('kick'),
@@ -92,10 +74,6 @@ export default function PaneControls({
         onToggleFocus={onToggleFocus}
         onRemove={onRemove}
       />
-
-      {painel === 'restock' && (
-        <RestockPanel restock={restock} auto={auto} onClose={() => setPainel(null)} />
-      )}
       {painel === 'twitch' && (
         <TwitchPontosPanel slot={account.slot} nome={account.name} onClose={() => setPainel(null)} />
       )}

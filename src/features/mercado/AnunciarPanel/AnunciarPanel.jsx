@@ -1,8 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { listarDoSocket, useInventario } from '../../restock/inventarioStore';
-import { ITENS_MERCADO } from '../../sniper/itensMercado';
+import { listarDoSocket, useInventario } from '../../inventario/inventarioStore';
+import { ITENS_MERCADO } from '../../jogo/itensMercado';
 import { abrirTelaAnunciar, anunciarItem, anunciarPokemon, pedirMercado, querMeusPokemons, useMercado } from '../mercadoStore';
-import { adicionarRegraVenda, atualizarRegraVenda, limparStatusVenda, removerRegraVenda, useStatusVendaAuto, useVendaAuto } from '../vendaAutoStore';
 import { analisarPrecos, BANDAS_NOTA, buscar, corPotencia, faixaNota, fmtDecimal, fmtOuro, fmtPreco, norm, taxaDoAnuncio, textoIdade, textoLiberacao } from '../mercadoUtils';
 import ConfirmarAnuncio from '../ConfirmarAnuncio';
 import './AnunciarPanel.css';
@@ -439,188 +438,7 @@ function AbaAnunciar(props) {
   );
 }
 
-function dicaBloco(f) {
-  if (f.todos) return 'Anuncia de uma vez tudo o que passar do estoque que você quer guardar.';
-  const n = Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1);
-  if (n === 1) return 'Anuncia de uma vez tudo o que passar do estoque que você quer guardar.';
-  const sobra = n * 3 + Math.min(3, n - 1);
-  return `Anuncia em blocos de ${n}, num único anúncio: sobrando ${(n * 2).toLocaleString('pt-BR')}, anuncia ${(n * 2).toLocaleString('pt-BR')}; sobrando ${sobra.toLocaleString('pt-BR')}, anuncia ${(n * 3).toLocaleString('pt-BR')}; o resto espera juntar outro bloco.`;
-}
-
-function EditorRegra({ r, agora, onSalvar, onCancelar }) {
-  const merc = useMercado(r.slot);
-  const [f, setF] = useState({
-    manter: String(r.manter ?? 0), qtdAnuncio: String(r.qtdAnuncio || 1), todos: !!r.todos,
-    moeda: r.moeda, modo: r.modo === 'fixo' ? 'fixo' : 'recomendado', preco: String(r.preco || ''),
-  });
-  const [erro, setErro] = useState('');
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-
-  const salvar = () => {
-    const piso = lerPreco(f.preco);
-    if (!(piso > 0)) return setErro(f.modo === 'recomendado' ? 'Informe o preço mínimo: o app nunca anuncia abaixo dele.' : 'Informe o preço por unidade.');
-    onSalvar({
-      moeda: f.moeda, modo: f.modo, preco: piso, todos: f.todos,
-      manter: Math.max(0, Math.floor(Number(f.manter)) || 0),
-      qtdAnuncio: Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1),
-    });
-  };
-
-  return (
-    <div className="anun__editor">
-      <label className="merc__menu-campo">Manter na conta (nunca vender)<input className="sniper__input" type="number" min={0} value={f.manter} onChange={(e) => set('manter', e.target.value)} /></label>
-      <label className="merc__menu-campo">
-        Unidades por anúncio
-        <span className={`anun__duo ${f.todos ? 'is-todos' : ''}`}>
-          <input className="sniper__input" type="number" min={1} value={f.qtdAnuncio} disabled={f.todos} onChange={(e) => set('qtdAnuncio', e.target.value)} />
-          <button type="button" className={`anun__toggle ${f.todos ? 'is-on' : ''}`} aria-pressed={f.todos} onClick={() => set('todos', !f.todos)}>
-            <span className="anun__toggle-marca" aria-hidden="true">{f.todos ? '✓' : ''}</span>Todos
-          </button>
-        </span>
-      </label>
-      <small className="merc__dica">{dicaBloco(f)}</small>
-      <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={f.moeda} onChange={(v) => set('moeda', v)} /></div>
-      <div className="anun__linha"><span className="merc__conta-rotulo">Preço</span>
-        <div className="merc__seg" role="radiogroup" aria-label="Modo de preço">
-          {[['recomendado', 'Preço recomendado'], ['fixo', 'Preço fixo']].map(([id, rot]) => (
-            <button key={id} type="button" role="radio" aria-checked={f.modo === id} className={`merc__seg-btn ${f.modo === id ? 'is-on' : ''}`} onClick={() => set('modo', id)}>{rot}</button>
-          ))}
-        </div>
-      </div>
-      <label className="merc__menu-campo">{f.modo === 'recomendado' ? 'Preço mínimo por unidade (nunca anuncia abaixo disso)' : 'Preço por unidade'}
-        <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} onKeyDown={teclaPreco(f.preco, (v) => set('preco', v))} />
-      </label>
-      <PrecosMercado slot={r.slot} merc={merc} itemId={r.itemId} moeda={f.moeda} agora={agora} onUsar={(v) => set('preco', String(v))} />
-      {erro && <p className="merc__menu-msg merc__menu-msg--erro">{erro}</p>}
-      <div className="anun__editor-botoes">
-        <button type="button" className="sniper__btn" onClick={onCancelar}>Cancelar</button>
-        <button type="button" className="sniper__btn sniper__btn--primario" onClick={salvar}>Salvar alterações</button>
-      </div>
-    </div>
-  );
-}
-
-function AbaVendaAuto({ contas, slot, setSlot, agora }) {
-  const { regras } = useVendaAuto();
-  const status = useStatusVendaAuto();
-  const merc = useMercado(slot);
-  const itens = useItensVendaveis(slot, merc.catalogo);
-  const [item, setItem] = useState(null);
-  const [f, setF] = useState({ manter: '0', qtdAnuncio: '1', todos: false, moeda: 'gold', modo: 'recomendado', preco: '' });
-  const [erro, setErro] = useState('');
-  const [editandoId, setEditandoId] = useState(null);
-  useEffect(() => { setItem(null); }, [slot]);
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const escolherItemRegra = useCallback((i) => { setItem(i); setErro(''); }, []);
-  const nomeConta = (s) => contas.find((c) => c.slot === s)?.name ?? `Conta ${s}`;
-  const salvarEdicao = (id, patch) => {
-    atualizarRegraVenda(id, { ...patch, aviso: null });
-    limparStatusVenda(id);
-    setEditandoId(null);
-  };
-
-  const adicionar = () => {
-    const piso = lerPreco(f.preco);
-    if (!item) return setErro('Escolha um item.');
-    if (!(piso > 0)) return setErro(f.modo === 'recomendado' ? 'Informe o preço mínimo: o app nunca anuncia abaixo dele.' : 'Informe o preço por unidade.');
-    adicionarRegraVenda({
-      slot, itemId: item.itemId, nome: item.nome, moeda: f.moeda, modo: f.modo, preco: piso, postados: [],
-      manter: Math.max(0, Math.floor(Number(f.manter)) || 0), qtdAnuncio: Math.max(1, Math.floor(Number(f.qtdAnuncio)) || 1), todos: f.todos,
-    });
-    setErro(''); setItem(null);
-  };
-
-  return (
-    <div className="anun__aba">
-      <div className="merc__dica anun__aviso">
-        <b>Como funciona</b>
-        <ul>
-          <li>Escolha um item e diga <b>quantas unidades quer guardar</b>. Tudo que passar disso o app coloca à venda sozinho, <b>todas de uma vez</b> ou em blocos (de 5 em 5, por exemplo).</li>
-          <li>Escolha o preço: <b>fixo</b> (sempre o mesmo valor) ou <b>recomendado</b> (o app olha o mercado e anuncia um pouco mais barato que os outros, sem nunca ficar abaixo do mínimo que você definir).</li>
-          <li>Funciona de tempos em tempos, enquanto o app estiver aberto e a conta logada.</li>
-          <li>Se você já tiver um anúncio desse item por outro preço, a regra se desliga sozinha para não bagunçar. Ela só mexe nos anúncios que ela mesma criou.</li>
-        </ul>
-      </div>
-      <div className="anun__linha"><span className="merc__conta-rotulo">Conta</span><SeletorConta contas={contas} slot={slot} onChange={setSlot} /></div>
-      <div className="anun__cols">
-        <EscolherItem itens={itens} escolhido={item} onEscolher={escolherItemRegra} />
-        <div className="anun__form">
-          {!item && <p className="anun__placeholder">Escolha o item da nova regra.</p>}
-          {item && (
-            <>
-              <div className="anun__form-topo"><b className="anun__form-nome">{item.nome}</b><span className="anun__form-estoque">{Number(item.qtd).toLocaleString('pt-BR')} em estoque</span></div>
-              <label className="merc__menu-campo">Manter na conta (nunca vender)<input className="sniper__input" type="number" min={0} value={f.manter} onChange={(e) => set('manter', e.target.value)} /></label>
-              <label className="merc__menu-campo">
-                Unidades por anúncio
-                <span className={`anun__duo ${f.todos ? 'is-todos' : ''}`}>
-                  <input className="sniper__input" type="number" min={1} value={f.qtdAnuncio} disabled={f.todos} onChange={(e) => set('qtdAnuncio', e.target.value)} />
-                  <button type="button" className={`anun__toggle ${f.todos ? 'is-on' : ''}`} aria-pressed={f.todos} onClick={() => set('todos', !f.todos)}>
-                    <span className="anun__toggle-marca" aria-hidden="true">{f.todos ? '✓' : ''}</span>Todos
-                  </button>
-                </span>
-              </label>
-              <small className="merc__dica">{dicaBloco(f)}</small>
-              <div className="anun__linha"><span className="merc__conta-rotulo">Moeda</span><SeletorMoeda valor={f.moeda} onChange={(v) => set('moeda', v)} /></div>
-              <div className="anun__linha"><span className="merc__conta-rotulo">Preço</span>
-                <div className="merc__seg" role="radiogroup" aria-label="Modo de preço">
-                  {[['recomendado', 'Preço recomendado'], ['fixo', 'Preço fixo']].map(([id, rot]) => (
-                    <button key={id} type="button" role="radio" aria-checked={f.modo === id} className={`merc__seg-btn ${f.modo === id ? 'is-on' : ''}`} onClick={() => set('modo', id)}>{rot}</button>
-                  ))}
-                </div>
-              </div>
-              <small className="merc__dica">{f.modo === 'recomendado' ? 'O app confere o mercado e anuncia sempre pelo valor "Recomendado" do momento.' : 'O app anuncia sempre pelo mesmo valor, que você define abaixo.'}</small>
-              <label className="merc__menu-campo">{f.modo === 'recomendado' ? 'Preço mínimo por unidade (nunca anuncia abaixo disso)' : 'Preço por unidade'}
-                <input className="sniper__input" placeholder="ex.: 50m, 800k" value={f.preco} onChange={(e) => set('preco', limparPreco(e.target.value))} onKeyDown={teclaPreco(f.preco, (v) => set('preco', v))} />
-              </label>
-              <PrecosMercado slot={slot} merc={merc} itemId={item.itemId} moeda={f.moeda} agora={agora} onUsar={(v) => set('preco', String(v))} />
-              <button type="button" className="sniper__btn sniper__btn--primario anun__enviar" onClick={adicionar}>Adicionar regra</button>
-            </>
-          )}
-          {erro && <p className="merc__menu-msg merc__menu-msg--erro">{erro}</p>}
-        </div>
-      </div>
-
-      <div className="merc__sec">Regras ({regras.length})</div>
-      {regras.length === 0 && <p className="sniper__vazio">Nenhuma regra ainda.</p>}
-      <div className="anun__rules">
-        {regras.map((r) => {
-          const st = status[r.id];
-          const tipo = r.ativa ? (st?.tipo || 'espera') : (r.aviso ? 'erro' : 'off');
-          const texto = r.ativa ? (st ? st.texto : 'Na fila: confere em instantes…') : (r.aviso || 'Desligada: não anuncia nada.');
-          const Mo = r.moeda === 'orb' ? Gema : Ouro;
-          const bloco = Math.max(1, Number(r.qtdAnuncio) || 1);
-          return (
-            <article key={r.id} className={`anun__rule anun__rule--${tipo}`}>
-              <header className="anun__rule-topo">
-                <div className="anun__rule-titulo">
-                  <b className="anun__rule-nome" title={r.nome}>{r.nome}</b>
-                  <span className="anun__rule-conta">{nomeConta(r.slot)}</span>
-                </div>
-                <div className="anun__rule-acoes">
-                  <button type="button" role="switch" aria-checked={r.ativa} className={`anun__switch ${r.ativa ? 'is-on' : ''}`} onClick={() => atualizarRegraVenda(r.id, { ativa: !r.ativa, aviso: null })}>
-                    <span className="anun__switch-trilho" aria-hidden="true"><span className="anun__switch-bola" /></span>{r.ativa ? 'Ligada' : 'Desligada'}
-                  </button>
-                  <button type="button" className={`anun__editar ${editandoId === r.id ? 'is-on' : ''}`} onClick={() => setEditandoId(editandoId === r.id ? null : r.id)} aria-label={`Editar regra de ${r.nome}`} aria-pressed={editandoId === r.id} title="Editar regra">✎</button>
-                  <button type="button" className="anun__remover" onClick={() => { if (editandoId === r.id) setEditandoId(null); removerRegraVenda(r.id); }} aria-label={`Remover regra de ${r.nome}`} title="Remover regra">✕</button>
-                </div>
-              </header>
-              <div className="anun__rule-chips">
-                <span className="anun__chip"><i>Guardar</i><b>{Number(r.manter).toLocaleString('pt-BR')}</b></span>
-                <span className="anun__chip"><i>Anuncia</i><b>{r.todos ? 'todos de uma vez' : `de ${bloco.toLocaleString('pt-BR')} em ${bloco.toLocaleString('pt-BR')}`}</b></span>
-                <span className="anun__chip"><i>{r.modo === 'fixo' ? 'Preço fixo' : 'Recomendado, mín.'}</i><b><Mo />{fmtPreco(r.preco, r.moeda)}</b></span>
-              </div>
-              <p className="anun__rule-status"><span className="anun__dot" aria-hidden="true" />{texto}</p>
-              {editandoId === r.id && <EditorRegra r={r} agora={agora} onSalvar={(patch) => salvarEdicao(r.id, patch)} onCancelar={() => setEditandoId(null)} />}
-            </article>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) {
-  const [aba, setAba] = useState('anunciar');
   const [slot, setSlot] = useState(slotInicial ?? contas[0]?.slot);
 
   useEffect(() => {
@@ -639,15 +457,9 @@ export default function AnunciarPanel({ contas, slotInicial, agora, onFechar }) 
       <div className="anun" role="dialog" aria-label="Anunciar no mercado">
         <div className="merc__menu-topo anun__topo">
           <h2 className="anun__titulo">Anunciar no mercado</h2>
-          <div className="merc__seg anun__abas" role="tablist" aria-label="Abas">
-            {[['anunciar', 'Anunciar'], ['auto', 'Venda automática']].map(([id, rot]) => (
-              <button key={id} type="button" role="tab" aria-selected={aba === id} className={`merc__seg-btn ${aba === id ? 'is-on' : ''}`} onClick={() => setAba(id)}>{rot}</button>
-            ))}
-          </div>
           <button className="sniper__fechar" onClick={onFechar} aria-label="Fechar">✕</button>
         </div>
-        {aba === 'anunciar' && <AbaAnunciar contas={contas} slot={slot} setSlot={setSlot} agora={agora} />}
-        {aba === 'auto' && <AbaVendaAuto contas={contas} slot={slot} setSlot={setSlot} agora={agora} />}
+        <AbaAnunciar contas={contas} slot={slot} setSlot={setSlot} agora={agora} />
       </div>
     </>
   );

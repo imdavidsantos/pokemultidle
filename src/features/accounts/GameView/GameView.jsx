@@ -1,17 +1,15 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import { BOOST_FPS, ECONOMIA_FPS, PHONE_HEIGHT, PHONE_WIDTH, GAME_URL, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from '../../../config';
 import { aplicarLimiteFps } from '../fpsLimit';
-import { registrarEvento, useSniperConfig, registrarEnviador } from '../../sniper/sniperStore';
-import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../../stream/adapters/kick';
-import { comprarItem, listarItens } from '../../restock/utils';
-import { registrarInventario } from '../../restock/inventarioStore';
+import { registrarEvento } from '../../jogo/jogoStore';
+import { registrarInventario } from '../../inventario/inventarioStore';
 import { registrarEnviadorMercado, registrarMercado } from '../../mercado/mercadoStore';
 import { copiarFicha } from '../../vale/copiarFicha';
 import { REAPPLY_EVENTS } from '../zoom';
-import { venderDepot } from '../depot';
 import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
 import useRecargaAutomatica from '../useRecargaAutomatica';
 import './GameView.css';
+import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../../stream/adapters/kick';
 import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../../stream/adapters/twitch';
 
 /**
@@ -27,10 +25,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   const [limpando, setLimpando] = useState(false);
   const ativo = enabled !== false && !limpando;
 
-  const sniper = useSniperConfig(slot);
-  const sniperRef = useRef(sniper);
-  sniperRef.current = sniper;
-
   settingsRef.current = { muted, volume, zoom };
 
   useImperativeHandle(ref, () => ({
@@ -42,9 +36,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
       }
     },
     copySheet: () => copiarFicha(webviewRef.current),
-    listItems: () => listarItens(webviewRef.current),
-    buyItem: (id, qtd) => comprarItem(webviewRef.current, id, qtd),
-    sellDepot: () => venderDepot(webviewRef.current),
     toggleUltraJogo: () => alternarUltraDoJogo(webviewRef.current),
     resetData: async () => {
       setLimpando(true);
@@ -125,10 +116,10 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     };
   }, [applySettings, ativo, resetKey]);
 
+
   useEffect(() => definirAtualizadorParceirosKick(() => { try { webviewRef.current?.reload(); } catch { } }), []);
   useEffect(() => definirAtualizadorParceirosTwitch(() => { try { webviewRef.current?.reload(); } catch { } }), []);
 
-  useEffect(() => registrarEnviador(slot, (pedido) => webviewRef.current?.send('pm-loja', pedido)), [slot]);
   useEffect(() => registrarEnviadorMercado(slot, (pedido) => webviewRef.current?.send('pm-mercado', pedido)), [slot]);
 
   useRecargaAutomatica(slot, webviewRef, ativo, resetKey);
@@ -140,7 +131,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
   useEffect(() => {
     const wv = webviewRef.current;
     if (!wv) return undefined;
-    const enviar = () => { try { wv.send('pm-sniper-config', sniperRef.current); } catch { } };
     const onIpc = (e) => {
       if (e.channel !== 'pm-tap') return;
       const ev = e.args[0];
@@ -149,13 +139,10 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
       registrarMercado(slot, ev);
       if (ev?.tipo === 'kickParceiros') atualizarParceirosKick(ev.dados);
       if (ev?.tipo === 'twitchParceiros') atualizarParceirosTwitch(ev.dados);
-      if (ev?.tipo === 'preload' || ev?.tipo === 'instalado') enviar();
     };
     wv.addEventListener('ipc-message', onIpc);
-    wv.addEventListener('dom-ready', enviar);
     return () => {
       wv.removeEventListener('ipc-message', onIpc);
-      wv.removeEventListener('dom-ready', enviar);
     };
   }, [slot, ativo, resetKey]);
 
@@ -189,10 +176,6 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
     tentar();
     return () => { cancelado = true; clearTimeout(timer); };
   }, [leve, ativo, resetKey]);
-
-  useEffect(() => {
-    try { webviewRef.current?.send('pm-sniper-config', sniper); } catch { }
-  }, [sniper]);
 
   const preload = window.pokemultidle?.webviewPreload;
 

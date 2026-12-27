@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { StockIcon } from '../../../../shared/icons/StockIcon';
 import { SheetIcon } from '../../../../shared/icons/SheetIcon';
 import { BoltIcon } from '../../../../shared/icons/BoltIcon';
 
-export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDepot, onToggleUltraJogo, onToggleTwitch, onToggleKick }) {
+export default function useHelpActions({ onCopySheet, onToggleUltraJogo, onToggleTwitch, onToggleKick }) {
   const [feedback, setFeedback] = useState({});
 
   const executar = (id, fn) => async () => {
@@ -26,24 +25,6 @@ export default function useHelpActions({ onCopySheet, onToggleRestock, onSellDep
       icon: icone('copy-sheet', <SheetIcon />),
       label: tipo('copy-sheet') === 'ok' ? 'Ficha copiada!' : tipo('copy-sheet') === 'err' ? 'Não foi possível copiar' : 'Copiar ficha do pokémon',
       onClick: executar('copy-sheet', onCopySheet),
-      fechaMenu: true,
-    },
-    {
-      id: 'restock',
-      icon: <StockIcon />,
-      label: 'Reabastecer itens',
-      onClick: onToggleRestock,
-      fechaMenu: true,
-    },
-    {
-      id: 'sell-depot',
-      icon: icone('sell-depot', '💰'),
-      label: tipo('sell-depot') === 'ok'
-        ? 'Confirme a venda no jogo'
-        : tipo('sell-depot') === 'err'
-          ? (feedback['sell-depot'].msg || 'Não foi possível abrir a venda')
-          : 'Vender todo o Depot',
-      onClick: executar('sell-depot', onSellDepot),
       fechaMenu: true,
     },
     {

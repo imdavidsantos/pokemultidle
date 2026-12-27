@@ -1,6 +1,6 @@
 // Itens negociáveis do mercado do PokeIdle, com o id que o jogo usa (74 itens).
-// Fonte: items_db.js da extensão Rotom Sniper. Itens novos do jogo são aprendidos em tempo real
-// pelo leitor (veja useCatalogoItens no sniperStore.js), então esta lista não precisa ser perfeita.
+// Fonte: items_db.js da extensão Rotom. Itens novos do jogo são aprendidos em tempo real
+// pelo leitor (veja aprender() no webview-preload.js), então esta lista não precisa ser perfeita.
 export const ITENS_MERCADO = [
   {"id":2,"name":"Ancient Stone","cat":"Pedras"},
   {"id":23,"name":"Cocoon Stone","cat":"Pedras"},

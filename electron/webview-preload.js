@@ -1,10 +1,10 @@
 // Roda DENTRO de cada conta (webview), antes do jogo carregar, a cada página/navegação.
-// 1) Leitor do WebSocket do jogo + compra automática (sniper)
+// 1) Leitor do WebSocket do jogo (inventário, painel RMT e compras no mercado feitas por clique)
 // 2) Controle de volume para WebAudio e <audio>/<video>
 
 const { ipcRenderer, webFrame } = require('electron');
 
-// ====================== SNIPER (leitor do jogo + compra automática) ======================
+// ====================== LEITOR DO JOGO ======================
 function dentroDaPagina() {
   const WS = window.WebSocket;
   const originalSend = WS.prototype.send;
@@ -46,20 +46,12 @@ function dentroDaPagina() {
     } catch (_) { /* segue sem o hook HTTP */ }
   }
 
-  let cfg = { enabled: false, dryRun: true, rules: [], global: {} };
   let jogoWs = null;
   const saldo = { gold: -1, gemas: -1, diamonds: -1 };
   const doPacote = { gold: false, gemas: false, diamonds: false };   // o pacote já trouxe este saldo? (senão lê da tela)
   let desvio = 0;                       // Date.now() - servidorAgora
   const agoraSrv = () => Date.now() - desvio;
   const catalogo = {};                  // itemId -> { id, name, cat, neg } (aprendido do jogo)
-  const bloqueado = {};                 // idOferta -> ignorar até (ms)
-  const timers = {};                    // idOferta -> [timeouts]
-  const confirmada = {};                // idOferta -> true (o servidor confirmou a compra)
-  const compras = {};                   // idOferta -> compra do sniper em andamento: { id, qtd, chave, dados, enviadoEm, veredito }
-  const reservado = {};                 // chave da regra -> unidades de compras em andamento (só viram "usado" quando o servidor CONFIRMA)
-  const usado = {};                     // chave da regra -> unidades realmente compradas (confirmadas)
-  const zerouEm = {};                   // chave da regra -> último carimbo "zerarEm" aplicado
   let ultimoSaldo = '';
   let ultimoSaldoEm = 0;
   let ultimoParceiros = '';             // resumo da última lista de canais parceiros (Kick) enviada ao app
@@ -67,11 +59,9 @@ function dentroDaPagina() {
 
   const ehOuro = (m) => ['gold', 'coins', 'coin'].includes(m);
   const ehGema = (m) => ['orb', 'orbs', 'gemas', 'gema', 'gems'].includes(m);
-  const log = (status, dados) => emitir('log', Object.assign({ t: Date.now(), status }, dados));
-
   // Fila dos pedidos de leitura do mercado enviados ao jogo. O jogo responde com pacotes "market" sem dizer a qual pedido
-  // pertencem, então guardamos QUEM pediu ('sniper' ou 'rmt') e casamos cada resposta com o pedido mais antigo do mesmo tipo.
-  // Assim a resposta do sniper não vai para a aba RMT e a resposta do RMT não vai para o sniper.
+  // pertencem, então guardamos QUEM pediu ('rmt' ou outra) e casamos cada resposta com o pedido mais antigo do mesmo tipo.
+  // Assim uma resposta nunca é entregue a quem não pediu.
   const TIPO_PEDIDO_MERCADO = { 'market.itens': 'itens', 'market.item': 'item', 'market.especies': 'especies', 'market.listar': 'listar', 'market.historicoGlobal': 'historico' };
   const VALIDADE_PEDIDO = 6000;           // pedido sem resposta depois disso é descartado (resposta perdida não desalinha a fila)
   const VALIDADE_PEDIDO_RMT = 20000;      // o painel RMT pede uma página por vez e o servidor demora: espera mais pela resposta
@@ -83,31 +73,11 @@ function dentroDaPagina() {
       originalSend.call(jogoWs, JSON.stringify(obj));
       const tipo = obj && TIPO_PEDIDO_MERCADO[obj.t];
       if (tipo) {
-        pedidosMercado.push({ tipo, origem: origem || 'sniper', itemId: Number(obj.itemId) || 0, moeda: String(obj.moeda == null ? '' : obj.moeda), pagina: Number(obj.pagina) || 0, t: Date.now() });
+        pedidosMercado.push({ tipo, origem: origem || 'app', itemId: Number(obj.itemId) || 0, moeda: String(obj.moeda == null ? '' : obj.moeda), pagina: Number(obj.pagina) || 0, t: Date.now() });
         if (pedidosMercado.length > 60) pedidosMercado.splice(0, pedidosMercado.length - 60);
       }
       return true;
     } catch (_) { return false; }
-  }
-
-  // ---------- limite de mensagens ("Devagar aí") ----------
-  // Quando o jogo reclama de mensagens demais, ele passa a ignorar pedidos, inclusive as COMPRAS do sniper.
-  // Então, ao ver o aviso, as VARREDURAS (market.itens / listar / item) pausam e deixam a conexão livre; compras nunca são seguradas.
-  // A pausa começa curta e dobra se o aviso voltar logo, e zera sozinha depois de um tempo sem aviso.
-  const PAUSA_INICIAL = 5000;
-  const PAUSA_MAX = 30000;
-  const REINICIO_PAUSA = 60000;
-  let pausaAte = 0;                    // varreduras pausadas até (ms)
-  let pausaMs = 0;
-  let ultimoAviso = 0;
-  const varrendo = () => Date.now() >= pausaAte;
-  function limiteAtingido(texto) {
-    const agora = Date.now();
-    if (agora < pausaAte) return;      // o mesmo aviso costuma chegar em mais de um pacote: conta uma vez só
-    pausaMs = agora - ultimoAviso < REINICIO_PAUSA ? Math.min(pausaMs * 2, PAUSA_MAX) : PAUSA_INICIAL;
-    ultimoAviso = agora;
-    pausaAte = agora + pausaMs;
-    log('DEVAGAR', { detalhe: 'o jogo pediu para ir mais devagar: varreduras pausadas por ' + Math.round(pausaMs / 1000) + ' s (as compras continuam)', aviso: String(texto).slice(0, 120) });
   }
 
   // ---------- Meus anúncios (painel RMT) ----------
@@ -124,7 +94,7 @@ function dentroDaPagina() {
   const SO_LEITURA = /(fav|hist|especies|itens?\b|listar|comprar|meus|cancelado|catalogo)/i;
   function agendarMeus(ms) {   // junta vários gatilhos seguidos num pedido só
     clearTimeout(timerMeus);
-    timerMeus = setTimeout(() => { if (varrendo()) pedirMeus(); }, ms);
+    timerMeus = setTimeout(() => { pedirMeus(); }, ms);
   }
   function aprenderPedidoMeus(bruto) {
     if (typeof bruto !== 'string' || bruto.length > 6000 || bruto.indexOf('"market.') < 0) return;
@@ -158,7 +128,7 @@ function dentroDaPagina() {
     emitir('mercadoMeusPedido', { aprendido: true });
     if (!buscouMeus) agendarMeus(1500);
   }
-  // Repete o pedido aprendido. Não passa pela fila do sniper/RMT (a resposta tem aba 'meus' e vai direto ao painel).
+  // Repete o pedido aprendido. Não passa pela fila do do mercado (a resposta tem aba 'meus' e vai direto ao painel).
   function pedirMeus(daqui) {
     if (!pedidoMeus && aceitarPedidoMeus(daqui)) definirPedidoMeus(daqui);
     if (!jogoWs || jogoWs.readyState !== 1) return emitir('mercadoMeusPedido', { aprendido: !!pedidoMeus, erro: 'Sem conexão com o jogo.' });
@@ -181,11 +151,10 @@ function dentroDaPagina() {
   // ---------- Histórico de vendas da PRÓPRIA conta (painel RMT, vista "Vendas") ----------
   // Pedido que o jogo manda ao abrir a aba Histórico (visto no captura): { t: 'market.historico', pagina, seq }.
   // A resposta vem com aba 'historico': { total, pagina, porPagina, linhas: [{ id, descricao, moeda, valor (líquido), bruto, comprador, em, tipo, ficha }] }.
-  // Não passa pela fila do sniper/RMT: a resposta é identificada pela aba e vai direto ao painel (só leitura).
+  // Não passa pela fila do do mercado: a resposta é identificada pela aba e vai direto ao painel (só leitura).
   let seqVendas = 100;
   function pedirVendas(pagina) {
     if (!jogoWs || jogoWs.readyState !== 1) return emitir('mercadoVendas', { erro: 'Sem conexão com o jogo.', linhas: [], pagina: 0 });
-    if (!varrendo()) return;   // o jogo pediu "Devagar aí": não soma pedidos agora
     try { originalSend.call(jogoWs, JSON.stringify({ t: 'market.historico', pagina: Math.max(0, Math.floor(Number(pagina)) || 0), seq: ++seqVendas })); } catch (_) { /* socket fechou */ }
   }
   function encaminharVendas(p) {
@@ -296,7 +265,6 @@ function dentroDaPagina() {
     sock.__pmTap = true;
     sock.addEventListener('message', (ev) => {
       if (typeof ev.data !== 'string') return;
-      if (ev.data.length < 2000 && /devagar/i.test(ev.data)) limiteAtingido(ev.data);   // aviso de mensagens demais (pacote curto)
       let p;
       try { p = JSON.parse(ev.data); } catch (_) { return; }
       if (!p || typeof p !== 'object') return;
@@ -406,7 +374,7 @@ function dentroDaPagina() {
     let mudou = false;
     if (!exemploLogado && lista.length && lista[0] && typeof lista[0] === 'object') {
       exemploLogado = true;   // 1 exemplo no console (F12) para conferir de onde vem o ícone
-      console.log('[sniper] exemplo de item do jogo:', JSON.stringify(lista[0]).slice(0, 400), '=> ícone:', acharIcone(lista[0]));
+      console.log('[jogo] exemplo de item do jogo:', JSON.stringify(lista[0]).slice(0, 400), '=> ícone:', acharIcone(lista[0]));
     }
     for (const it of lista) {
       const id = Number(it && it.id);
@@ -429,14 +397,6 @@ function dentroDaPagina() {
     baseCarregada = true;
     fetch('/assets/items.json').then((r) => r.json()).then((d) => { aprender(d && d.items, false); if (guardarNomes(d && d.items)) agendarInventario(); })
       .catch(() => { baseCarregada = false; });
-  }
-  function marcarNegociaveis(ids) {
-    let mudou = false;
-    for (const k of ids) {
-      const c = catalogo[k];
-      if (c && !c.neg) { c.neg = true; mudou = true; }
-    }
-    if (mudou) agendarCatalogo();
   }
 
   // ---------- inventário do treinador (estado.items / estado.balls) ----------
@@ -540,7 +500,7 @@ function dentroDaPagina() {
   }
 
   // ---------- compra manual / abrir no jogo (menu de clique do painel RMT) ----------
-  // Compra UM anúncio escolhido pelo usuário (mesma mensagem que o sniper usa). Uma por vez; responde ao app com 'mercadoResposta'.
+  // Compra UM anúncio escolhido pelo usuário (só quando a pessoa clica). Uma por vez; responde ao app com 'mercadoResposta'.
   // Se o servidor não confirmar, descobre o MOTIVO e devolve { ok: false, motivo, erro }:
   //   'liberacao' (ainda não liberado), 'vendido' (outra pessoa comprou / saiu do mercado), 'saldo' ou 'erro'.
   let manualPendente = null;   // { reqId, id, qtd, preco, nome, tipo, itemId, moeda, faltaLiberar, saldoAntes, enviadoEm, erroServidor, timer }
@@ -864,7 +824,7 @@ function dentroDaPagina() {
     }
   }
 
-  // Descobre de quem é uma resposta "market": 'rmt', 'sniper' ou 'jogo' (pacote que ninguém pediu, ex.: a própria tela do jogo).
+  // Descobre de quem é uma resposta "market": 'rmt', 'verificar' ou 'jogo' (pacote que ninguém pediu, ex.: a própria tela do jogo).
   function origemDaResposta(p) {
     const aba = String(p.aba || '');
     let tipo = null;
@@ -877,7 +837,7 @@ function dentroDaPagina() {
     const agora = Date.now();
     for (let i = pedidosMercado.length - 1; i >= 0; i--) if (agora - pedidosMercado[i].t > (pedidosMercado[i].origem === 'rmt' ? VALIDADE_PEDIDO_RMT : VALIDADE_PEDIDO)) pedidosMercado.splice(i, 1);
     const itemId = tipo === 'item' ? Number(p.itemId) || 0 : 0;
-    // O jogo devolve `moeda` e `pagina` do pedido: com isso a resposta do sniper (ex.: moeda '' ou outra página) nunca é entregue ao RMT
+    // O jogo devolve `moeda` e `pagina` do pedido: com isso uma resposta de outra leitura (ex.: outra moeda ou página) nunca é entregue ao RMT
     // (nem o contrário), mesmo que uma resposta tenha se perdido e a fila tenha desalinhado.
     const moedaResp = p.moeda == null ? null : String(p.moeda);
     const paginaResp = p.pagina == null ? null : (Number(p.pagina) || 0);
@@ -967,7 +927,6 @@ function dentroDaPagina() {
 
   function processar(p) {
     try { detectarPokemons(p); } catch (_) { /* só leitura; nunca atrapalha o resto */ }
-    if (pedidosLoja.length) tentarResponderLoja(p);
     if (manualPendente) registrarRespostaManual(p);
     if (p.servidorAgora) desvio = Date.now() - Number(p.servidorAgora);
     const est = p.estado || (p.payload && p.payload.estado) || (p.t === 'estado' ? p : null);
@@ -1045,251 +1004,19 @@ function dentroDaPagina() {
       const origem = origemDaResposta(p);
       if (origem === 'rmt') encaminharMercado(p);   // resposta de um pedido da aba RMT: só o painel usa
       else if (origem === 'verificar') resolverVerificacao(p);   // conferência de uma compra manual que não confirmou
-      else tratarMercado(p);                        // resposta do sniper (ou pacote do próprio jogo): só o sniper usa
+      else aprenderItemDoMercado(p);                // pacote da própria tela do jogo: só guarda o nome do item
     }
   }
 
-  // ---------- mercado ----------
-  function tratarMercado(p) {
-    const aba = String(p.aba || '');
-    if (aba.startsWith('historico') || aba === 'meus' || aba === 'cancelado' || aba === 'especies' || p.cancelado) return;
-
-    if (aba === 'itens' && p.resumo) { decidirItens(p.resumo); return; }
-
-    if (aba === 'item' && Array.isArray(p.linhas)) {
-      const itemId = Number(p.itemId || 0);
-      const moeda = String(p.moeda || 'gold');
-      const fichaItem = (p.linhas.find((l) => l && l.ficha && l.ficha.nome) || {}).ficha;
-      if (itemId && fichaItem) aprender([{ id: itemId, name: fichaItem.nome, category: fichaItem.categoria }], true);
-      avaliar(p.linhas.map((l) => Object.assign({}, l, { itemId, moeda: l.moeda || moeda })));
-      return;
-    }
-
-    let lista = [];
-    if (Array.isArray(p.anuncios)) lista = lista.concat(p.anuncios);
-    if (Array.isArray(p.itens)) lista = lista.concat(p.itens);
-    if (Array.isArray(p.linhas)) lista = lista.concat(p.linhas);
-    if (p.anuncio && typeof p.anuncio === 'object') lista.push(p.anuncio);
-    if (lista.length) {
-      emitir('varredura', { regra: 'pokemon', t: Date.now(), anuncios: lista.length });
-      avaliar(lista);
-    }
+  function aprenderItemDoMercado(p) {
+    if (String(p.aba || '') !== 'item' || !Array.isArray(p.linhas)) return;
+    const itemId = Number(p.itemId || 0);
+    const ficha = (p.linhas.find((l) => l && l.ficha && l.ficha.nome) || {}).ficha;
+    if (itemId && ficha) aprender([{ id: itemId, name: ficha.nome, category: ficha.categoria }], true);
   }
 
-  const limiteDe = (regra) => (Number(regra.maxQtd) > 0 ? Number(regra.maxQtd) : 1);
-  // o que ainda pode ser agendado: limite - comprado de verdade - já reservado por compras em andamento
-  const restante = (regra, chave) => limiteDe(regra) - (usado[chave] || 0) - (reservado[chave] || 0);
-
-  // só nome EXATO (sem diferenciar maiúsculas): nome parcial poderia comprar o item errado
-  function idPorNome(nome) {
-    const n = String(nome || '').toLowerCase().trim();
-    if (!n) return 0;
-    for (const id of Object.keys(catalogo)) if (String(catalogo[id].name).toLowerCase().trim() === n) return Number(id);
-    return 0;
-  }
-  const idDoAlvo = (r) => Number(r.alvoId) || idPorNome(r.alvoNome);
-
-  // resposta de market.itens: só pede os vendedores se o menor preço já cabe no teto.
-  // A cada varredura avisa o app o que viu (para o painel mostrar por que comprou ou não).
-  function decidirItens(resumo) {
-    marcarNegociaveis(Object.keys(resumo));
-    if (Object.keys(resumo).some((k) => !catalogo[k])) carregarCatalogoBase();
-    for (const r of cfg.rules) {
-      if (!r.active || r.tipo !== 'item') continue;
-      const info = { regra: String(r.id), t: Date.now() };
-      const id = idDoAlvo(r);
-      if (!id) { emitir('varredura', Object.assign(info, { situacao: 'sem-id' })); continue; }
-      info.itemId = id;
-      if (restante(r, String(r.id)) <= 0) {
-        // 'limite': já comprou tudo. 'aguardando': o resto da quantidade está em compras agendadas, ainda sem confirmação
-        const esgotou = limiteDe(r) - (usado[String(r.id)] || 0) <= 0;
-        emitir('varredura', Object.assign(info, { situacao: esgotou ? 'limite' : 'aguardando' }));
-        continue;
-      }
-      const lin = resumo[id] || resumo[String(id)];
-      if (!lin) { emitir('varredura', Object.assign(info, { situacao: 'fora-do-mercado' })); continue; }
-      info.minOuro = Number(lin.minGold || 0);
-      info.minGemas = Number(lin.minOrb || 0);
-      // cada moeda cujo menor preço cabe no teto vira um pedido de vendedores (se as duas cabem, pede as duas:
-      // antes só pedia o ouro e as ofertas em gemas nunca eram avaliadas)
-      const moedas = [];
-      if (r.maxOuro > 0 && info.minOuro > 0 && info.minOuro <= r.maxOuro) moedas.push('gold');
-      if (r.maxGemas > 0 && info.minGemas > 0 && info.minGemas <= r.maxGemas) moedas.push('orb');
-      if (!(r.maxOuro > 0) && !(r.maxGemas > 0)) info.situacao = 'sem-teto';
-      else if (moedas.length) {
-        // pula a moeda em que o saldo conhecido não paga nem a oferta mais barata: a compra seria recusada de qualquer jeito
-        const pagaveis = moedas.filter((m) => {
-          const saldoMoeda = m === 'gold' ? saldo.gold : saldo.gemas;
-          const minimo = m === 'gold' ? info.minOuro : info.minGemas;
-          return !(saldoMoeda >= 0 && saldoMoeda < minimo);
-        });
-        if (!pagaveis.length) info.situacao = 'sem-saldo';
-        else {
-          info.situacao = 'dentro';
-          if (varrendo()) for (const m of pagaveis) enviar({ t: 'market.item', itemId: id, moeda: m });
-        }
-      }
-      else info.situacao = 'acima';
-      emitir('varredura', info);
-    }
-  }
-
-  function casar(an, ficha, itemId, ehPokemon, moeda, preco) {
-    const teto = (r) => (moeda === 'gold' ? Number(r.maxOuro || 0) : Number(r.maxGemas || 0));
-    const cabe = (r) => teto(r) > 0 && preco <= teto(r);
-    const nomePoke = String(an.pokemonNome || (ficha && ficha.nome) || an.nome || '');
-
-    for (const r of cfg.rules) {
-      if (!r.active) continue;
-      const chave = String(r.id);
-      const rest = restante(r, chave);
-      if (rest <= 0) continue;
-
-      if (r.tipo === 'item' && itemId && idDoAlvo(r) === itemId && cabe(r)) {
-        return { chave, restante: rest, nome: (catalogo[itemId] && catalogo[itemId].name) || r.alvoNome || ('Item #' + itemId), desc: 'Regra: ' + (r.alvoNome || itemId) };
-      }
-      if (r.tipo === 'pokemon' && ehPokemon) {
-        // regra agendada para UM anúncio (popup do RMT): vale só para aquele id, nunca por espécie
-        if (r.anuncioId) {
-          if (Number(r.anuncioId) === Number(an.id) && cabe(r)) return { chave, restante: rest, nome: nomePoke, desc: 'Agendado: anúncio ' + r.anuncioId };
-          continue;
-        }
-        const nomeRegra = String(r.alvoNome || '').toLowerCase().trim();
-        const porId = r.alvoId && ficha && Number(ficha.speciesId) === Number(r.alvoId);
-        const porNome = nomeRegra && nomePoke.toLowerCase().includes(nomeRegra);
-        if ((porId || porNome) && cabe(r)) return { chave, restante: rest, nome: nomePoke, desc: 'Regra: ' + (r.alvoNome || r.alvoId) };
-      }
-    }
-
-    if (ehPokemon) {
-      const g = cfg.global || {};
-      const shiny = !!(an.shiny || an.isShiny || (ficha && (ficha.shiny || ficha.isShiny)) || /shiny/i.test(nomePoke));
-      const pot = Number(an.potencia || (ficha && ficha.potencia) || 1);
-      const nota = Number((ficha && ficha.nota) || an.nota || 0);
-      const tentar = (chave, conf, desc) => {
-        if (!conf) return null;
-        const rest = restante(conf, chave);
-        if (rest <= 0 || !cabe(conf)) return null;
-        return { chave, restante: rest, nome: nomePoke, desc };
-      };
-      return (shiny && tentar('g:shiny', g.shiny, 'Shiny'))
-        || (pot >= 5 && tentar('g:p5', g.p5, 'P5'))
-        || (g.nota && Number(g.nota.min) > 0 && nota >= Number(g.nota.min) && tentar('g:nota', g.nota, 'Nota ' + nota))
-        || null;
-    }
-    return null;
-  }
-
-  function avaliar(lista) {
-    const agora = Date.now();
-    for (const an of lista) {
-      if (!an) continue;
-      const id = Number(an.id);
-      if (!id || confirmada[id] || compras[id] || timers[id] || (bloqueado[id] && bloqueado[id] > agora)) continue;
-      if (an.estado && an.estado !== 'aberto') continue;
-      if (an.comprador) continue;
-      if (an.tipo === 'diamante' || Number(an.itemId) === 999999) continue;
-
-      const preco = Number(an.preco) || 0;
-      if (!(preco > 0)) continue;
-      const moedaRaw = String(an.moeda || 'gold').toLowerCase();
-      const moeda = ehOuro(moedaRaw) ? 'gold' : (ehGema(moedaRaw) ? 'orb' : null);
-      if (!moeda) continue;
-
-      const ficha = an.ficha || null;
-      const itemId = Number(an.itemId || (ficha && ficha.itemId) || 0);
-      const ehPokemon = !itemId && !!(an.pokemonNome || (ficha && ficha.speciesId) || an.tipo === 'pokemon');
-      const alvo = casar(an, ficha, itemId, ehPokemon, moeda, preco);
-      if (alvo) agendar(an, id, moedaRaw, moeda, preco, alvo);
-    }
-  }
-
-  // ---------- compra ----------
-  function agendar(an, id, moedaRaw, moeda, preco, alvo) {
-    if (!cfg.enabled) return;
-    const disponivel = moeda === 'gold' ? saldo.gold : saldo.gemas;
-    if (disponivel < 0) return;                                   // saldo desconhecido: tenta no próximo ciclo
-    const dados = { id, nome: alvo.nome, preco, moeda: moedaRaw, detalhe: alvo.desc };
-    if (disponivel < preco) {
-      bloqueado[id] = Date.now() + 20000;
-      log('SALDO_INSUFICIENTE', Object.assign(dados, { detalhe: 'saldo ' + disponivel + ' < preço ' + preco }));
-      return;
-    }
-    const qtd = Math.min(Math.max(1, Number(an.qtd) || 1), alvo.restante, Math.floor(disponivel / preco));
-    if (qtd <= 0) return;
-    dados.qtd = qtd;
-
-    if (cfg.dryRun) {
-      bloqueado[id] = Date.now() + 300000;
-      log('SIMULADO', dados);                                     // nada é enviado
-      return;
-    }
-
-    bloqueado[id] = Date.now() + 20000;
-    // Agendar NÃO é comprar: só reserva a quantidade. Ela passa a contar como comprada quando o servidor confirmar
-    // (e a reserva é devolvida se a compra for perdida ou cancelada).
-    reservado[alvo.chave] = (reservado[alvo.chave] || 0) + qtd;
-    const compra = { id, qtd, chave: alvo.chave, dados, enviadoEm: 0, veredito: 0 };
-    compras[id] = compra;
-
-    // anúncio em carência: só dispara depois da liberação (relógio do servidor)
-    const compravelEm = Number(an.compravelEm || an.compravelEmMs || 0);
-    const espera = compravelEm - agoraSrv();
-    const base = espera > 50 ? espera + 100 : 0;
-    log('AGENDADO', Object.assign({}, dados, { detalhe: base ? 'libera em ' + Math.ceil(espera / 1000) + 's' : 'comprando agora' }));
-
-    const agendados = [];
-    if (base === 0) disparar(id, qtd, preco, moedaRaw, dados, false);   // já liberado: sai na hora
-    else agendados.push(setTimeout(() => disparar(id, qtd, preco, moedaRaw, dados, false), base));
-    agendados.push(setTimeout(() => disparar(id, qtd, preco, moedaRaw, dados, true), base + 600));
-    agendados.push(setTimeout(() => {
-      disparar(id, qtd, preco, moedaRaw, dados, true);
-      delete timers[id];
-    }, base + 1400));
-    timers[id] = agendados;
-    // veredito: passou a última tentativa + folga e o servidor não confirmou ESTA compra
-    compra.veredito = setTimeout(() => perderCompra(compra), base + 3400);
-  }
-
-  function disparar(id, qtd, preco, moedaRaw, dados, reforco) {
-    const c = compras[id];
-    if (!c || !cfg.enabled || cfg.dryRun) return;   // sem compra em andamento (já confirmada, perdida ou cancelada): não envia
-    const ok = enviar({ t: 'market.comprar', id, qtd, preco, moeda: moedaRaw });
-    if (ok && !c.enviadoEm) c.enviadoEm = Date.now();
-    if (!ok && !reforco) log('SEM_CONEXAO', dados);   // DISPARADO/REFORCO não vão mais para o registro
-  }
-
-  // encerra a compra em andamento (qualquer desfecho): para os timers e devolve a reserva
-  function liberarCompra(c) {
-    clearTimeout(c.veredito);
-    (timers[c.id] || []).forEach(clearTimeout);
-    delete timers[c.id];
-    if (compras[c.id] === c) delete compras[c.id];
-    reservado[c.chave] = Math.max(0, (reservado[c.chave] || 0) - c.qtd);
-  }
-
-  function perderCompra(c) {
-    if (compras[c.id] !== c) return;   // já foi confirmada ou cancelada
-    const enviou = !!c.enviadoEm;
-    liberarCompra(c);
-    bloqueado[c.id] = Date.now() + 20000;
-    if (enviou) log('PERDIDO', Object.assign({}, c.dados, { detalhe: 'outra pessoa levou ou a compra não foi confirmada' }));
-  }
-
-  function confirmarCompra(c, descricao) {
-    liberarCompra(c);
-    confirmada[c.id] = true;
-    usado[c.chave] = (usado[c.chave] || 0) + c.qtd;       // só agora conta como comprada
-    emitir('comprada', { chave: c.chave, qtd: c.qtd });
-    log('CONFIRMADO', Object.assign({}, c.dados, { id: c.id, detalhe: descricao || 'compra confirmada pelo servidor' }));
-  }
-
-  // ---------- quem é o dono de uma confirmação ----------
-  // O jogo avisa a compra com { k: 'marketComprado', descricao: '3× Bronze Boss Token' } e não diz de QUAL pedido foi.
-  // Antes a confirmação ia para "a última compra disparada", então uma compra manual (ou de outra conta/anúncio)
-  // marcava o agendamento errado como confirmado e o certo aparecia como PERDIDO. Agora só pode receber a confirmação
-  // quem JÁ ENVIOU o pedido ao servidor e bate com a descrição (nome e quantidade); se mais de um bate, vale o que foi
-  // enviado primeiro (o servidor atende na ordem). Agendado que ainda espera a liberação nunca recebe confirmação.
+  // ---------- confirmação da compra manual ----------
+  // O jogo avisa a compra com { k: 'marketComprado', descricao: '3× Bronze Boss Token' }.
   const norm = (t) => String(t == null ? '' : t).toLowerCase().replace(/\s+/g, ' ').trim();
   const mesmoNome = (a, b) => !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0);
   function lerDescricao(desc) {
@@ -1298,108 +1025,18 @@ function dentroDaPagina() {
     if (m) return { qtd: parseInt(m[1].replace(/[.,]/g, ''), 10) || 0, nome: norm(m[2]) };
     return { qtd: 0, nome: norm(t) };
   }
-  let eventoLogado = false;
   function tratarConfirmacao(e) {
-    if (!eventoLogado) { eventoLogado = true; console.log('[sniper] exemplo de marketComprado:', JSON.stringify(e).slice(0, 400)); }
+    const m = manualPendente;
+    if (!m) return;
     const desc = e && e.descricao;
     const d = lerDescricao(desc);
-    const cands = [];
-    for (const id of Object.keys(compras)) {
-      const c = compras[id];
-      if (!c.enviadoEm) continue;
-      if ((!d.nome || mesmoNome(norm(c.dados.nome), d.nome)) && (!d.qtd || d.qtd === c.qtd)) cands.push({ quando: c.enviadoEm, compra: c });
-    }
-    const m = manualPendente;
-    if (m && (!m.nome || !d.nome || mesmoNome(m.nome, d.nome)) && (!d.qtd || d.qtd === m.qtd)) cands.push({ quando: m.enviadoEm, manual: true });
-    if (!cands.length && m && m.tipo === 'pokemon') cands.push({ quando: m.enviadoEm, manual: true });   // a descrição de Pokémon pode não trazer o nome
-    if (!cands.length) return;                     // compra feita fora do sniper e do painel RMT (ex.: direto no jogo)
-    if (!d.nome && cands.length > 1) return;       // descrição vazia e vários candidatos: não dá para saber de quem é
-    cands.sort((a, b) => a.quando - b.quando);
-    const dono = cands[0];
-    if (dono.manual) confirmarManual(desc);
-    else confirmarCompra(dono.compra, desc);
+    const bate = (!m.nome || !d.nome || mesmoNome(m.nome, d.nome)) && (!d.qtd || d.qtd === m.qtd);
+    if (bate || m.tipo === 'pokemon') confirmarManual(desc);   // a descrição de Pokémon pode não trazer o nome
   }
 
-  // ---------- loja: compra direta pelo socket ----------
-  // Mensagem do jogo: {"t":"shop.buy","kind":"ball"|"item","id":N,"qty":N}
-  const QTD_MAX_LOJA = 1000000;
-  const ESPERA_RESPOSTA_LOJA = 1500;    // quanto esperar uma resposta reconhecida antes de devolver "enviado, sem confirmação"
-  const pedidosLoja = [];               // pedidos esperando resposta, na ordem de envio: { reqId, timer }
-
-  function responderLoja(pedido, dados) {
-    clearTimeout(pedido.timer);
-    const i = pedidosLoja.indexOf(pedido);
-    if (i >= 0) pedidosLoja.splice(i, 1);
-    emitir('loja', Object.assign({ reqId: pedido.reqId }, dados));
-  }
-
-  function comprarLoja(d) {
-    const reqId = String(d.reqId || '');
-    if (!reqId) return;
-    const kind = d.kind;
-    const id = Math.floor(Number(d.id));
-    const qty = Math.floor(Number(d.qty));
-    const falha = (erro) => emitir('loja', { reqId, ok: false, erro });
-    if (kind !== 'ball' && kind !== 'item') return falha('Tipo de item inválido.');
-    if (!(id > 0) || !(qty > 0) || qty > QTD_MAX_LOJA) return falha('Id ou quantidade inválidos.');
-
-    const pedido = { reqId, timer: 0, vistos: {} };
-    // sem resposta reconhecida: considera enviado (o app confere relendo o estoque) e devolve os tipos de
-    // pacote que chegaram nesse intervalo, para descobrir qual é a resposta real do jogo
-    pedido.timer = setTimeout(
-      () => responderLoja(pedido, { ok: true, semResposta: true, vistos: Object.keys(pedido.vistos) }),
-      ESPERA_RESPOSTA_LOJA,
-    );
-    pedidosLoja.push(pedido);
-    if (!enviar({ t: 'shop.buy', kind, id, qty })) responderLoja(pedido, { ok: false, erro: 'Sem conexão com o jogo.' });
-  }
-
-  // resposta do servidor: qualquer pacote "shop.*"/"loja.*" (ou de erro) enquanto há pedido pendente.
-  // Se a resposta real do jogo for outra, ajuste aqui (veja o que a CAPTURA mostra para o shop.buy).
-  function tentarResponderLoja(p) {
-    const t = String(p.t || '');
-    for (const pd of pedidosLoja) if (Object.keys(pd.vistos).length < 12) pd.vistos[t || '(sem t)'] = true;
-    const erro = p.ok === false || !!p.erro || !!p.error || /^(erro|error)$/i.test(t) || /\.(erro|error|fail)/i.test(t);
-    if (!erro && !/^(shop|loja|store)\./i.test(t)) return;
-    const pedido = pedidosLoja[0];
-    if (!pedido) return;
-    responderLoja(pedido, erro
-      ? { ok: false, erro: String(p.msg || p.mensagem || p.erro || p.error || 'O jogo recusou a compra.') }
-      : { ok: true, resposta: t });
-  }
-
-  // ---------- config vinda do app ----------
-  function aplicarConfig(c) {
-    cfg = {
-      enabled: c && c.enabled === true,
-      dryRun: !c || c.dryRun !== false,                           // só vira compra real com dryRun:false explícito
-      rules: c && Array.isArray(c.rules) ? c.rules : [],
-      global: (c && c.global) || {},
-    };
-    // contador de unidades: normalmente só sobe; um carimbo `zerarEm` mais novo (botão "zerar") o reinicia
-    const sincronizar = (chave, item) => {
-      const zerar = Number(item.zerarEm) || 0;
-      if (zerar > (zerouEm[chave] || 0)) {
-        zerouEm[chave] = zerar;
-        usado[chave] = Number(item.comprados) || 0;
-      } else {
-        usado[chave] = Math.max(usado[chave] || 0, Number(item.comprados) || 0);
-      }
-    };
-    for (const r of cfg.rules) sincronizar(String(r.id), r);
-    for (const k of ['shiny', 'p5', 'nota']) if (cfg.global[k]) sincronizar('g:' + k, cfg.global[k]);
-    if (!cfg.enabled) {
-      Object.keys(timers).forEach((id) => { timers[id].forEach(clearTimeout); delete timers[id]; });
-      // o que ainda nem foi enviado ao servidor é descartado (devolve a reserva); o que já saiu segue até o veredito
-      for (const id of Object.keys(compras)) if (!compras[id].enviadoEm) liberarCompra(compras[id]);
-    }
-    emitir('pronto', { enabled: cfg.enabled, dryRun: cfg.dryRun, socket: !!jogoWs });
-  }
-
+  // ---------- pedidos vindos do app (sempre disparados por um clique) ----------
   window.addEventListener('message', (e) => {
     const d = e.data;
-    if (d && d.source === 'PM_APP' && d.tipo === 'config') aplicarConfig(d.cfg);
-    if (d && d.source === 'PM_APP' && d.tipo === 'loja') comprarLoja(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'pedir') pedirMercado(d.msg);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'comprar') comprarManual(d);
     if (d && d.source === 'PM_APP' && d.tipo === 'mercado' && d.acao === 'abrir') abrirNoJogo(d);
@@ -1439,52 +1076,8 @@ function dentroDaPagina() {
     } catch (e) { /* ignora */ }
   }, 2000);
 
-  // ---------- varredura do mercado ----------
-  // Todo anúncio novo (e todo preço editado) entra em cooldown, e a compra é agendada para o instante da liberação (ver agendar/disparar).
-  // Então a varredura só precisa DESCOBRIR o anúncio durante o cooldown: não há por que pedir tudo a cada 3 s.
-  //   itens: lista resumida de itens | recentes: Pokémon por "adicionados recentemente" (acha os anúncios novos) | preco: Pokémon por menor preço (ouro e gemas)
-  // Pode ser trocado em cfg.intervalos = { itens, recentes, preco } (em ms; mínimo 3000).
-  const intervalos = () => {
-    const c = cfg.intervalos || {};
-    const ms = (v, padrao) => Math.max(3000, Number(v) || padrao);
-    return { itens: ms(c.itens, 10000), recentes: ms(c.recentes, 10000), preco: ms(c.preco, 30000) };
-  };
-  const ultimaVarredura = { itens: 0, recentes: 0, ouro: 0, gemas: 0 };
-  const venceu = (chave, ms) => {
-    const agora = Date.now();
-    if (agora - ultimaVarredura[chave] < ms - 400) return false;
-    ultimaVarredura[chave] = agora;
-    return true;
-  };
-  // Qual moeda as regras de Pokémon/globais usam: a lista da moeda que ninguém usa nunca resulta em compra, então não é pedida.
-  const tetosPokemon = () => {
-    const g = cfg.global || {};
-    const confs = cfg.rules.filter((r) => r.active && r.tipo === 'pokemon').concat([g.shiny, g.p5, g.nota].filter(Boolean));
-    return { ouro: confs.some((c) => Number(c.maxOuro) > 0), gemas: confs.some((c) => Number(c.maxGemas) > 0) };
-  };
-  let tique = 0;
-  setInterval(() => {
-    tique++;
-    if (tique % 3 === 0) atualizarSaldoDaTela();   // o saldo continua sendo lido a cada 3 s
-    if (!cfg.enabled || !jogoWs) return;
-    if (!varrendo()) return;   // o jogo pediu calma: sem varredura agora (ver "limite de mensagens")
-    const iv = intervalos();
-    const ativas = cfg.rules.filter((r) => r.active);
-    const g = cfg.global || {};
-    if (ativas.some((r) => r.tipo === 'item') && venceu('itens', iv.itens)) enviar({ t: 'market.itens' });
-    if (ativas.some((r) => r.tipo === 'pokemon') || g.shiny || g.p5 || g.nota) {
-      const teto = tetosPokemon();
-      const fila = [];
-      if ((teto.ouro || teto.gemas) && venceu('recentes', iv.recentes)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'recentes', moeda: '', busca: '', criterios: [], elemento: '' });
-      if (teto.ouro && venceu('ouro', iv.preco)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'gold', busca: '', criterios: [], elemento: '' });
-      if (teto.gemas && venceu('gemas', iv.preco)) fila.push({ t: 'market.listar', tipo: 'pokemon', ordem: 'menor_preco', moeda: 'orb', busca: '', criterios: [], elemento: '' });
-      // um pedido por vez, espaçados, sem colidir com o pedido de itens
-      fila.forEach((msg, n) => setTimeout(() => {
-        if (!cfg.enabled || !varrendo()) return;
-        enviarSemColidir(msg, 'sniper');
-      }, 700 * (n + 1)));
-    }
-  }, 1000);
+  // o saldo continua sendo lido a cada 3 s
+  setInterval(atualizarSaldoDaTela, 3000);
 
   emitir('instalado', {});
 }
@@ -1497,12 +1090,6 @@ function instalarGameTap() {
   window.addEventListener('message', (e) => {
     const d = e.data;
     if (d && d.source === 'PM_TAP') avisarApp(d.tipo, d.dados);   // página -> app React
-  });
-  ipcRenderer.on('pm-sniper-config', (_e, cfg) => {               // app React -> página
-    window.postMessage({ source: 'PM_APP', tipo: 'config', cfg }, '*');
-  });
-  ipcRenderer.on('pm-loja', (_e, pedido) => {                     // app React -> página: compra na loja
-    window.postMessage({ source: 'PM_APP', tipo: 'loja', ...pedido }, '*');
   });
   ipcRenderer.on('pm-mercado', (_e, pedido) => {                  // app React -> página: leitura do mercado (painel RMT)
     window.postMessage({ source: 'PM_APP', tipo: 'mercado', ...pedido }, '*');

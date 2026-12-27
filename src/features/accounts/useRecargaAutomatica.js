@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { temLojaPendente } from '../sniper/sniperStore';
 import { temPedidoPendente } from '../mercado/mercadoStore';
 import { INTERVALO_USO_MS, INTERVALO_USO_ULTRA_MS, lerEcoUltra, lerRecargaAuto, limparUso, publicarUso } from './recargaAuto';
 
@@ -56,7 +55,7 @@ export default function useRecargaAutomatica(slot, webviewRef, ativo, resetKey) 
         if (!porTempo && !porMemoria) { devidoDesde = 0; return; }
 
         if (!devidoDesde) devidoDesde = agora;
-        const ocupada = temPedidoPendente(slot) || temLojaPendente(slot);
+        const ocupada = temPedidoPendente(slot);
         if (ocupada && agora - devidoDesde < ESPERA_OCIOSO_MS) return;
         if (agora - ultimaRecargaEm < ENTRE_RECARGAS_MS) return;
 

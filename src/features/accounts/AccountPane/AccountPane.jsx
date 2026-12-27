@@ -1,9 +1,7 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef } from 'react';
 import GameView from '../GameView/GameView.jsx';
 import PaneControls from '../PaneControls/PaneControls.jsx';
 import ErrorBoundary from '../../../shared/components/ErrorBoundary/ErrorBoundary.jsx';
-import { criarOnBuy } from '../../restock/utils/lojaSocket';
-import { listarDoSocket } from '../../restock/inventarioStore';
 import './AccountPane.css';
 
 export default function AccountPane({ account, hidden, economia, semJogo, leve, focused, canRemove, onChange, onToggleFocus, onRemove }) {
@@ -21,11 +19,6 @@ export default function AccountPane({ account, hidden, economia, semJogo, leve, 
     await navigator.clipboard.writeText(text);
   };
 
-  const onBuyItem = useMemo(
-    () => criarOnBuy(account.slot, (id, qtd) => gameRef.current?.buyItem(id, qtd)),
-    [account.slot],
-  );
-
   return (
     <section className={`pane ${hidden ? 'pane--hidden' : ''} ${focused ? 'pane--focused' : ''}`} aria-hidden={hidden}>
       <ErrorBoundary compacto> 
@@ -38,9 +31,6 @@ export default function AccountPane({ account, hidden, economia, semJogo, leve, 
           onRemove={handleRemove}
           onReload={() => gameRef.current?.reload()}
           onCopySheet={handleCopySheet}
-          onListItems={() => listarDoSocket(account.slot) ?? gameRef.current?.listItems()}
-          onBuyItem={onBuyItem}
-          onSellDepot={() => gameRef.current.sellDepot()}
           onToggleUltraJogo={() => gameRef.current.toggleUltraJogo()}
           onResetData={() => gameRef.current?.resetData()}
         />

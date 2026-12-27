@@ -6,7 +6,7 @@ import {
   definirAutoIniciar, useKickAutoIniciar,
   prioridadeDaConta, alternarStreamerKick, definirTodosKick, alternarPrioridadeKick, moverPrioridadeKick, useKickSaldos
 } from '../../adapters/kick';
-import '../../../sniper/SniperPanel/SniperPanel.css';
+import '../../../../shared/styles/painel.css';
 import ResumoFarm from '../../ResumoFarm/ResumoFarm';
 import TokenField from '../../TokenField/TokenField';
 

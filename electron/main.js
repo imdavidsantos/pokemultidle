@@ -1,9 +1,3 @@
-// Processo do "Gasto mínimo": roda só o farm e o ícone, sem carregar o resto do app.
-if (process.argv.includes('--gasto-minimo')) {
-  require('./farmMinimo').rodar();
-  return;
-}
-
 const { app, BrowserWindow, shell, dialog, ipcMain, webContents, session, safeStorage } = require('electron');
 const path = require('path');
 const { fileURLToPath, pathToFileURL } = require('url');
@@ -14,7 +8,6 @@ const { setupTokenVault } = require('./tokenVault');
 const { urlExternaPermitida } = require('./linksExternos');
 const { setupEconomia } = require('./economia');
 const { setupMemoria } = require('./memoria');
-const { setupFarm } = require('./farm');
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'pokemultidle-dev'));
@@ -434,17 +427,8 @@ app.whenReady().then(() => {
     }
   });
 
-  // se o "Gasto mínimo" estiver rodando, para ANTES de abrir os jogos
-  const feito = require('./farmMinimo').encerrar(app.getPath('userData'));
   createWindow();
-  if (feito) {
-    dialog.showMessageBox(janelaPrincipal, {
-      type: 'info', title: 'Gasto mínimo', message: `Gasto mínimo encerrado (último registro: ${new Date(feito.em).toLocaleString('pt-BR')}).`,
-      detail: feito.contas.map((c) => `Conta ${c.slot}: ${c.abates} abates, ${c.capturas} capturas, ${c.pokebolas ?? '?'} Pokébolas, ${c.pocoes ?? '?'} poções, ${c.compras} compras. ${c.hunt || ''} ${c.aviso || ''}`).join('\n'),
-    });
-  }
   const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
-  setupFarm({ app, ipcMain, log, iconPath: path.join(__dirname, '..', 'build', 'icon.png'), obterJanela: () => janelaPrincipal });
   setupEconomia({
     app, ipcMain, log,
     iconPath: path.join(__dirname, '..', 'build', 'icon.png'),

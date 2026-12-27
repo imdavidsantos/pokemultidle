@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSniperStatus } from '../../sniper/sniperStore';
+import { useStatusJogo } from '../../jogo/jogoStore';
 import { comprarAnuncio } from '../mercadoStore';
 import { fmtDecimal, fmtPreco, urlIcone } from '../mercadoUtils';
 import '../../../shared/components/ConfirmDialog/ConfirmDialog.css';
@@ -43,7 +43,7 @@ export default function ComprarQuantidade({ oferta, linhas, contas, agora, onFec
   const [msg, setMsg] = useState(null);
   const [iconeFalhou, setIconeFalhou] = useState(false);
   const ocupado = !!exec;
-  const status = useSniperStatus(slot);
+  const status = useStatusJogo(slot);
   const conta = contas.find((c) => c.slot === slot);
 
   const linhasRef = useRef(linhas);

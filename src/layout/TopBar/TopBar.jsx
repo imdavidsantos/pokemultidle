@@ -51,7 +51,6 @@ export default function TopBar({
   layout, focusedSlot, onLayout,
   telas, onTelas,
   huntOpen, onToggleHunt,
-  sniperOpen, onToggleSniper,
   rmtOpen, onToggleRmt,
   twitchOpen, onToggleTwitch,
   kickOpen, onToggleKick,
@@ -61,7 +60,6 @@ export default function TopBar({
 
   const paineis = [
     { id: 'hunt', nome: 'Hunt', aberto: huntOpen, onClick: onToggleHunt, titulo: 'Abrir o simulador de hunt' },
-    { id: 'sniper', nome: 'Sniper', aberto: sniperOpen, onClick: onToggleSniper, titulo: 'Configurar a compra automática' },
     { id: 'rmt', nome: 'RMT', aberto: rmtOpen, onClick: onToggleRmt, titulo: 'RMT: Mercado da Comunidade' },
     { id: 'twitch', nome: 'Twitch', aberto: twitchOpen, onClick: onToggleTwitch, marca: 'twitch', titulo: 'Configuração miner da twitch' },
     { id: 'kick', nome: 'Kick', aberto: kickOpen, onClick: onToggleKick, marca: 'kick', titulo: 'Configuração miner da kick' },

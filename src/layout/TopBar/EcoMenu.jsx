@@ -7,8 +7,6 @@ const OPCOES = [
   { id: 'leve', nome: 'Leve', desc: 'Liga o modo ultra economia do jogo em todas as contas' },
   { id: 'on', nome: 'Ligado', desc: 'Esconde as telas e limita a 5 fps' },
   { id: 'ultra', nome: 'Ultra', desc: 'Também oculta a janela (volta pela bandeja)' },
-  { id: 'farm', nome: 'Sem jogo', desc: 'Fecha os jogos e mantém as automações' },
-  { id: 'minimo', nome: 'Gasto mínimo', desc: 'Fecha o app: só farm, Pokébola e reabastecimento' },
 ];
 
 export default function EcoMenu({ eco, onEco }) {

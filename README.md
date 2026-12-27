@@ -26,15 +26,12 @@ Gerencie até **4 contas do [PokeIdle](https://pokeidle.io/app)** em uma única 
 
 ### Menu de ajuda de cada conta
 - **Copiar ficha do pokémon:** copia a ficha do pokémon aberto no jogo.
-- **Reabastecer itens:** compra itens da loja em quantidade escolhida, com preços unitários guardados; há também o **reabastecimento automático** por item (limite mínimo e quantidade de compra).
-- **Vender todo o Depot:** abre a venda do Depot (a confirmação é a do próprio jogo).
 - **Vender no market RMT:** abre o anúncio de item, pokémon ou diamante.
 - **Pontos da Twitch / Pontos da Kick:** atalhos para os painéis de pontos da conta.
 - Até 3 ações podem ser fixadas no menu.
 
 ### Painéis do topo
 - **Hunt:** simulador de hunt em um painel.
-- **Sniper:** compra automática no market por conta. Regras por alvo (item, quantidade, preço máximo, quantidade infinita), regras gerais para qualquer pokémon shiny, P5 ou com nota mínima, registro de eventos, diagnóstico, e exportação/importação das regras.
 - **FarmTwitch e FarmKick:** gerenciam um miner de pontos de canal por conta (até 4 processos separados). Cada painel tem o usuário/token da conta, ordem de prioridade dos streamers, quantas lives assistir ao mesmo tempo e iniciar/parar por conta ou todas. Dá para retomar automaticamente as contas que ficaram ligadas ao abrir o app.
   - **Canais parceiros automáticos:** a lista vem do próprio jogo, entra tudo ativado por padrão e é conferida ao abrir o app e a cada 24 horas.
   - **Pontos e recompensas:** saldos por streamer (consultados com o token da conta ou lidos do miner), resumo "Farmando" e aba para resgatar recompensas ao clicar no nome do streamer.

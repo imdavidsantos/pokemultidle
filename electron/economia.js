@@ -1,6 +1,6 @@
 // Modo "ultra economia": esconde a janela do app (ícone na bandeja do sistema para voltar) e deixa
 // os jogos (<webview>) com backgroundThrottling ligado, para o Chromium parar de pintar enquanto ninguém olha.
-// A interface (React) continua sem throttling: sniper, restock e resgates rodam nela e não podem atrasar.
+// A interface (React) continua sem throttling: as compras em andamento rodam nela e não podem atrasar.
 const { Tray, Menu, nativeImage, webContents } = require('electron');
 
 const TITULO_TRAY = 'Pokemultidle: modo ultra economia';
