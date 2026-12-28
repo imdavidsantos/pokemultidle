@@ -40,12 +40,13 @@ export default function SemJogo({ onSair }) {
         </div>
       </header>
 
-      <section className="semjogo__grade">
+      <section className={`semjogo__grade ${contas.length === 1 ? 'is-unica' : ''}`}>
         {contas.map((c) => (
           <article key={c.slot} className={`semjogo__card ${c.estado === 'farmando' ? 'is-on' : ''}`}>
             <div className="semjogo__nome"><i aria-hidden="true" /><b>{c.nome}</b><small>{c.estado}</small></div>
             <div className="semjogo__hunt">{hunt(c.hunt) || 'Sem hunt'}</div>
 
+            <div className="semjogo__xps">
             <div className="semjogo__xp" title={c.xpH ? num(c.xpH) : 'Aguardando dados de XP'}>
               <b className={c.xpH ? '' : 'is-vazio'}>{c.xpH ? compacto.format(c.xpH) : 'Calculando…'}</b>
               <span>XP/h do Pokémon</span>
@@ -53,6 +54,7 @@ export default function SemJogo({ onSair }) {
             <div className="semjogo__treinador">
               <span>XP/h do treinador</span>
               <b>{c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : '—'}</b>
+            </div>
             </div>
 
             <dl>

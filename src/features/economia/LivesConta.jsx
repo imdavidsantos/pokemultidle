@@ -51,7 +51,13 @@ export default function LivesConta({ slot, nome }) {
 
   return (
     <div className="lives">
+      <div className="lives__topo">
       <h3>Lives farmando</h3>
+      <div className="lives__todos">
+        <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[0] })}>Canais Twitch</button>
+        <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[1] })}>Canais Kick</button>
+      </div>
+      </div>
       {total === 0 && <p className="lives__vazio">Nenhuma live rendendo pontos agora.</p>}
       <ul>
         {PLATAFORMAS.flatMap((p) => lives[p.id].map((l) => (
@@ -64,10 +70,6 @@ export default function LivesConta({ slot, nome }) {
           </li>
         )))}
       </ul>
-      <div className="lives__todos">
-        <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[0] })}>Canais Twitch</button>
-        <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[1] })}>Canais Kick</button>
-      </div>
 
       {aberto && createPortal(
         <div className="pontos-centro" onClick={(e) => e.target === e.currentTarget && fechar()}>
