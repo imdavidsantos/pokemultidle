@@ -16,7 +16,7 @@ $script:eu = $PSCommandPath
 $icone = New-Object System.Windows.Forms.NotifyIcon
 try { $icone.Icon = [System.Drawing.Icon]::FromHandle((New-Object System.Drawing.Bitmap($env:PM_ICONE)).GetHicon()) }
 catch { $icone.Icon = [System.Drawing.SystemIcons]::Application }
-$icone.Text = 'Pokemultidle: app fechado'
+$icone.Text = '⚡Pokemultidle'
 
 $verStatus = { Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$($script:eu)`" -Ver" }
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -31,10 +31,23 @@ $icone.ContextMenuStrip = $menu
 $icone.add_DoubleClick($verStatus)
 $icone.Visible = $true
 
+# NotifyIcon.Text só aceita 63 caracteres; gravando o campo interno vão até 127
+$privado = [System.Reflection.BindingFlags]'NonPublic,Instance'
+$tipo = [System.Windows.Forms.NotifyIcon]
+$script:dica = ''
+function Atualizar-Dica {
+  $texto = Get-Content -Raw -Encoding UTF8 -LiteralPath $env:PM_DICA -ErrorAction SilentlyContinue
+  if (-not $texto -or $texto -eq $script:dica) { return }
+  $script:dica = $texto
+  $tipo.GetField('text', $privado).SetValue($icone, $texto)
+  $tipo.GetMethod('UpdateIcon', $privado).Invoke($icone, @($true))
+}
+
 # some junto com o processo do Node
 $relogio = New-Object System.Windows.Forms.Timer
 $relogio.Interval = 1000
 $relogio.add_Tick({
+  Atualizar-Dica
   if (-not (Get-Process -Id $env:PM_PID -ErrorAction SilentlyContinue)) {
     $icone.Visible = $false
     [System.Windows.Forms.Application]::Exit()

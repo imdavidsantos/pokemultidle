@@ -16,7 +16,7 @@ export default function useEconomia() {
 
   const setEco = useCallback(async (pedido) => {
     if (ocupadoRef.current) return;
-    const fechar = pedido === 'fechado'; // Sem jogo + fecha a janela
+    const fechar = pedido === 'fechado';
     const modo = fechar ? 'farm' : pedido;
     const anterior = ecoRef.current;
     if (modo === anterior) return;
@@ -25,8 +25,8 @@ export default function useEconomia() {
 
     if (modo === 'farm') {
       const aviso = fechar
-        ? 'App fechado: o app encerra por completo e o Node, com um ícone perto do relógio, mantém as contas, a Kick e a Twitch (os miners reiniciam na troca). Para voltar, abra o app de novo.'
-        : 'Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.';
+        ? 'Node mode: o app encerra por completo e farma pelo node, farm em contas e lives funcionam, o resto é inacessivel'
+        : 'Só farm: fecha os jogos e mantém as contas e as lives conectadas, o resto é inacessivel mas continua dentro do app';
       if (!window.confirm(`${aviso}\n\nContinuar?`)) return;
       ocupadoRef.current = true;
       const id = ++tentativaRef.current;

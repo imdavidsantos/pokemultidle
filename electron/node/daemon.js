@@ -12,11 +12,11 @@ if (!dados) { console.error('Abra o modo App fechado pelo Pokemultidle.'); proce
 const { caminhos, pai, lote = [], miners = [] } = dados;
 if (caminhos.resources) process.resourcesPath = caminhos.resources; // onde miner.js procura a pasta mods/
 const arq = (nome) => path.join(caminhos.userData, nome);
-const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log'), status: arq('app-fechado.txt') };
+const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log'), status: arq('app-fechado.txt'), dica: arq('app-fechado.dica') };
 const log = (texto) => { try { fs.appendFileSync(F.log, `${new Date().toISOString()} ${texto}\n`); } catch { /* sem acesso */ } };
 try { fs.writeFileSync(F.log, ''); } catch { /* sem acesso */ }
 
-const { criarConta } = require('../farm');
+const { criarConta, textoBandeja } = require('../farm');
 const twitch = require('../presence/twitch');
 const kick = require('../presence/kick');
 
@@ -82,7 +82,7 @@ function ligar() {
 
 const num = (v) => (v == null ? '-' : Number(v).toLocaleString('pt-BR'));
 function desenhar() {
-  const linhas = ['Pokemultidle - Modo Node', 'Fechar esta janela não para o farm. Para voltar ou parar, use o ícone na bandeja do windows', ''];
+  const linhas = ['Pokemultidle', 'Fechar esta janela não para o farm. Para voltar ou parar, use o ícone na bandeja do windows', ''];
   for (const { status: s } of contas) {
     linhas.push(`${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${num(s.xpH)} | Pokebolas ${num(s.pokebolas)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}`);
     if (s.aviso) linhas.push(`  ${s.aviso}`);
@@ -101,6 +101,7 @@ function criarBandeja() {
     PM_PID: String(process.pid),
     PM_PARAR: F.parar,
     PM_STATUS: F.status,
+    PM_DICA: F.dica,
     PM_ICONE: path.join(__dirname, '..', 'icone.png'),
     PM_APP: caminhos.exe,
     PM_APP_PASTA: path.basename(caminhos.exe).toLowerCase() === 'electron.exe' ? caminhos.app : '',
@@ -116,6 +117,7 @@ process.on('unhandledRejection', (e) => log(String(e?.stack || e)));
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sinal, sair); // SIGHUP = fechar a janela
 
 gravar(true, []);
+try { fs.writeFileSync(F.dica, '⚡Pokemultidle'); } catch { /* sem acesso */ }
 try { fs.writeFileSync(F.status, 'Esperando o app fechar...'); } catch { /* sem acesso */ }
 criarBandeja();
 setInterval(() => {
@@ -125,5 +127,6 @@ setInterval(() => {
     try { process.kill(pai, 0); return gravar(true, []); } catch { ligar(); }
   }
   gravar(true);
+  try { fs.writeFileSync(F.dica, textoBandeja(contas.map((c) => c.status), { mb: Math.round(process.memoryUsage().rss / 1048576) })); } catch { /* sem acesso */ }
   if (tiques++ % 5 === 0) desenhar();
 }, 1000);

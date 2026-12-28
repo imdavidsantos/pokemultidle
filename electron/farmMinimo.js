@@ -73,7 +73,7 @@ function rodar() {
     let conectado = false;
     let tiques = 0;
     gravar(true);
-    tray.setToolTip('Gasto mínimo: iniciando');
+    tray.setToolTip('⚡Pokemultidle');
     setInterval(() => {
       if (fs.existsSync(f.parar)) return fechar(false);
       // só conecta depois que o app fechou, para não haver duas sessões da mesma conta

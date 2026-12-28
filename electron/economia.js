@@ -1,11 +1,11 @@
 // Modo "ultra economia": esconde a janela do app (ícone na bandeja do sistema para voltar) e deixa
 // os jogos (<webview>) com backgroundThrottling ligado, para o Chromium parar de pintar enquanto ninguém olha.
 // A interface (React) continua sem throttling: as compras em andamento rodam nela e não podem atrasar.
-const { Tray, Menu, nativeImage, webContents } = require('electron');
+const { Tray, Menu, nativeImage, webContents, session } = require('electron');
+const { textoBandeja } = require('./farm');
 
-const TITULO_TRAY = 'Pokemultidle: modo ultra economia';
+const TITULO_TRAY = '⚡Pokemultidle';
 const INTERVALO_TOOLTIP_MS = 5000;
-const formatarMb = (mb) => (mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} GB` : `${mb} MB`);
 
 function setupEconomia({ app, ipcMain, iconPath, obterJanela, obterUso, log }) {
   let ativo = false;
@@ -28,13 +28,25 @@ function setupEconomia({ app, ipcMain, iconPath, obterJanela, obterUso, log }) {
     }
   };
 
-  const atualizarTooltip = () => {
+  // Nome das contas abertas (modo Contas). Aqui "farmando" quer dizer que o jogo da conta está aberto.
+  const contasAbertas = async () => {
+    const janela = janelaViva();
+    if (!janela) return [];
+    const lista = await Promise.all(telasDosJogos(janela).map(async (wc) => {
+      const slot = [1, 2, 3, 4].find((n) => wc.session === session.fromPartition(`persist:pokemultidle-slot-${n}`));
+      if (!slot) return null;
+      const nome = await wc.executeJavaScript("JSON.parse(localStorage.getItem('sessao') || 'null')?.nick").catch(() => null);
+      return nome ? { slot, nome, estado: 'farmando' } : null;
+    }));
+    return lista.filter(Boolean).sort((a, b) => a.slot - b.slot);
+  };
+
+  const atualizarTooltip = async () => {
     if (!tray) return;
     try {
+      const lista = await contasAbertas();
       const uso = obterUso ? obterUso() : null;
-      tray.setToolTip(uso && uso.ok
-        ? `${TITULO_TRAY}\nRAM ${formatarMb(uso.mb)} · CPU ${uso.cpu}%`
-        : TITULO_TRAY);
+      tray?.setToolTip(textoBandeja(lista, uso && uso.ok ? uso : null));
     } catch (err) { log.warn('Não consegui atualizar o tooltip da bandeja:', err); }
   };
 

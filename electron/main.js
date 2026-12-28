@@ -474,9 +474,9 @@ app.whenReady().then(() => {
 
   createWindow();
   setupAutoUpdate();
-  semJogo = require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal, abrirJanela: createWindow,
-    obterMiners: () => Object.values(gerentes).flatMap((g) => g.ligados()) });
   const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
+  semJogo = require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal, abrirJanela: createWindow,
+    obterMiners: () => Object.values(gerentes).flatMap((g) => g.ligados()), obterUso: totalDoApp });
   setupEconomia({
     app, ipcMain, log,
     iconPath: path.join(__dirname, '..', 'build', 'icon.png'),

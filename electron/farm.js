@@ -164,4 +164,18 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   return { conectar, status, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
 }
 
-module.exports = { criarConta };
+// Dica do ícone na bandeja: "Pokemultidle", uma linha por conta e o consumo embaixo.
+// O Windows corta em 127 caracteres: os nomes encurtam para o consumo sempre aparecer.
+function textoBandeja(lista, uso) {
+  const ram = uso && `RAM ${uso.mb >= 1000 ? `${(uso.mb / 1000).toFixed(1).replace('.', ',')} GB` : `${uso.mb} MB`}${uso.cpu == null ? '' : ` · CPU ${uso.cpu}%`}`;
+  const montar = (max) => ['⚡Pokemultidle', ...lista.map((s) => {
+    const bola = s.estado === 'farmando' ? '🟢' : /conectando/.test(s.estado) ? '🟡' : '🔴';
+    const estado = s.estado === 'conta aberta em outro lugar' ? 'em outro PC' : s.estado;
+    return `${bola} ${String(s.nome || s.slot).slice(0, max)} | ${estado}`;
+  }), ...(ram ? [ram] : [])].join('\n');
+  let max = 12;
+  while (max > 4 && montar(max).length > 127) max--;
+  return montar(max).slice(0, 127);
+}
+
+module.exports = { criarConta, textoBandeja };
