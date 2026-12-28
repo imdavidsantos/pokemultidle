@@ -26,6 +26,7 @@ export default function SemJogo({ onSair }) {
       <div className="semjogo__marca"><img src={pokeball} alt="" /><h1>{APP_NAME}</h1></div>
       <div className="semjogo__config"><SettingsMenu /></div>
 
+      <div className={`semjogo__centro ${contas.length === 1 ? 'is-unica' : ''}`}>
       <header className="semjogo__topo">
         <div>
           <h2>Modo Sem jogo</h2>
@@ -34,7 +35,6 @@ export default function SemJogo({ onSair }) {
         <div className="semjogo__acoes">
           <button type="button" onClick={() => window.farm?.minimizar()} title="Esconde a janela. Para abrir de novo, clique no ícone perto do relógio.">
             Esconder o app
-            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
           </button>
           <button type="button" className="is-principal" onClick={onSair}>Voltar ao jogo</button>
         </div>
@@ -51,9 +51,9 @@ export default function SemJogo({ onSair }) {
               <b className={c.xpH ? '' : 'is-vazio'}>{c.xpH ? compacto.format(c.xpH) : 'Calculando…'}</b>
               <span>XP/h do Pokémon</span>
             </div>
-            <div className="semjogo__treinador">
+            <div className="semjogo__xp is-direita" title={c.xpTreinadorH ? num(c.xpTreinadorH) : 'Aguardando dados de XP'}>
+              <b className={c.xpTreinadorH ? '' : 'is-vazio'}>{c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : 'Calculando…'}</b>
               <span>XP/h do treinador</span>
-              <b>{c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : '—'}</b>
             </div>
             </div>
 
@@ -70,6 +70,7 @@ export default function SemJogo({ onSair }) {
         ))}
       </section>
       <button type="button" className="semjogo__diag" onClick={diagnostico}>Copiar diagnóstico</button>
+      </div>
     </main>
   );
 }

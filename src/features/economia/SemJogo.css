@@ -1,11 +1,13 @@
-.semjogo { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 14px 24px 16px; color: #ece8f6; background: radial-gradient(1000px 480px at 50% 0, #1d1233, #07060a); font-variant-numeric: tabular-nums; }
+.semjogo { position: relative; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 60px 24px 16px; color: #ece8f6; background: radial-gradient(1000px 480px at 50% 0, #1d1233, #07060a); font-variant-numeric: tabular-nums; }
 .semjogo__marca { position: fixed; top: 16px; left: 20px; z-index: 30; display: flex; align-items: center; gap: 10px; }
 .semjogo__marca img { width: 24px; height: 24px; }
 .semjogo__marca h1 { margin: 0; font-size: 19px; }
 .semjogo__config { position: fixed; top: 14px; right: 20px; z-index: 30; }
 .semjogo__config .settings__btn { width: 38px; height: 38px; border-radius: 50%; border-color: #2e2547; background: #14121a; }
 
-.semjogo__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin: 0 220px 14px; }
+.semjogo__centro { width: 100%; max-width: 1252px; margin: auto; }
+.semjogo__centro.is-unica { max-width: 620px; }
+.semjogo__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 14px; }
 .semjogo h2 { margin: 0; font-size: 19px; }
 .semjogo span, .semjogo small, .semjogo dt { color: #9d95b3; font-size: 12px; }
 .semjogo__acoes { display: flex; gap: 8px; }
@@ -26,7 +28,7 @@
 .semjogo__xps { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px solid #241d36; }
 .semjogo__xp b { display: block; font-size: 30px; line-height: 36px; white-space: nowrap; color: #d8b4fe; }
 .semjogo__xp b.is-vazio { font-size: 20px; color: #9d95b3; }
-.semjogo__treinador { display: flex; flex-direction: column; align-items: flex-end; font-size: 16px; }
+.semjogo__xp.is-direita { text-align: right; }
 
 .semjogo dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
 .semjogo dd { margin: 0; font-size: 14px; font-weight: 700; }
@@ -37,7 +39,8 @@
 .lives h3 { margin: 0; font-size: 13px; }
 .lives__todos { display: flex; gap: 6px; }
 .lives__todos button { padding: 4px 10px; font-size: 12px; }
-.lives__vazio { margin: 6px 0 0; font-size: 12px; color: #9d95b3; }
+.lives__status { margin: 6px 0 0; font-size: 12px; color: #9d95b3; }
+.semjogo .lives__status.is-on { color: #4ade80; }
 .lives ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 92px; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .lives ul:not(:empty) { margin-top: 8px; }
 .lives__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; background: #181522; border-left: 3px solid #9146ff; }
@@ -48,5 +51,4 @@
 
 .semjogo button.semjogo__diag { display: block; margin: 10px auto 0; padding: 4px 10px; font-size: 11px; opacity: .6; }
 
-@media (max-width: 1000px) { .semjogo__topo { margin: 48px 0 12px; } }
 @media (max-width: 760px) { .semjogo__grade { grid-template-columns: minmax(0, 1fr); } }

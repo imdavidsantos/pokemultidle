@@ -33,14 +33,16 @@ function useLives(loja, slot) {
     ? [...ativos]
     : Object.keys(porSlug).filter((c) => est.estado === 'rodando' && Date.now() - (porSlug[c].tGanho || 0) < RECENTE_MS);
   const nomeDe = Object.fromEntries(parc.lista.map((p) => [p.slug, p.nome]));
-  return canais.map((slug) => ({ slug, nome: nomeDe[slug] || slug, dados: porSlug[slug] }));
+  const lista = canais.map((slug) => ({ slug, nome: nomeDe[slug] || slug, dados: porSlug[slug] }));
+  return Object.assign(lista, { estado: est.estado });
 }
 
-export default function LivesConta({ slot, nome }) {
+export default function LivesConta({ slot: slotFarm, nome }) {
+  // O farm do Multi chama as contas de m1, m2…; os miners usam 1, 2…
+  const slot = Number(String(slotFarm).replace(/^m/, ''));
   const lives = { twitch: useLives(twitch, slot), kick: useLives(kick, slot) };
   const [aberto, setAberto] = useState(null); // { p, live? }
   const fechar = () => setAberto(null);
-  const total = lives.twitch.length + lives.kick.length;
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -58,7 +60,16 @@ export default function LivesConta({ slot, nome }) {
         <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[1] })}>Canais Kick</button>
       </div>
       </div>
-      {total === 0 && <p className="lives__vazio">Nenhuma live rendendo pontos agora.</p>}
+      {PLATAFORMAS.filter((p) => lives[p.id].length === 0).map((p) => {
+        const { estado } = lives[p.id];
+        const nomeP = p.loja === kick ? 'Kick' : 'Twitch';
+        let texto = `${nomeP}: miner parado`;
+        if (estado === 'rodando') texto = `${nomeP}: miner funcionando, ainda não farmou`;
+        else if (estado === 'iniciando') texto = `${nomeP}: miner iniciando…`;
+        else if (estado === 'login') texto = `${nomeP}: aguardando login`;
+        else if (estado === 'erro') texto = `${nomeP}: miner com erro`;
+        return <p key={p.id} className={`lives__status ${estado === 'rodando' ? 'is-on' : ''}`}>{texto}</p>;
+      })}
       <ul>
         {PLATAFORMAS.flatMap((p) => lives[p.id].map((l) => (
           <li key={`${p.id}:${l.slug}`} className={`lives__item lives__item--${p.id}`}>
