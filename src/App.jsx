@@ -13,8 +13,8 @@ import { MAX_ACCOUNTS } from './config';
 import { slotMulti } from './features/multi/rmtMulti';
 import './App.css';
 
-const TwitchPontos = lazy(() => import('./features/stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx'));
-const KickPontos = lazy(() => import('./features/stream/panels/KickPontosPanel/KickPontosPanel.jsx'));
+import TwitchPontos from './features/stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx';
+import KickPontos from './features/stream/panels/KickPontosPanel/KickPontosPanel.jsx';
 const ValePanel = lazy(() => import('./features/vale/ValePanel.jsx'));
 const TwitchPanel = lazy(() => import('./features/stream/panels/TwitchPanel/TwitchPanel.jsx'));
 const KickPanel = lazy(() => import('./features/stream/panels/KickPanel/KickPanel.jsx'));

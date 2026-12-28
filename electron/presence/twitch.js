@@ -3,7 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
-const { net } = require('electron');
+// no processo do "App fechado" (Node puro) não existe o módulo electron
+let net;
+try { ({ net } = require('electron')); } catch { }
 const crypto = require('crypto');
 const { NOME_MODS, rodar, acharRaiz: acharRaizEm, localizarPasta: localizarPastaMiner, envPython: envPythonMiner, limparLogsAntigos, textoCurto } = require('./miner');
 
@@ -467,7 +469,7 @@ ANALYTICS_CONFIG = None
     const proc = spawn(python.cmd, [...python.args, '-u', '-m', 'TwitchChannelPointsMiner.runner', '--config-dir', cfgDir], {
       cwd: dir, env: envPython(raiz), windowsHide: true,
     });
-    const reg = { proc, estado: 'iniciando', codigo: null, linhas: [], saldos: new Map(), pid: proc.pid };
+    const reg = { proc, pedido: String(cfgBruta?.streamers ?? ''), bruta: cfgBruta, estado: 'iniciando', codigo: null, linhas: [], saldos: new Map(), pid: proc.pid };
     contas.set(slot, reg);
     emitir(slot, { tipo: 'estado', estado: 'iniciando', codigo: null });
 
@@ -510,9 +512,12 @@ ANALYTICS_CONFIG = None
   const pararTodas = (sincrono = false) => [...contas.keys()].forEach((s) => parar(s, sincrono));
   app.on('before-quit', () => pararTodas(true));
 
-  const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos) }]));
+  const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos), pedido: r.pedido, mensagem: r.mensagem || '' }]));
 
-  return { checar, instalarDependencias, iniciar, parar, pararTodas, status, estadoDe, gerarConfig, validar };
+  // configurações dos miners ligados, para o "App fechado" religá-los no Node
+  const ligados = () => [...contas.entries()].map(([slot, r]) => ({ plataforma: 'twitch', slot, cfg: r.bruta }));
+
+  return { checar, instalarDependencias, iniciar, parar, pararTodas, status, estadoDe, gerarConfig, validar, ligados };
 }
 
 // Registra os canais IPC. Chame uma vez no main.js.

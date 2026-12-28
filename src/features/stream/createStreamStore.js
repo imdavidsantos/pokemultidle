@@ -293,16 +293,22 @@ export function createStreamStore(op) {
     avisar();
   }
 
-  let ligado = false;
-  async function iniciarPonte() {
+  // Quem chamar depois espera a mesma sincronização terminar, em vez de seguir sem o estado.
+  let sincronizacao = null;
+  function iniciarPonte() {
+    if (!ponte()) return Promise.resolve();
+    sincronizacao ??= sincronizar();
+    return sincronizacao;
+  }
+  async function sincronizar() {
     const t = ponte();
-    if (!t || ligado) return;
-    ligado = true;
     t.aoMudar(aoEvento);
     try {
       const st = await t.status();
       for (const [slot, s] of Object.entries(st || {})) {
-        setEstado(slot, { estado: s.estado, codigo: s.codigo, linhas: s.linhas || [], ...extraEstadoDoStatus(s) });
+        setEstado(slot, { estado: s.estado, codigo: s.codigo, mensagem: s.mensagem || '', linhas: s.linhas || [], ...extraEstadoDoStatus(s) });
+        // miner que já estava rodando (app reaberto): sem isto ele seria reiniciado como se a lista tivesse mudado
+        if (s.pedido) iniciadoCom[slot] = s.pedido;
         for (const [canal, v] of Object.entries(s.saldos || {})) guardarSaldo(slot, canal, v);
       }
     } catch { }
@@ -366,7 +372,7 @@ export function createStreamStore(op) {
     await iniciarPonte();
     const chk = checagem ?? (await checar());
     if (!chk?.ok) return { ok: false, mensagem: chk?.mensagem || 'Miner não está pronto.' };
-    await iniciarTodas(retomar, intervaloMs);
+    await iniciarTodas(retomar.filter((s) => !emUso(s)), intervaloMs);
     return { ok: true };
   }
 

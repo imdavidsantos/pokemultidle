@@ -30,12 +30,14 @@ export default function SemJogo({ onSair }) {
       <header className="semjogo__topo">
         <div>
           <h2>Modo Sem jogo</h2>
-          <span>{contas.length} conta(s) há {tempo(Date.now() - inicio)}</span>
+          <span>{contas.length} conta(s) há {tempo(Date.now() - (contas[0]?.desde || inicio))}</span>
         </div>
         <div className="semjogo__acoes">
-          <button type="button" onClick={() => window.farm?.minimizar()} title="Esconde a janela. Para abrir de novo, clique no ícone perto do relógio.">
+          <button type="button" onClick={() => window.farm?.esconder()} title="Esconde a janela. Para abrir de novo, clique no ícone perto do relógio.">
             Esconder o app
-            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+          </button>
+          <button type="button" onClick={async () => { const r = await window.farm?.fecharApp(); if (r?.erro) window.alert(r.erro); }} title="Encerra o app e continua só no Node, numa janela de terminal. Para voltar, abra o app de novo.">
+            Fechar o app
           </button>
           <button type="button" className="is-principal" onClick={onSair}>Voltar ao jogo</button>
         </div>

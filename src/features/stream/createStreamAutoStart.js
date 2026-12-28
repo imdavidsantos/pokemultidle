@@ -9,7 +9,11 @@ export function createStreamAutoStart(loja) {
   return function useStreamAutoStart(accounts) {
     const chave = accounts.map((a) => a.slot).join(',');
 
-    useEffect(() => { if (loja.disponivel()) loja.iniciarVerificacaoParceiros(); }, []);
+    useEffect(() => {
+      if (!loja.disponivel()) return;
+      loja.iniciarPonte(); // lê logo o que o processo principal já está rodando
+      loja.iniciarVerificacaoParceiros();
+    }, []);
 
     useEffect(() => {
       if (!chave || !loja.disponivel()) return undefined;

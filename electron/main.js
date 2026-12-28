@@ -8,6 +8,7 @@ const { setupTokenVault } = require('./tokenVault');
 const { urlExternaPermitida } = require('./linksExternos');
 const { setupEconomia } = require('./economia');
 const { setupMemoria } = require('./memoria');
+const processoFarm = require('./processoFarm');
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'pokemultidle-dev'));
@@ -161,7 +162,8 @@ function manualCheck() {
   });
 }
 
-function setupAutoUpdate(win) {
+// Chamado uma vez só: a janela pode ser fechada e recriada.
+function setupAutoUpdate() {
   let busy = false;
   let dismissed = false;
   let readyToInstall = false;
@@ -173,8 +175,9 @@ function setupAutoUpdate(win) {
 
   const motivo = app.isPackaged ? motivoSemAtualizador() : null;
 
-  const caixa = (opts) => (win && !win.isDestroyed() ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
-  const barra = (v) => { if (win && !win.isDestroyed()) win.setProgressBar(v); };
+  const janela = () => (janelaPrincipal && !janelaPrincipal.isDestroyed() ? janelaPrincipal : null);
+  const caixa = (opts) => (janela() ? dialog.showMessageBox(janela(), opts) : dialog.showMessageBox(opts));
+  const barra = (v) => { janela()?.setProgressBar(v); };
 
   ipcMain.removeHandler('updater:check');
   ipcMain.handle('updater:check', async () => {
@@ -287,7 +290,7 @@ function setupAutoUpdate(win) {
   });
 
   const check = () => {
-    if (busy || dismissed || readyToInstall) return;
+    if (busy || dismissed || readyToInstall || !janela()) return;
     autoUpdater.checkForUpdates().catch(async (err) => {
       falhasChecagem += 1;
       log.error(`Falha ao checar atualização (${falhasChecagem} seguidas):`, err);
@@ -309,6 +312,7 @@ function setupAutoUpdate(win) {
 }
 
 let janelaPrincipal = null;
+let semJogo = null;
 
 // Login com Discord/Google: o jogo abre uma janelinha (window.open). Ela precisa usar a mesma sessão da conta,
 // para o login valer na tela que a abriu. Links comuns continuam indo para o navegador.
@@ -430,8 +434,6 @@ function createWindow() {
     e.preventDefault();
     abrirExterno(url);
   });
-
-  setupAutoUpdate(win);
 }
 
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -440,7 +442,12 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => semJogo?.restaurar());
+
 app.whenReady().then(() => {
+  const religar = processoFarm.encerrar(app.getPath('userData')); // antes dos jogos e dos miners
+  const gerentes = {};
   const avisos = verificarSaude();
   // Reset dos dados de uma conta: apaga cookies, login (localStorage/IndexedDB) e cache da partição dela.
   // A partição precisa ser a mesma usada no GameView.jsx.
@@ -466,7 +473,9 @@ app.whenReady().then(() => {
   });
 
   createWindow();
-  require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal });
+  setupAutoUpdate();
+  semJogo = require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal, abrirJanela: createWindow,
+    obterMiners: () => Object.values(gerentes).flatMap((g) => g.ligados()) });
   const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
   setupEconomia({
     app, ipcMain, log,
@@ -481,7 +490,7 @@ app.whenReady().then(() => {
     validar: { twitch: tokenValidoTwitch, kick: tokenValidoKick },
   });
 
-  setupTwitchPresence({
+  gerentes.twitch = setupTwitchPresence({
     app, ipcMain, shell,
     obterToken: (slot) => cofre.obter('twitch', slot),
     send: (canal, payload) => {
@@ -489,13 +498,19 @@ app.whenReady().then(() => {
     },
   });
 
-  setupKickPresence({
+  gerentes.kick = setupKickPresence({
     app, ipcMain, shell,
     obterToken: (slot) => cofre.obter('kick', slot),
     send: (canal, payload) => {
       if (janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send(canal, payload);
     },
   });
+
+  // religa o que estava farmando no modo "App fechado"
+  for (const { plataforma, slot, cfg } of religar) {
+    const token = plataforma === 'kick' ? cofre.obter('kick', slot) : undefined;
+    gerentes[plataforma].iniciar(slot, { ...cfg, token }).catch((err) => log.warn('religar miner:', err.message));
+  }
 
   if (isDev && VER_DESEMPENHO) {
     setInterval(() => {
@@ -517,7 +532,7 @@ app.whenReady().then(() => {
     }, 30000);
   }
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) semJogo.restaurar();
   });
 });
 

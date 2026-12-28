@@ -7,7 +7,9 @@ const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
-const { net } = require('electron');
+// no processo do "App fechado" (Node puro) não existe o módulo electron
+let net;
+try { ({ net } = require('electron')); } catch { }
 const crypto = require('crypto');
 const { NOME_MODS, rodar, acharRaiz: acharRaizEm, localizarPasta: localizarPastaMiner, envPython: envPythonMiner, limparLogsAntigos, textoCurto } = require('./miner');
 
@@ -572,7 +574,7 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
     }
     cfg.seq = ++sequencia;
 
-    const reg = { cfg, estado: 'iniciando', codigo: null, mensagem: '', linhas: [], saldos: new Map(), online: new Map(), ativos: [] };
+    const reg = { cfg, pedido: String(cfgBruta?.streamers ?? ''), bruta: cfgBruta, estado: 'iniciando', codigo: null, mensagem: '', linhas: [], saldos: new Map(), online: new Map(), ativos: [] };
     contas.set(slot, reg);
     emitir(slot, { tipo: 'estado', estado: 'iniciando', codigo: null });
     try {
@@ -603,9 +605,12 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
   };
   app.on('before-quit', () => { pararTodas(true); apagarTodosConfigs(); });
 
-  const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos), ativos: r.ativos || [] }]));
+  const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos), ativos: r.ativos || [], pedido: r.pedido, mensagem: r.mensagem || '' }]));
 
-  return { checar, instalarDependencias, iniciar, parar, pararTodas, status, estadoDe, gerarConfig, validar };
+  // configurações dos miners ligados, para o "App fechado" religá-los no Node
+  const ligados = () => [...contas.entries()].map(([slot, r]) => ({ plataforma: 'kick', slot, cfg: r.bruta }));
+
+  return { checar, instalarDependencias, iniciar, parar, pararTodas, status, estadoDe, gerarConfig, validar, ligados };
 }
 
 // Registra os canais IPC. Chame uma vez no main.js.

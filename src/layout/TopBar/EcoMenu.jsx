@@ -4,10 +4,11 @@ import './EcoMenu.css';
 
 const OPCOES = [
   { id: 'off', nome: 'Off', desc: 'Tudo normal' },
-  { id: 'leve', nome: 'Leve', desc: 'Liga o modo ultra economia do jogo em todas as contas' },
-  { id: 'on', nome: 'Ligado', desc: 'Esconde as telas e limita a 5 fps' },
-  { id: 'ultra', nome: 'Ultra', desc: 'Também oculta a janela (volta pela bandeja)' },
-  { id: 'farm', nome: 'Sem jogo', desc: 'Fecha os jogos; o app, a Kick e a Twitch continuam' },
+  { id: 'leve', nome: 'Leve', desc: 'Liga a ultra economia do próprio jogo em todas as contas' },
+  { id: 'on', nome: 'Ligado', desc: 'Esconde as telas, tira o som e limita a 5 fps' },
+  { id: 'ultra', nome: 'Ultra', desc: 'Igual ao Ligado e também oculta a janela do app' },
+  { id: 'farm', nome: 'Sem jogo', desc: 'As contas continua farmando sem precisar estar no jogo' },
+  { id: 'fechado', nome: 'App fechado', desc: 'Encerra o app. contas e as lives continuam em segundo plano' },
 ];
 
 export default function EcoMenu({ eco, onEco }) {

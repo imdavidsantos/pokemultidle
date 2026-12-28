@@ -18,7 +18,8 @@ contextBridge.exposeInMainWorld('farm', {
   conectar: () => ipcRenderer.invoke('farm:conectar'),
   status: () => ipcRenderer.invoke('farm:status'),
   parar: () => ipcRenderer.invoke('farm:parar'),
-  minimizar: () => ipcRenderer.invoke('farm:minimizar'),
+  esconder: () => ipcRenderer.invoke('farm:esconder'),
+  fecharApp: () => ipcRenderer.invoke('farm:fechar-app'),
 });
 
 contextBridge.exposeInMainWorld('economia', {

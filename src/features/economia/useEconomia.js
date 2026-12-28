@@ -14,15 +14,20 @@ export default function useEconomia() {
     setEcoState(modo);
   }, []);
 
-  const setEco = useCallback(async (modo) => {
+  const setEco = useCallback(async (pedido) => {
     if (ocupadoRef.current) return;
+    const fechar = pedido === 'fechado'; // Sem jogo + fecha a janela
+    const modo = fechar ? 'farm' : pedido;
     const anterior = ecoRef.current;
     if (modo === anterior) return;
 
     if (anterior === 'farm') await window.farm?.parar();
 
     if (modo === 'farm') {
-      if (!window.confirm('Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.\n\nContinuar?')) return;
+      const aviso = fechar
+        ? 'App fechado: o app encerra por completo e uma janela do Node mantém as contas, a Kick e a Twitch (os miners reiniciam na troca). Para voltar, abra o app de novo.'
+        : 'Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.';
+      if (!window.confirm(`${aviso}\n\nContinuar?`)) return;
       ocupadoRef.current = true;
       const id = ++tentativaRef.current;
       const cancelado = () => id !== tentativaRef.current;
@@ -37,6 +42,10 @@ export default function useEconomia() {
         const c = await window.farm.conectar();
         if (cancelado()) return;
         if (!c?.ok) { window.alert(c?.erro || 'Não consegui conectar.'); aplicar('off'); }
+        else if (fechar) {
+          const r = await window.farm.fecharApp();
+          if (!r?.ok) window.alert(r?.erro || 'Não consegui fechar o app.');
+        }
       } catch (err) {
         if (cancelado()) return;
         console.warn('Sem jogo:', err);

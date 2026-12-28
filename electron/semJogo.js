@@ -2,6 +2,7 @@
 const path = require('path');
 const { session, webContents, Tray, Menu, nativeImage } = require('electron');
 const { criarConta } = require('./farm');
+const processoFarm = require('./processoFarm');
 
 // Multi: não depende de onde o jogo guarda o login. Em cada quadro, derruba a conexão uma vez
 // e captura o "hello" que o próprio jogo envia ao reconectar.
@@ -26,8 +27,10 @@ const CAPTURAR_MULTI = `(async () => {
   })));
 })()`;
 
-function setupSemJogo({ app, ipcMain, obterJanela, log }) {
-  let preparadas = [], contas = [];
+function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, log }) {
+  let preparadas = [], contas = [], lote = [];
+  let fechando = false;
+  let desde = 0; // quando o Sem jogo começou (a janela nova precisa saber)
   let cancelamentos = 0; // sobe a cada "parar", para uma conexão antiga não seguir depois
   const meu = (e) => e.sender === obterJanela()?.webContents;
   const parar = () => { contas.forEach((c) => c.parar()); contas = []; };
@@ -72,28 +75,56 @@ function setupSemJogo({ app, ipcMain, obterJanela, log }) {
     if (vez !== cancelamentos) return { ok: false };
     if (jogos().length) return { ok: false, erro: 'Ainda há um jogo aberto.' };
     contas = preparadas.map((c) => criarConta({ ...c, comSniper: false, avisar: () => {} }));
+    desde = Date.now();
+    lote = preparadas; // o "App fechado" entrega estas sessões ao Node
     preparadas = [];
     contas.forEach((c) => c.conectar());
     return { ok: true };
   });
 
-  ipcMain.handle('farm:status', (e) => (meu(e) ? contas.map((c) => ({ ...c.status })) : []));
-  // Minimizar = esconder a janela e deixar só o ícone na bandeja (o farm, a Kick e a Twitch continuam)
+  ipcMain.handle('farm:status', (e) => (meu(e) ? contas.map((c) => ({ ...c.status, desde })) : []));
   let bandeja = null;
   const tirarBandeja = () => { bandeja?.destroy(); bandeja = null; };
-  const restaurar = () => { tirarBandeja(); obterJanela()?.show(); obterJanela()?.focus(); };
-  ipcMain.handle('farm:minimizar', (e) => {
-    if (!meu(e) || bandeja) return;
+  const restaurar = () => {
+    tirarBandeja();
+    const janela = obterJanela();
+    if (!janela || janela.isDestroyed()) {
+      // os jogos vão abrir de novo: solta as conexões daqui para não haver duas sessões. Os miners não são tocados.
+      parar();
+      return abrirJanela();
+    }
+    if (janela.isMinimized()) janela.restore();
+    janela.show();
+    janela.focus();
+  };
+  // Cria o ícone na bandeja. Sem ícone, só minimiza (não daria para voltar) e devolve false.
+  const criarBandeja = (janela, dica) => {
     const icone = nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png'));
-    if (icone.isEmpty()) { obterJanela().minimize(); return; } // sem ícone não esconde: não daria para voltar
+    if (icone.isEmpty()) { janela.minimize(); return false; }
     bandeja = new Tray(icone.resize({ width: 16, height: 16 }));
-    bandeja.setToolTip('Pokemultidle: Sem jogo');
+    bandeja.setToolTip(dica);
     bandeja.setContextMenu(Menu.buildFromTemplate([
       { label: 'Abrir o Pokemultidle', click: restaurar },
-      { label: 'Sair', click: () => app.quit() },
+      { label: 'Parar tudo e sair', click: () => app.quit() },
     ]));
     bandeja.on('click', restaurar);
-    obterJanela().hide();
+    return true;
+  };
+  // Esconder = a janela continua carregada, só some da tela (volta na hora)
+  ipcMain.handle('farm:esconder', (e) => {
+    if (!meu(e) || bandeja) return;
+    const janela = obterJanela();
+    if (criarBandeja(janela, 'Pokemultidle: Sem jogo')) janela.hide();
+  });
+  // "App fechado" = o Electron encerra por completo; um processo só do Node assume as contas e os miners
+  ipcMain.handle('farm:fechar-app', async (e) => {
+    if (!meu(e) || !contas.length || fechando) return { ok: false };
+    fechando = true;
+    const r = await processoFarm.iniciar(app, { lote, miners: obterMiners() });
+    if (!r.ok) { fechando = false; log.warn('app fechado:', r.erro); return r; }
+    log.info('App fechado: o Node assumiu, encerrando o Electron');
+    setImmediate(() => app.quit()); // o before-quit para os miners e as conexões daqui
+    return r;
   });
   app.on('before-quit', tirarBandeja);
   ipcMain.handle('farm:parar', (e) => {
@@ -104,6 +135,8 @@ function setupSemJogo({ app, ipcMain, obterJanela, log }) {
     jogos().forEach((w) => w.executeJavaScript('window.__pmmCancelar?.()').catch(() => {}));
   });
   app.on('before-quit', parar);
+
+  return { restaurar };
 }
 
 module.exports = { setupSemJogo };
