@@ -33,11 +33,11 @@ export default function SemJogo({ onSair }) {
           <span>{contas.length} conta(s) há {tempo(Date.now() - (contas[0]?.desde || inicio))}</span>
         </div>
         <div className="semjogo__acoes">
-          <button type="button" onClick={() => window.farm?.esconder()} title="Esconde a janela. Para abrir de novo, clique no ícone perto do relógio.">
-            Esconder o app
+          <button type="button" onClick={() => window.farm?.esconder()} title="Esconde a janela. Para abrir de novo, clique no ícone da bandeja">
+            Ocultar o app
           </button>
-          <button type="button" onClick={async () => { const r = await window.farm?.fecharApp(); if (r?.erro) window.alert(r.erro); }} title="Encerra o app e continua só no Node, numa janela de terminal. Para voltar, abra o app de novo.">
-            Fechar o app
+          <button type="button" onClick={async () => { const r = await window.farm?.fecharApp(); if (r?.erro) window.alert(r.erro); }} title="Encerra o app e continua só no Node.">
+            Modo Node
           </button>
           <button type="button" className="is-principal" onClick={onSair}>Voltar ao jogo</button>
         </div>
@@ -61,9 +61,9 @@ export default function SemJogo({ onSair }) {
             </div>
 
             <dl>
-              <div><dt>Bolas</dt><dd>{num(c.pokebolas)}</dd></div>
+              <div><dt>Pokebolas</dt><dd>{num(c.pokebolas)}</dd></div>
               <div><dt>Poções</dt><dd>{num(c.pocoes)}</dd></div>
-              <div><dt>Abates</dt><dd>{num(c.abates)}</dd></div>
+              <div><dt>Kills</dt><dd>{num(c.abates)}</dd></div>
               <div><dt>Capturas</dt><dd>{num(c.capturas)}</dd></div>
             </dl>
             {c.aviso && <p className="semjogo__aviso">{c.aviso}</p>}

@@ -1,6 +1,7 @@
 // Modo "App fechado": roda só como Node (sem janela nem Chromium). Mantém as contas conectadas (farm.js) e os miners.
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 
 const dados = JSON.parse(process.env.PM_NODE || 'null');
 delete process.env.PM_NODE; // antes de qualquer processo filho: tem tokens
@@ -11,7 +12,7 @@ if (!dados) { console.error('Abra o modo App fechado pelo Pokemultidle.'); proce
 const { caminhos, pai, lote = [], miners = [] } = dados;
 if (caminhos.resources) process.resourcesPath = caminhos.resources; // onde miner.js procura a pasta mods/
 const arq = (nome) => path.join(caminhos.userData, nome);
-const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log') };
+const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log'), status: arq('app-fechado.txt') };
 const log = (texto) => { try { fs.appendFileSync(F.log, `${new Date().toISOString()} ${texto}\n`); } catch { /* sem acesso */ } };
 try { fs.writeFileSync(F.log, ''); } catch { /* sem acesso */ }
 
@@ -81,16 +82,33 @@ function ligar() {
 
 const num = (v) => (v == null ? '-' : Number(v).toLocaleString('pt-BR'));
 function desenhar() {
-  const linhas = ['Pokemultidle - App fechado (somente Node)', 'Abra o Pokemultidle para voltar. Fechar esta janela para tudo.', ''];
+  const linhas = ['Pokemultidle - Modo Node', 'Fechar esta janela não para o farm. Para voltar ou parar, use o ícone na bandeja do windows', ''];
   for (const { status: s } of contas) {
-    linhas.push(`${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${num(s.xpH)} | bolas ${num(s.pokebolas)} | abates ${num(s.abates)} | capturas ${num(s.capturas)}`);
+    linhas.push(`${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${num(s.xpH)} | Pokebolas ${num(s.pokebolas)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}`);
     if (s.aviso) linhas.push(`  ${s.aviso}`);
   }
   linhas.push('', `Miners: ${rodando().map((m) => `${m.plataforma} ${m.slot}`).join(', ') || 'nenhum'}`);
   for (const [nome, msg] of avisos) linhas.push(`  ${nome}: ${msg}`);
   linhas.push(`Memória deste processo: ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)`);
-  console.clear();
-  console.log(linhas.join('\n'));
+  try { fs.writeFileSync(F.status, linhas.join('\n')); } catch (e) { log(e.message); }
+}
+
+// o Node não tem bandeja: um PowerShell escondido mostra o ícone e o menu
+function criarBandeja() {
+  if (process.platform !== 'win32') return;
+  const env = {
+    ...process.env,
+    PM_PID: String(process.pid),
+    PM_PARAR: F.parar,
+    PM_STATUS: F.status,
+    PM_ICONE: path.join(__dirname, '..', 'icone.png'),
+    PM_APP: caminhos.exe,
+    PM_APP_PASTA: path.basename(caminhos.exe).toLowerCase() === 'electron.exe' ? caminhos.app : '',
+  };
+  const args = ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'bandeja.ps1')];
+  const bandeja = spawn('powershell.exe', args, { env, stdio: 'ignore', windowsHide: true });
+  bandeja.on('error', (e) => log(`bandeja: ${e.message}`));
+  bandeja.on('exit', (codigo) => { if (codigo && !saindo) log(`bandeja fechou com código ${codigo}; abra o app para voltar`); });
 }
 
 process.on('uncaughtException', (e) => log(e.stack || e.message));
@@ -98,7 +116,8 @@ process.on('unhandledRejection', (e) => log(String(e?.stack || e)));
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sinal, sair); // SIGHUP = fechar a janela
 
 gravar(true, []);
-console.log('Esperando o app fechar...');
+try { fs.writeFileSync(F.status, 'Esperando o app fechar...'); } catch { /* sem acesso */ }
+criarBandeja();
 setInterval(() => {
   if (fs.existsSync(F.parar)) return sair();
   // só conecta depois que o Electron saiu, para não haver duas sessões da mesma conta nem dois miners

@@ -1,12 +1,12 @@
 // "App fechado": o app encerra por completo e um processo só de Node (electron/node/daemon.js),
-// numa janela de terminal, mantém as contas conectadas e os miners da Twitch e da Kick.
+// sem janela (ícone na bandeja), mantém as contas conectadas e os miners da Twitch e da Kick.
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
 const NODE_MINIMO = 22; // primeira versão com WebSocket nativo estável
 // o Node não lê dentro do app.asar: estes arquivos são copiados para <userData>/node-farm
-const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py'];
+const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'node/bandeja.ps1'];
 
 const arquivos = (pasta) => ({
   estado: path.join(pasta, 'app-fechado.json'),
@@ -27,6 +27,7 @@ function copiarArquivos(destino) {
     fs.mkdirSync(path.dirname(alvo), { recursive: true });
     fs.writeFileSync(alvo, fs.readFileSync(path.join(__dirname, nome)));
   }
+  fs.writeFileSync(path.join(destino, 'icone.png'), fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.png')));
 }
 
 // Só resolve ok depois que o processo do Node confirma que subiu; até lá o app não pode fechar.
@@ -56,16 +57,8 @@ async function iniciar(app, dados) {
   else env.ELECTRON_RUN_AS_NODE = '1';
   const script = path.join(destino, 'node', 'daemon.js');
   const opcoes = { env, cwd: destino, stdio: 'ignore' };
-  let filho;
-  if (process.platform === 'win32') {
-    // O .bat segura a janela do terminal enquanto o processo roda, inclusive quando é o executável do app.
-    // Os caminhos vão por variável (PM_EXE e %~dp0), para acentos no nome do usuário não quebrarem.
-    try { fs.writeFileSync(path.join(destino, 'app-fechado.bat'), '@echo off\r\ntitle Pokemultidle\r\n"%PM_EXE%" --max-old-space-size=192 "%~dp0node\\daemon.js"\r\n'); }
-    catch (err) { return { ok: false, erro: `Não consegui preparar o modo Node: ${err.message}` }; }
-    filho = spawn('cmd.exe', ['/d', '/s', '/c', '"start "Pokemultidle" cmd /d /c app-fechado.bat"'], { ...opcoes, windowsVerbatimArguments: true, windowsHide: true });
-  } else {
-    filho = spawn(env.PM_EXE, ['--max-old-space-size=192', script], { ...opcoes, detached: true });
-  }
+  // "detached" não abre terminal; no Windows o daemon cria o ícone na bandeja
+  const filho = spawn(env.PM_EXE, ['--max-old-space-size=192', script], { ...opcoes, detached: true, windowsHide: true });
   let falha = '';
   filho.once('error', (e) => { falha = e.message; });
   filho.unref();

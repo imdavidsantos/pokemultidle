@@ -25,7 +25,7 @@ export default function useEconomia() {
 
     if (modo === 'farm') {
       const aviso = fechar
-        ? 'App fechado: o app encerra por completo e uma janela do Node mantém as contas, a Kick e a Twitch (os miners reiniciam na troca). Para voltar, abra o app de novo.'
+        ? 'App fechado: o app encerra por completo e o Node, com um ícone perto do relógio, mantém as contas, a Kick e a Twitch (os miners reiniciam na troca). Para voltar, abra o app de novo.'
         : 'Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.';
       if (!window.confirm(`${aviso}\n\nContinuar?`)) return;
       ocupadoRef.current = true;

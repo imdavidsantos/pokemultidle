@@ -7,8 +7,8 @@ const OPCOES = [
   { id: 'leve', nome: 'Leve', desc: 'Liga a ultra economia do próprio jogo em todas as contas' },
   { id: 'on', nome: 'Ligado', desc: 'Esconde as telas, tira o som e limita a 5 fps' },
   { id: 'ultra', nome: 'Ultra', desc: 'Igual ao Ligado e também oculta a janela do app' },
-  { id: 'farm', nome: 'Sem jogo', desc: 'As contas continua farmando sem precisar estar no jogo' },
-  { id: 'fechado', nome: 'App fechado', desc: 'Encerra o app. contas e as lives continuam em segundo plano' },
+  { id: 'farm', nome: 'Só farm', desc: 'Fecha os jogos. as contas continuam farmando' },
+  { id: 'fechado', nome: 'Modo Node', desc: 'Encerra o app. contas e lives continuam em processo node' },
 ];
 
 export default function EcoMenu({ eco, onEco }) {
