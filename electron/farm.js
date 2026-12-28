@@ -1,21 +1,19 @@
 // Modo "Sem jogo": sem webviews, o processo principal fala direto com o jogo (captura + reabastecimento).
 
 const URL_JOGO = 'wss://pokeidle.io';
-const GRUPOS = ['pokebola', 'revive', 'potion'];
 const num = (v) => String(v).replace(/^[bi]/, '');
 
 function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniperCfg, aoSniper = () => {}, comSniper = true, WS = globalThis.WebSocket }) {
   const sniper = comSniper ? require('./sniperSemJogo').criarSniper(aoSniper) : null;
   if (sniperCfg) sniper?.configurar(sniperCfg);
   let canal = null; // envia pelo leitor do sniper
-  let ws = null, vivo = true, timers = [], ultimaMsg = 0, ultimaBola = 0;
+  let ws = null, vivo = true, timers = [], ultimaMsg = 0;
   const est = { items: {}, balls: {}, auto: {}, mobs: new Map(), praca: null, pronto: false };
   const lancados = new Set();
   // contagem por duas fontes (evento de batalha e campo/lista de Pokémon); vale a maior, sem somar em dobro
   const vistos = { abateEvento: 0, abateCampo: 0, capturaEvento: 0, capturaLista: 0 };
   const meusIds = new Set();
   let maiorId = 0;
-  const compra = {}; // grupo -> { em, antes, falhas }
   const quedas = {};
   const status = { slot, nome: sessao.nick, xpH: null, xpTreinadorH: null, diag: { estado: [], eventos: {} }, estado: 'conectando', hunt: '', tipos: {}, eventos: {}, campos: 0, abates: 0, capturas: 0, arremessos: 0, pokebolas: null, pocoes: null, ouro: null, compras: 0, aviso: '' };
   const soma = (obj, ids) => ids.reduce((t, id) => t + (obj[id] || 0), 0);
@@ -57,44 +55,6 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     for (const s of m.fora || []) { est.mobs.delete(s); lancados.delete(s); }
     status.campos++;
     publicar();
-    capturar();
-  }
-
-  // Uma bola por Pokémon caído, no máximo uma a cada 1,2 s.
-  function capturar() { return; // quem joga e compra são as automações do próprio jogo
-    if (!est.pronto || est.praca != null || Date.now() - ultimaBola < 1200) return;
-    const alvo = [...est.mobs].find(([s, m]) => m.morto && !m.treinador && !m.boneco && !lancados.has(s));
-    if (!alvo) return;
-    const preferida = num(restock?.pokebola?.itemId || '');
-    const bola = est.balls[preferida] > 0 ? preferida
-      : Object.keys(est.balls).sort((a, b) => a - b).find((id) => est.balls[id] > 0);
-    if (!bola) return publicar({ aviso: 'Sem Pokébolas.' });
-    lancados.add(alvo[0]);
-    ultimaBola = Date.now();
-    enviar({ t: 'ball.throw', ballId: Number(bola), slot: alvo[0] });
-    publicar({ arremessos: status.arremessos + 1 });
-  }
-
-  function reabastecer() { return; // quem joga e compra são as automações do próprio jogo
-    if (!est.pronto) return;
-    for (const g of GRUPOS) {
-      const c = restock?.[g];
-      if (!c?.ativo || !(c.limite > 0) || !(c.compra > 0)) continue;
-      const estoque = g === 'pokebola' ? est.balls : est.items;
-      const ids = g === 'pokebola' ? Object.keys(est.balls) : (est.auto[`${g}Ids`] || []).map(num);
-      const id = c.itemId ? num(c.itemId)
-        : [...ids].sort((a, b) => (quedas[b] || 0) - (quedas[a] || 0) || (estoque[b] || 0) - (estoque[a] || 0))[0];
-      if (!id) { publicar({ aviso: `Escolha o item de ${g} no reabastecimento.` }); continue; }
-      const qtd = estoque[id] || 0; // item zerado pode sumir do pacote: conta como 0
-      const h = compra[g] || (compra[g] = { em: 0, antes: null, falhas: 0 });
-      if (Date.now() - h.em < 20000) continue;
-      if (h.antes !== null) { h.falhas = qtd > h.antes ? 0 : h.falhas + 1; h.antes = null; }
-      if (h.falhas >= 3) { publicar({ aviso: `Compra de ${g} falhou 3 vezes; parei para proteger o ouro.` }); continue; }
-      if (qtd >= c.limite) continue;
-      h.em = Date.now(); h.antes = qtd;
-      enviar({ t: 'shop.buy', kind: g === 'pokebola' ? 'ball' : 'item', id: Number(id), qty: Math.floor(c.compra) });
-      publicar({ compras: status.compras + 1 });
-    }
   }
 
   // O servidor manda os eventos de combate em `ev`, com o nome em `k` (ou `t`).
@@ -186,7 +146,7 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
       enviar({ t: 'hello', nick: sessao.nick, token: sessao.token, delta: 1, dispositivo });
       timers = [
         setInterval(() => enviar({ t: 'ping' }), 10000),
-        setInterval(() => { capturar(); reabastecer(); }, 1500),
+        setInterval(() => { }, 1500),
         setInterval(() => { if (Date.now() - ultimaMsg > 35000) s.close(4000); }, 5000),
       ];
     });
