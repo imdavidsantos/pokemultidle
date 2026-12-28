@@ -1,5 +1,6 @@
 // Modo "Sem jogo": fecha os jogos e mantém as contas conectadas pelo processo principal (o app segue aberto).
-const { session, webContents } = require('electron');
+const path = require('path');
+const { session, webContents, Tray, Menu, nativeImage } = require('electron');
 const { criarConta } = require('./farm');
 
 // Multi: não depende de onde o jogo guarda o login. Em cada quadro, derruba a conexão uma vez
@@ -71,7 +72,24 @@ function setupSemJogo({ app, ipcMain, obterJanela, log }) {
   });
 
   ipcMain.handle('farm:status', (e) => (meu(e) ? contas.map((c) => ({ ...c.status })) : []));
-  ipcMain.handle('farm:minimizar', (e) => { if (meu(e)) obterJanela().minimize(); });
+  // Minimizar = esconder a janela e deixar só o ícone na bandeja (o farm, a Kick e a Twitch continuam)
+  let bandeja = null;
+  const tirarBandeja = () => { bandeja?.destroy(); bandeja = null; };
+  const restaurar = () => { tirarBandeja(); obterJanela()?.show(); obterJanela()?.focus(); };
+  ipcMain.handle('farm:minimizar', (e) => {
+    if (!meu(e) || bandeja) return;
+    const icone = nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png'));
+    if (icone.isEmpty()) { obterJanela().minimize(); return; } // sem ícone não esconde: não daria para voltar
+    bandeja = new Tray(icone.resize({ width: 16, height: 16 }));
+    bandeja.setToolTip('Pokemultidle: Sem jogo');
+    bandeja.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Abrir o Pokemultidle', click: restaurar },
+      { label: 'Sair', click: () => app.quit() },
+    ]));
+    bandeja.on('click', restaurar);
+    obterJanela().hide();
+  });
+  app.on('before-quit', tirarBandeja);
   ipcMain.handle('farm:parar', (e) => { if (meu(e)) parar(); });
   app.on('before-quit', parar);
 }
