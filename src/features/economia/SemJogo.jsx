@@ -1,4 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import pokeball from '../../layout/TopBar/pokeball.svg';
+import SettingsMenu from '../../layout/SettingsMenu/SettingsMenu';
+import { APP_NAME } from '../../config';
+import LivesConta from './LivesConta.jsx';
 import './SemJogo.css';
 
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
@@ -19,31 +23,47 @@ export default function SemJogo({ onSair }) {
 
   return (
     <main className="semjogo">
+      <div className="semjogo__marca"><img src={pokeball} alt="" /><h1>{APP_NAME}</h1></div>
+      <div className="semjogo__config"><SettingsMenu /></div>
+
       <header className="semjogo__topo">
         <div>
           <h2>Modo Sem jogo</h2>
-          <span>{contas.length} conta(s) · há {tempo(Date.now() - inicio)}</span>
+          <span>{contas.length} conta(s) há {tempo(Date.now() - inicio)}</span>
         </div>
         <div className="semjogo__acoes">
-          <button type="button" onClick={() => window.farm?.minimizar()}>Minimizar</button>
-          <button type="button" className="is-principal" onClick={onSair}>Voltar aos jogos</button>
+          <button type="button" onClick={() => window.farm?.minimizar()} title="Esconde a janela. Para abrir de novo, clique no ícone perto do relógio.">
+            Esconder o app
+            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+          </button>
+          <button type="button" className="is-principal" onClick={onSair}>Voltar ao jogo</button>
         </div>
       </header>
+
       <section className="semjogo__grade">
         {contas.map((c) => (
           <article key={c.slot} className={`semjogo__card ${c.estado === 'farmando' ? 'is-on' : ''}`}>
             <div className="semjogo__nome"><i aria-hidden="true" /><b>{c.nome}</b><small>{c.estado}</small></div>
             <div className="semjogo__hunt">{hunt(c.hunt) || 'Sem hunt'}</div>
+
             <div className="semjogo__xp" title={c.xpH ? num(c.xpH) : 'Aguardando dados de XP'}>
-              <b>{c.xpH ? compacto.format(c.xpH) : '—'}</b><span>XP/h Pokémon · treinador {c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : '—'}/h</span>
+              <b className={c.xpH ? '' : 'is-vazio'}>{c.xpH ? compacto.format(c.xpH) : 'Calculando…'}</b>
+              <span>XP/h do Pokémon</span>
             </div>
+            <div className="semjogo__treinador">
+              <span>XP/h do treinador</span>
+              <b>{c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : '—'}</b>
+            </div>
+
             <dl>
               <div><dt>Bolas</dt><dd>{num(c.pokebolas)}</dd></div>
               <div><dt>Poções</dt><dd>{num(c.pocoes)}</dd></div>
               <div><dt>Abates</dt><dd>{num(c.abates)}</dd></div>
               <div><dt>Capturas</dt><dd>{num(c.capturas)}</dd></div>
             </dl>
-            {c.aviso && <p>{c.aviso}</p>}
+            {c.aviso && <p className="semjogo__aviso">{c.aviso}</p>}
+
+            <LivesConta slot={c.slot} nome={c.nome} />
           </article>
         ))}
       </section>

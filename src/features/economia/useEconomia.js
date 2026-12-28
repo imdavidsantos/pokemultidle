@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export default function useEconomia() {
   const [eco, setEcoState] = useState('off');
   const ecoRef = useRef('off');
+  const [carregando, setCarregando] = useState('');
+  const ocupadoRef = useRef(false);
+  const tentativaRef = useRef(0);
 
   const aplicar = useCallback((modo) => {
     ecoRef.current = modo;
@@ -12,6 +15,7 @@ export default function useEconomia() {
   }, []);
 
   const setEco = useCallback(async (modo) => {
+    if (ocupadoRef.current) return;
     const anterior = ecoRef.current;
     if (modo === anterior) return;
 
@@ -19,12 +23,31 @@ export default function useEconomia() {
 
     if (modo === 'farm') {
       if (!window.confirm('Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.\n\nContinuar?')) return;
-      if (anterior === 'ultra') { await window.economia?.ultra(false); aplicar('off'); }
-      const p = await window.farm?.preparar();
-      if (!p?.ok) { window.alert(p?.erro || 'Não consegui iniciar o modo Sem jogo.'); return; }
-      aplicar('farm');
-      const c = await window.farm.conectar();
-      if (!c?.ok) { window.alert(c?.erro || 'Não consegui conectar.'); aplicar('off'); }
+      ocupadoRef.current = true;
+      const id = ++tentativaRef.current;
+      const cancelado = () => id !== tentativaRef.current;
+      try {
+        if (anterior === 'ultra') { await window.economia?.ultra(false); aplicar('off'); }
+        setCarregando('Lendo o login das contas…');
+        const p = await window.farm?.preparar();
+        if (cancelado()) return;
+        if (!p?.ok) { window.alert(p?.erro || 'Não consegui iniciar o modo Sem jogo.'); return; }
+        setCarregando('Fechando os jogos e conectando…');
+        aplicar('farm');
+        const c = await window.farm.conectar();
+        if (cancelado()) return;
+        if (!c?.ok) { window.alert(c?.erro || 'Não consegui conectar.'); aplicar('off'); }
+      } catch (err) {
+        if (cancelado()) return;
+        console.warn('Sem jogo:', err);
+        aplicar('off');
+        window.alert('Não consegui iniciar o modo Sem jogo.');
+      } finally {
+        if (!cancelado()) {
+          ocupadoRef.current = false;
+          setCarregando('');
+        }
+      }
       return;
     }
 
@@ -48,6 +71,22 @@ export default function useEconomia() {
     aplicar(modo);
   }, [aplicar]);
 
+  // Desiste da entrada no Sem jogo: o que ainda responder depois é ignorado.
+  const cancelar = useCallback(() => {
+    tentativaRef.current += 1;
+    ocupadoRef.current = false;
+    setCarregando('');
+    if (ecoRef.current === 'farm') aplicar('off');
+    window.farm?.parar();
+  }, [aplicar]);
+
+  useEffect(() => {
+    if (!carregando) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') cancelar(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [carregando, cancelar]);
+
   useEffect(() => {
     if (eco !== 'on' && eco !== 'ultra') return undefined;
     const onKey = (e) => { if (e.key === 'Escape') setEco('off'); };
@@ -57,5 +96,5 @@ export default function useEconomia() {
 
   useEffect(() => window.economia?.aoSair?.(() => aplicar('off')), [aplicar]);
 
-  return { eco, setEco };
+  return { eco, setEco, carregando, cancelar };
 }

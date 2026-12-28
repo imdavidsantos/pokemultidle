@@ -7,6 +7,8 @@ const { criarConta } = require('./farm');
 // e captura o "hello" que o próprio jogo envia ao reconectar.
 const CAPTURAR_MULTI = `(async () => {
   const quadros = [...document.querySelectorAll('section.mt-vaga')].filter((s) => s.querySelector('iframe'));
+  const cancelar = [];
+  window.__pmmCancelar = () => cancelar.splice(0).forEach((f) => f());
   return Promise.all(quadros.map((s) => new Promise((ok) => {
     const n = parseInt(s.querySelector('.mt-nome .mt-num')?.textContent, 10);
     const w = s.querySelector('iframe').contentWindow;
@@ -14,6 +16,7 @@ const CAPTURAR_MULTI = `(async () => {
     let derrubado = null;
     const fim = (r) => { proto.send = original; clearTimeout(limite); ok({ n, ...r }); };
     const limite = setTimeout(() => fim({}), 45000);
+    cancelar.push(() => fim({}));
     proto.send = function (dados) {
       original.call(this, dados);
       let m; try { m = JSON.parse(dados); } catch { return; }
@@ -25,6 +28,7 @@ const CAPTURAR_MULTI = `(async () => {
 
 function setupSemJogo({ app, ipcMain, obterJanela, log }) {
   let preparadas = [], contas = [];
+  let cancelamentos = 0; // sobe a cada "parar", para uma conexão antiga não seguir depois
   const meu = (e) => e.sender === obterJanela()?.webContents;
   const parar = () => { contas.forEach((c) => c.parar()); contas = []; };
   const jogos = () => {
@@ -63,7 +67,9 @@ function setupSemJogo({ app, ipcMain, obterJanela, log }) {
   // só conecta depois que os jogos sumirem, para não haver duas sessões da mesma conta
   ipcMain.handle('farm:conectar', async (e) => {
     if (!meu(e)) return { ok: false };
+    const vez = cancelamentos;
     for (let i = 0; i < 25 && jogos().length; i++) await new Promise((r) => setTimeout(r, 200));
+    if (vez !== cancelamentos) return { ok: false };
     if (jogos().length) return { ok: false, erro: 'Ainda há um jogo aberto.' };
     contas = preparadas.map((c) => criarConta({ ...c, comSniper: false, avisar: () => {} }));
     preparadas = [];
@@ -90,7 +96,13 @@ function setupSemJogo({ app, ipcMain, obterJanela, log }) {
     obterJanela().hide();
   });
   app.on('before-quit', tirarBandeja);
-  ipcMain.handle('farm:parar', (e) => { if (meu(e)) parar(); });
+  ipcMain.handle('farm:parar', (e) => {
+    if (!meu(e)) return;
+    cancelamentos++;
+    parar(); preparadas = [];
+    // solta a captura do Multi que ainda estiver esperando o jogo reconectar
+    jogos().forEach((w) => w.executeJavaScript('window.__pmmCancelar?.()').catch(() => {}));
+  });
   app.on('before-quit', parar);
 }
 

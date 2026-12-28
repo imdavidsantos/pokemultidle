@@ -1,25 +1,52 @@
-.semjogo { flex: 1; min-height: 0; overflow: auto; padding: 24px; color: #ece8f6; background: radial-gradient(900px 420px at 50% 0, #1d1233, #07060a); font-variant-numeric: tabular-nums; }
-.semjogo__topo, .semjogo__grade { max-width: 1100px; margin: 0 auto 16px; }
+.semjogo { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 68px 24px 24px; color: #ece8f6; background: radial-gradient(1000px 480px at 50% 0, #1d1233, #07060a); font-variant-numeric: tabular-nums; }
+.semjogo__marca { position: fixed; top: 16px; left: 20px; z-index: 30; display: flex; align-items: center; gap: 10px; }
+.semjogo__marca img { width: 24px; height: 24px; }
+.semjogo__marca h1 { margin: 0; font-size: 19px; }
+.semjogo__config { position: fixed; top: 14px; right: 20px; z-index: 30; }
+.semjogo__config .settings__btn { width: 38px; height: 38px; border-radius: 50%; border-color: #2e2547; background: #14121a; }
+
+.semjogo__topo, .semjogo__grade { max-width: 1180px; margin: 0 auto 20px; }
 .semjogo__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.semjogo h2 { margin: 0; font-size: 22px; }
+.semjogo h2 { margin: 0; font-size: 24px; }
 .semjogo span, .semjogo small, .semjogo dt { color: #9d95b3; font-size: 12px; }
-.semjogo__total { text-align: center; }
-.semjogo__total b { display: block; font-size: 30px; color: #c084fc; }
 .semjogo__acoes { display: flex; gap: 8px; }
-.semjogo button { padding: 8px 14px; border: 1px solid #3a2d5c; border-radius: 8px; background: #14121a; color: inherit; cursor: pointer; }
+.semjogo button { border: 1px solid #3a2d5c; border-radius: 8px; background: #14121a; color: #ece8f6; cursor: pointer; }
 .semjogo button:hover { border-color: #a855f7; }
-.semjogo button.is-principal { background: #7c3aed; border-color: #7c3aed; }
-.semjogo__grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.semjogo__card { padding: 16px; border: 1px solid #2e2547; border-radius: 14px; background: #100e17; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-.semjogo__nome { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.semjogo__acoes button { display: flex; align-items: center; gap: 8px; padding: 9px 16px; }
+.semjogo__xp b.is-vazio { font-size: 22px; line-height: 42px; color: #9d95b3; }
+.semjogo__acoes button.is-principal { background: #7c3aed; border-color: #7c3aed; }
+
+.semjogo__grade { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(270px, 380px)); justify-content: center; }
+.semjogo__card { display: flex; flex-direction: column; padding: 18px; border: 1px solid #2e2547; border-radius: 16px; background: #100e17; }
+.semjogo__nome { display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .semjogo__nome i { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; }
-.semjogo__card.is-on .semjogo__nome i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.semjogo__card.is-on .semjogo__nome i { background: #22c55e; }
 .semjogo__nome small { margin-left: auto; }
 .semjogo__hunt { margin-top: 4px; font-size: 12px; color: #c4b5fd; }
-.semjogo__xp { display: flex; align-items: baseline; gap: 6px; margin: 14px 0; }
-.semjogo__xp b { font-size: 32px; }
-.semjogo dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
-.semjogo dl div { padding: 8px 10px; border-radius: 8px; background: #181522; }
-.semjogo dd { margin: 2px 0 0; font-weight: 700; }
-.semjogo__card p { margin: 10px 0 0; font-size: 12px; color: #fbbf24; }
-.semjogo button.semjogo__diag { display: block; margin: 0 auto; font-size: 11px; opacity: .6; }
+
+.semjogo__xp { margin: 18px 0 10px; }
+.semjogo__xp b { display: block; font-size: 38px; line-height: 1.1; white-space: nowrap; color: #d8b4fe; }
+.semjogo__treinador { display: flex; justify-content: space-between; padding: 8px 0; border-block: 1px solid #241d36; font-size: 13px; }
+
+.semjogo dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 0; }
+.semjogo dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; }
+.semjogo__aviso { margin: 10px 0 0; font-size: 12px; color: #fbbf24; }
+
+.lives { display: flex; flex: 1; flex-direction: column; margin-top: 18px; }
+.lives h3 { margin: 0 0 8px; font-size: 13px; }
+.lives ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lives__vazio { margin: 0; font-size: 12px; color: #9d95b3; }
+.lives__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #181522; border-left: 3px solid #9146ff; }
+.lives__item--kick { border-left-color: #53fc18; }
+.lives__item div { display: flex; flex-direction: column; min-width: 0; }
+.lives__item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.lives__item button { padding: 5px 10px; font-size: 12px; }
+.lives__todos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; padding-top: 12px; }
+.lives__todos button { padding: 7px; font-size: 12px; }
+
+.semjogo button.semjogo__diag { display: block; margin: 0 auto; padding: 6px 12px; font-size: 11px; opacity: .6; }
+
+/* Topo centralizado, alinhado com os cards */
+.semjogo__topo { flex-direction: column; justify-content: center; text-align: center; }
+.semjogo__acoes { justify-content: center; }
+.semjogo__acoes button { justify-content: center; }

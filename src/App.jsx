@@ -47,12 +47,12 @@ export default function App() {
   }, [pontos]);
   const contasMulti = (barraMulti?.quadros ?? []).map((q) => ({ slot: slotMulti(q.n), name: q.nome || `Conta ${q.n}` }));
   const [telas, setTelas] = useState(Math.min(4, MAX_ACCOUNTS));
-  const { eco, setEco } = useEconomia();
+  const { eco, setEco, carregando, cancelar } = useEconomia();
   const economia = eco === 'on' || eco === 'ultra';
 
   useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
   const semJogo = eco === 'farm';
-  useEffect(() => { if (semJogo) { setHuntOpen(false); setRmtOpen(false); setPontos(null); } }, [semJogo]);
+  useEffect(() => { if (semJogo) { setHuntOpen(false); setRmtOpen(false); setTwitchOpen(false); setKickOpen(false); setPontos(null); } }, [semJogo]);
 
   const focusing = focusedSlot !== null && accounts.some((a) => a.slot === focusedSlot);
   const count = accounts.length;
@@ -88,7 +88,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <TopBar
+      {!semJogo && <TopBar
         modo={modo}
         barraMulti={barraMulti}
         onMulti={(id) => multiRef.current?.clicar(id)}
@@ -110,7 +110,7 @@ export default function App() {
         onToggleTwitch={() => { setTwitchOpen((v) => !v); setHuntOpen(false); setKickOpen(false); setRmtOpen(false); }}
         kickOpen={kickOpen}
         onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
-      />
+      />}
 
       {semJogo ? <SemJogo onSair={() => setEco('off')} /> : multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} rmt={rmtOpen} /> : (
         <main
@@ -154,6 +154,15 @@ export default function App() {
         {twitchOpen && <TwitchPanel accounts={accounts} onClose={() => setTwitchOpen(false)} />}
         {kickOpen && <KickPanel accounts={accounts} onClose={() => setKickOpen(false)} />}
       </Suspense>
+      {carregando && (
+        <div className="carregando" role="status">
+          <i aria-hidden="true" />
+          <b>Entrando no modo Sem jogo</b>
+          <span>{carregando}</span>
+          <small>Pode levar alguns segundos.</small>
+          <button type="button" onClick={cancelar}>Cancelar</button>
+        </div>
+      )}
       {economia && <EconomiaOverlay modo={eco} onSair={() => setEco('off')} />}
     </div>
   );

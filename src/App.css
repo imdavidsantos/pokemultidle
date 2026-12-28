@@ -29,3 +29,12 @@
   width: min(460px, calc(100% - 32px));
   max-height: min(640px, calc(100vh - 64px));
 }
+
+/* Carregando o modo Sem jogo: cobre tudo para não haver clique repetido */
+.carregando { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(7, 6, 10, 0.92); color: var(--text); }
+.carregando i { width: 44px; height: 44px; margin-bottom: 8px; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: girar 0.8s linear infinite; }
+.carregando span { font-size: 14px; }
+.carregando small { color: var(--muted); }
+@keyframes girar { to { transform: rotate(360deg); } }
+.carregando button { margin-top: 12px; padding: 9px 22px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.carregando button:hover { border-color: var(--accent); }
