@@ -1,0 +1,25 @@
+.semjogo { flex: 1; min-height: 0; overflow: auto; padding: 24px; color: #ece8f6; background: radial-gradient(900px 420px at 50% 0, #1d1233, #07060a); font-variant-numeric: tabular-nums; }
+.semjogo__topo, .semjogo__grade { max-width: 1100px; margin: 0 auto 16px; }
+.semjogo__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.semjogo h2 { margin: 0; font-size: 22px; }
+.semjogo span, .semjogo small, .semjogo dt { color: #9d95b3; font-size: 12px; }
+.semjogo__total { text-align: center; }
+.semjogo__total b { display: block; font-size: 30px; color: #c084fc; }
+.semjogo__acoes { display: flex; gap: 8px; }
+.semjogo button { padding: 8px 14px; border: 1px solid #3a2d5c; border-radius: 8px; background: #14121a; color: inherit; cursor: pointer; }
+.semjogo button:hover { border-color: #a855f7; }
+.semjogo button.is-principal { background: #7c3aed; border-color: #7c3aed; }
+.semjogo__grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.semjogo__card { padding: 16px; border: 1px solid #2e2547; border-radius: 14px; background: #100e17; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.semjogo__nome { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.semjogo__nome i { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; }
+.semjogo__card.is-on .semjogo__nome i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.semjogo__nome small { margin-left: auto; }
+.semjogo__hunt { margin-top: 4px; font-size: 12px; color: #c4b5fd; }
+.semjogo__xp { display: flex; align-items: baseline; gap: 6px; margin: 14px 0; }
+.semjogo__xp b { font-size: 32px; }
+.semjogo dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.semjogo dl div { padding: 8px 10px; border-radius: 8px; background: #181522; }
+.semjogo dd { margin: 2px 0 0; font-weight: 700; }
+.semjogo__card p { margin: 10px 0 0; font-size: 12px; color: #fbbf24; }
+.semjogo button.semjogo__diag { display: block; margin: 0 auto; font-size: 11px; opacity: .6; }

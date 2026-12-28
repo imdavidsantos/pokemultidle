@@ -5,6 +5,7 @@ const { pathToFileURL } = require('url');
 // Caminho do preload que será injetado em cada <webview> (controle de volume)
 contextBridge.exposeInMainWorld('pokemultidle', {
   webviewPreload: pathToFileURL(path.join(__dirname, 'webview-preload.js')).href,
+  copiarTexto: (texto) => ipcRenderer.invoke('clipboard:escrever', texto),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   limparDados: (slot) => ipcRenderer.invoke('conta:limpar-dados', slot),   // reset da sessão de uma conta
   memoriaWebview: (webContentsId) => ipcRenderer.invoke('memoria:webview', webContentsId),   // { ok, mb, cpu } do processo de um jogo
@@ -12,6 +13,14 @@ contextBridge.exposeInMainWorld('pokemultidle', {
 });
 
 // Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar
+contextBridge.exposeInMainWorld('farm', {
+  preparar: () => ipcRenderer.invoke('farm:preparar'),
+  conectar: () => ipcRenderer.invoke('farm:conectar'),
+  status: () => ipcRenderer.invoke('farm:status'),
+  parar: () => ipcRenderer.invoke('farm:parar'),
+  minimizar: () => ipcRenderer.invoke('farm:minimizar'),
+});
+
 contextBridge.exposeInMainWorld('economia', {
   ultra: (ligar) => ipcRenderer.invoke('economia:ultra', !!ligar),
   aoSair: (cb) => {

@@ -8,6 +8,7 @@ import useAccounts from './features/accounts/useAccounts';
 import useEconomia from './features/economia/useEconomia';
 import MultiView from './features/multi/MultiView.jsx';
 import EconomiaOverlay from './features/economia/EconomiaOverlay.jsx';
+import SemJogo from './features/economia/SemJogo.jsx';
 import { MAX_ACCOUNTS } from './config';
 import { slotMulti } from './features/multi/rmtMulti';
 import './App.css';
@@ -50,6 +51,8 @@ export default function App() {
   const economia = eco === 'on' || eco === 'ultra';
 
   useEffect(() => { if (economia) setHuntOpen(false); }, [economia]);
+  const semJogo = eco === 'farm';
+  useEffect(() => { if (semJogo) { setHuntOpen(false); setRmtOpen(false); setPontos(null); } }, [semJogo]);
 
   const focusing = focusedSlot !== null && accounts.some((a) => a.slot === focusedSlot);
   const count = accounts.length;
@@ -109,7 +112,7 @@ export default function App() {
         onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />
 
-      {multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} rmt={rmtOpen} /> : (
+      {semJogo ? <SemJogo onSair={() => setEco('off')} /> : multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} rmt={rmtOpen} /> : (
         <main
           className="app__grid"
           style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}

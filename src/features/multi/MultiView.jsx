@@ -29,8 +29,7 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
       } else {
         const texto = await view.current.executeJavaScript(scriptFicha(n), true);
         if (!texto) throw new Error('Ficha vazia');
-        view.current.blur(); window.focus(); // o clique foi no webview: devolve o foco ao app
-        await navigator.clipboard.writeText(texto);
+        await window.pokemultidle.copiarTexto(texto);
       }
       ok = true;
     } catch (err) { console.warn(`Ação "${acao}" falhou:`, err); }

@@ -15,6 +15,19 @@ export default function useEconomia() {
     const anterior = ecoRef.current;
     if (modo === anterior) return;
 
+    if (anterior === 'farm') await window.farm?.parar();
+
+    if (modo === 'farm') {
+      if (!window.confirm('Sem jogo: fecha os jogos e mantém as contas conectadas. Kick e Twitch continuam; RMT e telas não funcionam neste modo.\n\nContinuar?')) return;
+      if (anterior === 'ultra') { await window.economia?.ultra(false); aplicar('off'); }
+      const p = await window.farm?.preparar();
+      if (!p?.ok) { window.alert(p?.erro || 'Não consegui iniciar o modo Sem jogo.'); return; }
+      aplicar('farm');
+      const c = await window.farm.conectar();
+      if (!c?.ok) { window.alert(c?.erro || 'Não consegui conectar.'); aplicar('off'); }
+      return;
+    }
+
     if (modo === 'ultra') {
       const api = window.economia;
       if (!api) { aplicar('on'); return; }

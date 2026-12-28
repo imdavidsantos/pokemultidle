@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useDismiss from '../../../shared/hooks/useDismiss';
-import { IVS, Nota } from './PokeFicha';
+import FichaPokemon, { IVS, Nota } from './PokeFicha';
 import MeusAnuncios, { MEUS_SEG } from './MeusAnuncios';
 import VendasHistorico from './VendasHistorico';
 import { useStatusJogo } from '../../jogo/jogoStore';
@@ -162,7 +162,34 @@ function CardEspecie({ e, moeda, onAbrir }) {
   );
 }
 
-function LinhaPokemon({ l, moeda, agora }) {
+// Só consulta: mostra a ficha do anúncio, sem comprar nem agendar.
+function PopupFicha({ alvo, onFechar }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onFechar]);
+  return (
+    <>
+      <div className="merc__menu-fundo" onClick={onFechar} aria-hidden="true" />
+      <div className="merc__menu merc__menu--poke" role="dialog" aria-label={`Ficha de ${alvo.ficha.nome}`}>
+        <div className="merc__menu-topo merc__menu-topo--poke">
+          <div>
+            <b className="merc__menu-nome">{alvo.ficha.shiny && <span className="merc__shiny">★</span>}{alvo.ficha.nome}</b>
+            {alvo.vendedor && <div className="merc__menu-sub">Vendedor: {alvo.vendedor}</div>}
+            <b className={alvo.moeda === 'orb' ? 'merc__gemas' : ''}>{alvo.moeda === 'orb' ? <Gema /> : <Ouro />}{fmtPreco(alvo.preco, alvo.moeda)}</b>
+          </div>
+          <button type="button" className="sniper__fechar" onClick={onFechar} aria-label="Fechar">✕</button>
+        </div>
+        <div className="merc__menu-corpo">
+          <FichaPokemon f={alvo.ficha} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const c = l.campos || {};
   const nome = buscar(c, ['nome', 'pokemonNome']) ?? '?';
   const nivel = buscar(c, ['level', 'nivel']);
@@ -177,8 +204,16 @@ function LinhaPokemon({ l, moeda, agora }) {
   const faixa = nota != null ? faixaNota(nota) : null;
   return (
     <div
-      className="merc__poke"
+      className="merc__poke merc__poke--clicavel"
       style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}
+      role="button"
+      tabIndex={0}
+      title="Clique para ver a ficha"
+      onClick={() => onEscolher({
+        preco: l.preco, moeda, vendedor: l.vendedor,
+        ficha: { speciesId: buscar(c, ['speciesId']) ?? null, nome, shiny, nivel, pot, nota, ivs, ivTotal, quality, tipos },
+      })}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}
     >
       <div className="merc__poke-topo">
         <b className="merc__poke-nome">{shiny && <span className="merc__shiny">★</span>}{nome}</b>
@@ -481,6 +516,8 @@ export default function MercadoPanel({ accounts, onClose }) {
   const [histPagina, setHistPagina] = useEstadoRmt('histPagina', 0);
   const [histDesde, setHistDesde] = useState(0);
   const [agora, setAgora] = useState(() => Date.now());
+  const [ficha, setFicha] = useState(null);
+  const fecharFicha = useCallback(() => setFicha(null), []);
   const [desde, setDesde] = useState(0);
   const [centro, setCentro] = useState(() => {
     try { return localStorage.getItem(CHAVE_CENTRO) !== '0'; } catch { return true; }
@@ -835,6 +872,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                         {anuncios === null && <p className="sniper__vazio">{!conectado ? 'Sem conexão com o jogo.' : semResposta ? 'Nenhum Pokémon encontrado com esses filtros.' : 'Carregando anúncios…'}</p>}
                         {anuncios && anuncios.length === 0 && <p className="sniper__vazio">Nenhum Pokémon encontrado com esses filtros.</p>}
                         <div className="merc__lista">
+                          {(anuncios || []).slice(0, mostrando).map((l, i) => <LinhaPokemon key={l.id ?? i} l={l} moeda={moedaPoke} agora={agora} onEscolher={setFicha} />)}
                         </div>
                         {anuncios && anuncios.length > mostrando && (
                           <button type="button" className="sniper__btn" onClick={() => setMostrando((n) => n + BLOCO_ANUNCIOS)}>
@@ -858,6 +896,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           </>
         )}
       </div>
+      {ficha && <PopupFicha alvo={ficha} onFechar={fecharFicha} />}
     </>
   );
 }

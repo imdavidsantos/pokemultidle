@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, ipcMain, webContents, session, safeStorage } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain, webContents, session, safeStorage, clipboard } = require('electron');
 const path = require('path');
 const { fileURLToPath, pathToFileURL } = require('url');
 const fs = require('fs');
@@ -324,7 +324,10 @@ app.on('web-contents-created', (_e, contents) => {
   contents.setWindowOpenHandler(({ url, disposition }) => {
     const doJogo = origemDe(contents.getURL()) === ORIGEM_JOGO;
     const janelinha = disposition === 'new-window' && (url === 'about:blank' || url.startsWith('https://'));
-    if (!doJogo || !janelinha) {
+    // o voto SEMPRE abre numa janela do app, com a mesma sessão (login Google) da conta que clicou
+    const voto = /^https:\/\/(www\.)?idlehub\.io\//i.test(url);
+    if (voto) log.info('Voto: abrindo dentro do app');
+    if (!voto && (!doJogo || !janelinha)) {
       abrirExterno(url);
       return { action: 'deny' };
     }
@@ -441,6 +444,10 @@ app.whenReady().then(() => {
   const avisos = verificarSaude();
   // Reset dos dados de uma conta: apaga cookies, login (localStorage/IndexedDB) e cache da partição dela.
   // A partição precisa ser a mesma usada no GameView.jsx.
+  // Copia pelo processo principal: não depende de a janela do app estar com o foco (no modo Multi o clique é dentro do webview)
+  ipcMain.removeHandler('clipboard:escrever');
+  ipcMain.handle('clipboard:escrever', (_e, texto) => clipboard.writeText(String(texto)));
+
   ipcMain.removeHandler('conta:limpar-dados');
   ipcMain.handle('conta:limpar-dados', async (_e, slot) => {
     const n = Number(slot);
@@ -459,6 +466,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal });
   const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
   setupEconomia({
     app, ipcMain, log,

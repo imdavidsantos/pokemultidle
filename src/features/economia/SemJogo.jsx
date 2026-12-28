@@ -1,0 +1,53 @@
+import React, { useEffect, useState } from 'react';
+import './SemJogo.css';
+
+const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
+const num = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR'));
+const hunt = (slug) => String(slug || '').split('_').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+const tempo = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
+export default function SemJogo({ onSair }) {
+  const [contas, setContas] = useState([]);
+  const [inicio] = useState(() => Date.now());
+  useEffect(() => {
+    const ler = async () => setContas((await window.farm?.status()) || []);
+    ler();
+    const t = setInterval(ler, 2000);
+    return () => clearInterval(t);
+  }, []);
+  const diagnostico = () => window.pokemultidle?.copiarTexto(JSON.stringify(contas.map((c) => ({ tipos: c.tipos, ...c.diag })), null, 1));
+
+  return (
+    <main className="semjogo">
+      <header className="semjogo__topo">
+        <div>
+          <h2>Modo Sem jogo</h2>
+          <span>{contas.length} conta(s) · há {tempo(Date.now() - inicio)}</span>
+        </div>
+        <div className="semjogo__acoes">
+          <button type="button" onClick={() => window.farm?.minimizar()}>Minimizar</button>
+          <button type="button" className="is-principal" onClick={onSair}>Voltar aos jogos</button>
+        </div>
+      </header>
+      <section className="semjogo__grade">
+        {contas.map((c) => (
+          <article key={c.slot} className={`semjogo__card ${c.estado === 'farmando' ? 'is-on' : ''}`}>
+            <div className="semjogo__nome"><i aria-hidden="true" /><b>{c.nome}</b><small>{c.estado}</small></div>
+            <div className="semjogo__hunt">{hunt(c.hunt) || 'Sem hunt'}</div>
+            <div className="semjogo__xp" title={c.xpH ? num(c.xpH) : 'Aguardando dados de XP'}>
+              <b>{c.xpH ? compacto.format(c.xpH) : '—'}</b><span>XP/h Pokémon · treinador {c.xpTreinadorH ? compacto.format(c.xpTreinadorH) : '—'}/h</span>
+            </div>
+            <dl>
+              <div><dt>Bolas</dt><dd>{num(c.pokebolas)}</dd></div>
+              <div><dt>Poções</dt><dd>{num(c.pocoes)}</dd></div>
+              <div><dt>Abates</dt><dd>{num(c.abates)}</dd></div>
+              <div><dt>Capturas</dt><dd>{num(c.capturas)}</dd></div>
+            </dl>
+            {c.aviso && <p>{c.aviso}</p>}
+          </article>
+        ))}
+      </section>
+      <button type="button" className="semjogo__diag" onClick={diagnostico}>Copiar diagnóstico</button>
+    </main>
+  );
+}
