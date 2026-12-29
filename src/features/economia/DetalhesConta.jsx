@@ -11,8 +11,9 @@ const falta = (horas) => (horas == null ? '—' : horas > 999 ? 'mais de 999 h' 
 const quando = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
 const moedaDe = (m) => (/^(orbs?|gemas?|gems)$/i.test(m) ? 'gemas' : 'ouro');
 
-// Vendas e compras da conta no mercado, uma página por vez (pedida ao jogo ao abrir e ao trocar de página).
+// Vendas ou compras da conta no mercado, uma página por vez (pedida ao jogo ao abrir, ao trocar de lista e de página).
 function HistoricoMercado({ slot }) {
+  const [tipo, setTipo] = useState('vendas');
   const [pagina, setPagina] = useState(0);
   const [hist, setHist] = useState(null);
   const [tentativa, setTentativa] = useState(0);
@@ -20,17 +21,24 @@ function HistoricoMercado({ slot }) {
   useEffect(() => {
     let ativo = true;
     setHist(null);
-    Promise.resolve(window.farm?.historico(slot, pagina))
+    Promise.resolve(window.farm?.historico(slot, pagina, tipo))
       .then((r) => { if (ativo) setHist(r || { erro: true }); })
       .catch(() => { if (ativo) setHist({ erro: true }); });
     return () => { ativo = false; };
-  }, [slot, pagina, tentativa]);
+  }, [slot, tipo, pagina, tentativa]);
 
   const paginas = hist?.porPagina ? Math.max(1, Math.ceil(hist.total / hist.porPagina)) : null;
 
   return (
-    <>
-      <h4>Vendas e compras no mercado</h4>
+    <div style={{ margin: '16px auto 0', borderTop: '1px solid #3a2d5c' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '14px 0 6px' }}>
+        <h4 style={{ margin: 0 }}>{tipo === 'compras' ? 'Compras' : 'Vendas'} no mercado</h4>
+        <div style={{ display: 'flex', gap: 3 }}>
+          {[['vendas', 'Vendas'], ['compras', 'Compras']].map(([id, rotulo]) => (
+            <button key={id} type="button" disabled={tipo === id} onClick={() => { setHist(null); setPagina(0); setTipo(id); }}>{rotulo}</button>
+          ))}
+        </div>
+      </div>
       {!hist && <p>Buscando…</p>}
       {hist?.erro && <p>O jogo não respondeu. <button type="button" onClick={() => setTentativa((n) => n + 1)}>Tentar de novo</button></p>}
       {hist && !hist.erro && (
@@ -51,7 +59,7 @@ function HistoricoMercado({ slot }) {
         {' '}Página {pagina + 1}{paginas ? ` de ${paginas}` : ''}{' '}
         <button type="button" disabled={!paginas || pagina + 1 >= paginas} onClick={() => setPagina((p) => p + 1)}>Próxima</button>
       </p>
-    </>
+    </div>
   );
 }
 

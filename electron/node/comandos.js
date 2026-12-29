@@ -16,7 +16,8 @@ const AJUDA = [
   ['progresso [conta]', 'hunt, níveis e XP por hora'],
   ['sessao [conta]', 'o que foi feito desde que o farm começou'],
   ['pvp [conta]', 'ranking, formação e últimas partidas'],
-  ['historico [conta] [pN]', 'vendas e compras no mercado. Ex: historico 1 p2'],
+  ['historico [conta] [pN]', 'vendas no mercado. Ex: historico 1 p2'],
+  ['compras [conta] [pN]', 'compras no mercado. Ex: compras 1 p2'],
   ['bolas [conta]', 'pokébolas no inventário'],
   ['drops [conta]', 'itens que caíram'],
   ['itens [conta]', 'inventário completo'],
@@ -182,14 +183,14 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
   }
 
   // \"historico\", \"historico 1\", \"historico 1 p2\" (a página vem no fim)
-  async function historico(args) {
+  async function historico(args, tipo = 'vendas') {
     const marca = /^p(\d+)$/i.exec(args.at(-1) ?? '');
     const pagina = marca ? Math.max(1, Number(marca[1])) : 1;
     const alvo = (marca ? args.slice(0, -1) : args).join(' ');
     const escolhidas = escolher(alvo);
     if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
     const blocos = await Promise.all(escolhidas.map(async (c) => {
-      const h = await c.historico(pagina - 1);
+      const h = await c.historico(pagina - 1, tipo);
       if (!h) return [cabecalho(c), '  O jogo não respondeu ao pedido do histórico.'].join('\n');
       const paginas = h.porPagina ? Math.max(1, Math.ceil(h.total / h.porPagina)) : 1;
       const linha = (l) => {
@@ -198,7 +199,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
         const quanto = l.compra ? `pagou ${num(l.bruto || l.valor)} ${moeda}` : `recebeu ${num(l.valor)} ${moeda} (taxa ${num(Math.max(0, l.bruto - l.valor))})`;
         return `  ${quando}  ${l.compra ? 'COMPRA' : 'VENDA '}  ${l.descricao} - ${quanto}${l.outro ? ` - ${l.compra ? 'de' : 'para'} ${l.outro}` : ''}`;
       };
-      return [cabecalho(c), titulo(`Mercado, página ${pagina} de ${paginas}`), ...(h.linhas.length ? h.linhas.map(linha) : ['  Nada nesta página.'])].join('\n');
+      return [cabecalho(c), titulo(`${tipo === 'compras' ? 'Compras' : 'Vendas'} no mercado, página ${pagina} de ${paginas}`), ...(h.linhas.length ? h.linhas.map(linha) : ['  Nada nesta página.'])].join('\n');
     }));
     return blocos.join('\n');
   }
@@ -375,6 +376,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
       if (cmd === 'buscar') return { texto: await buscar(resto) };
       if (cmd === 'historico') return { texto: await historico(resto) };
+      if (cmd === 'compras') return { texto: await historico(resto, 'compras') };
       if (cmd === 'total') return { texto: total() };
       if (cmd === 'canais') return { texto: canais() };
       if (cmd === 'pontos') return { texto: await pontos(resto) };

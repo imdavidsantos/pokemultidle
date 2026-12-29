@@ -84,7 +84,7 @@ function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, obt
 
   ipcMain.handle('farm:status', (e) => (meu(e) ? contas.map((c) => ({ ...c.status, desde })) : []));
   ipcMain.handle('farm:detalhes', (e, slot) => (meu(e) ? contas.find((c) => c.status.slot === slot)?.detalhes() ?? null : null));
-  ipcMain.handle('farm:historico', (e, slot, pagina) => (meu(e) ? contas.find((c) => c.status.slot === slot)?.historico(pagina) ?? null : null));
+  ipcMain.handle('farm:historico', (e, slot, pagina, tipo) => (meu(e) ? contas.find((c) => c.status.slot === slot)?.historico(pagina, tipo) ?? null : null));
   let bandeja = null, timerDica = null;
   const tirarBandeja = () => { clearInterval(timerDica); bandeja?.destroy(); bandeja = null; };
   const restaurar = () => {

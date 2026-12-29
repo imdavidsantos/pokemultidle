@@ -92,13 +92,12 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
     };
   }
 
-  // Histórico do mercado da própria conta (o mesmo pedido da aba Histórico do jogo). Só leitura.
+  // Histórico do mercado da própria conta (os mesmos pedidos das telas de vendas e de compras do jogo). Só leitura.
   let esperaHist = null, filaHist = Promise.resolve(), seqHist = 100;
-  function lerHistorico(m) {
+  function lerHistorico(m, tipoPedido) {
     const linhas = (Array.isArray(m.linhas) ? m.linhas : []).map((l) => {
       const tipo = String(l.tipo || '');
-      // compra: o jogo marca no tipo, ou o comprador é a própria conta
-      const compra = /compr|buy|bought|purchase/i.test(tipo) || String(l.comprador ?? '').toLowerCase() === String(sessao.nick).toLowerCase();
+      const compra = tipoPedido === 'compras';
       return {
         id: l.id, compra, descricao: String(l.descricao || ''), moeda: String(l.moeda || ''),
         bruto: Number(l.bruto) || 0, valor: Number(l.valor) || 0, em: Number(l.em) || 0,
@@ -106,7 +105,7 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
       };
     });
     // diagnóstico: só nomes de campos e tipos, sem dados das linhas
-    status.diag.historico = {
+    status.diag[tipoPedido === 'compras' ? 'historicoCompras' : 'historico'] = {
       campos: [...new Set((m.linhas || []).flatMap((l) => Object.keys(l)))],
       tipos: [...new Set((m.linhas || []).map((l) => String(l.tipo || '')))],
     };
@@ -114,14 +113,19 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
   }
 
   // um pedido por vez; devolve null se o jogo não responder em 8 s
-  function historico(pagina = 0) {
+  function historico(pagina = 0, tipo = 'vendas') {
+    const compras = tipo === 'compras';
     const n = Math.max(0, Math.floor(Number(pagina)) || 0);
     const pedir = () => new Promise((ok) => {
       if (!ws || ws.readyState !== 1) return ok(null);
       const fim = (r) => { clearTimeout(limite); esperaHist = null; ok(r); };
       const limite = setTimeout(() => fim(null), 8000);
-      esperaHist = (m) => { if ((Number(m.pagina) || 0) === n) fim(lerHistorico(m)); };
-      enviar({ t: 'market.historico', pagina: n, seq: ++seqHist });
+      esperaHist = (m) => {
+        const aba = String(m.aba || '');
+        const certa = compras ? /compras/i.test(aba) : aba === 'historico';
+        if (certa && (Number(m.pagina) || 0) === n) fim(lerHistorico(m, tipo));
+      };
+      enviar({ t: compras ? 'market.historicoCompras' : 'market.historico', pagina: n, seq: ++seqHist });
     });
     const resposta = filaHist.then(pedir);
     filaHist = resposta.catch(() => null);
@@ -295,7 +299,7 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
     if (m.t === 'welcome') { aprenderNomes(m.itensNossos); aprenderNomes(m.mercado?.catalogo); }
     for (const b of Array.isArray(m.catalogoBolas) ? m.catalogoBolas : []) if (b?.id != null) nomesBolas[num(b.id)] = String(b.nome || b.name);
     if (m.t === 'pvp' && m.rank && m.historico) esperaPvp?.(resumirPvp(m));
-    if (m.t === 'market' && m.aba === 'historico') esperaHist?.(m);
+    if (m.t === 'market') esperaHist?.(m);
     // só o que é da própria conta: chat e mercado trazem Pokémon de outros jogadores
     if (m.t === 'welcome') { pokemons(m, true); maiorId = [...meusIds].reduce((a, b) => Math.max(a, b), 0); }
     else if (m.estado) pokemons(m.estado, false);

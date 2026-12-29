@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('farm', {
   conectar: () => ipcRenderer.invoke('farm:conectar'),
   status: () => ipcRenderer.invoke('farm:status'),
   detalhes: (slot) => ipcRenderer.invoke('farm:detalhes', slot),
-  historico: (slot, pagina) => ipcRenderer.invoke('farm:historico', slot, pagina),
+  historico: (slot, pagina, tipo) => ipcRenderer.invoke('farm:historico', slot, pagina, tipo),
   parar: () => ipcRenderer.invoke('farm:parar'),
   esconder: () => ipcRenderer.invoke('farm:esconder'),
   fecharApp: () => ipcRenderer.invoke('farm:fechar-app'),
