@@ -16,6 +16,7 @@ const AJUDA = [
   ['progresso [conta]', 'hunt, níveis e XP por hora'],
   ['sessao [conta]', 'o que foi feito desde que o farm começou'],
   ['pvp [conta]', 'ranking, formação e últimas partidas'],
+  ['historico [conta] [pN]', 'vendas e compras no mercado. Ex: historico 1 p2'],
   ['bolas [conta]', 'pokébolas no inventário'],
   ['drops [conta]', 'itens que caíram'],
   ['itens [conta]', 'inventário completo'],
@@ -100,7 +101,7 @@ const SECOES = {
 const NOMES = { twitch: 'Twitch', kick: 'Kick' };
 const MAX_RESGATES = 100; // trava contra um número digitado errado gastar todos os pontos
 const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
-const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
+const APELIDOS = { mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 
 function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
@@ -177,6 +178,28 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       return [cabecalho(c), ...lista(achados, 'Nada encontrado')].join('\n');
     }));
     if (escolhidas.length > 1 && soma.size) blocos.push([titulo('Total'), ...lista([...soma].map(([nome, qtd]) => ({ nome, qtd })))].join('\n'));
+    return blocos.join('\n');
+  }
+
+  // \"historico\", \"historico 1\", \"historico 1 p2\" (a página vem no fim)
+  async function historico(args) {
+    const marca = /^p(\d+)$/i.exec(args.at(-1) ?? '');
+    const pagina = marca ? Math.max(1, Number(marca[1])) : 1;
+    const alvo = (marca ? args.slice(0, -1) : args).join(' ');
+    const escolhidas = escolher(alvo);
+    if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    const blocos = await Promise.all(escolhidas.map(async (c) => {
+      const h = await c.historico(pagina - 1);
+      if (!h) return [cabecalho(c), '  O jogo não respondeu ao pedido do histórico.'].join('\n');
+      const paginas = h.porPagina ? Math.max(1, Math.ceil(h.total / h.porPagina)) : 1;
+      const linha = (l) => {
+        const moeda = /^(orbs?|gemas?|gems)$/i.test(l.moeda) ? 'gemas' : 'ouro';
+        const quando = l.em ? new Date(l.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+        const quanto = l.compra ? `pagou ${num(l.bruto || l.valor)} ${moeda}` : `recebeu ${num(l.valor)} ${moeda} (taxa ${num(Math.max(0, l.bruto - l.valor))})`;
+        return `  ${quando}  ${l.compra ? 'COMPRA' : 'VENDA '}  ${l.descricao} - ${quanto}${l.outro ? ` - ${l.compra ? 'de' : 'para'} ${l.outro}` : ''}`;
+      };
+      return [cabecalho(c), titulo(`Mercado, página ${pagina} de ${paginas}`), ...(h.linhas.length ? h.linhas.map(linha) : ['  Nada nesta página.'])].join('\n');
+    }));
     return blocos.join('\n');
   }
 
@@ -351,6 +374,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (cmd === 'detalhes') return { texto: await secoes(Object.keys(SECOES), alvo) };
       if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
       if (cmd === 'buscar') return { texto: await buscar(resto) };
+      if (cmd === 'historico') return { texto: await historico(resto) };
       if (cmd === 'total') return { texto: total() };
       if (cmd === 'canais') return { texto: canais() };
       if (cmd === 'pontos') return { texto: await pontos(resto) };

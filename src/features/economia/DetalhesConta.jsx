@@ -8,6 +8,52 @@ const num = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR'));
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
 const curto = (v) => (v == null ? '—' : compacto.format(v));
 const falta = (horas) => (horas == null ? '—' : horas > 999 ? 'mais de 999 h' : formatarResta(Math.max(1, horas * 3600000)));
+const quando = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+const moedaDe = (m) => (/^(orbs?|gemas?|gems)$/i.test(m) ? 'gemas' : 'ouro');
+
+// Vendas e compras da conta no mercado, uma página por vez (pedida ao jogo ao abrir e ao trocar de página).
+function HistoricoMercado({ slot }) {
+  const [pagina, setPagina] = useState(0);
+  const [hist, setHist] = useState(null);
+  const [tentativa, setTentativa] = useState(0);
+
+  useEffect(() => {
+    let ativo = true;
+    setHist(null);
+    Promise.resolve(window.farm?.historico(slot, pagina))
+      .then((r) => { if (ativo) setHist(r || { erro: true }); })
+      .catch(() => { if (ativo) setHist({ erro: true }); });
+    return () => { ativo = false; };
+  }, [slot, pagina, tentativa]);
+
+  const paginas = hist?.porPagina ? Math.max(1, Math.ceil(hist.total / hist.porPagina)) : null;
+
+  return (
+    <>
+      <h4>Vendas e compras no mercado</h4>
+      {!hist && <p>Buscando…</p>}
+      {hist?.erro && <p>O jogo não respondeu. <button type="button" onClick={() => setTentativa((n) => n + 1)}>Tentar de novo</button></p>}
+      {hist && !hist.erro && (
+        <ul>
+          {!hist.linhas.length && <li>Nada nesta página.</li>}
+          {hist.linhas.map((l) => (
+            <li key={l.id}>
+              <span>{l.compra ? '🔵 Compra' : '🟢 Venda'} · {quando(l.em)} · {l.descricao}{l.outro ? ` · ${l.compra ? 'de' : 'para'} ${l.outro}` : ''}</span>
+              <b title={l.compra ? 'Valor pago' : `Preço ${num(l.bruto)}, taxa ${num(Math.max(0, l.bruto - l.valor))}`}>
+                {l.compra ? `−${num(l.bruto || l.valor)}` : `+${num(l.valor)}`} {moedaDe(l.moeda)}
+              </b>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p>
+        <button type="button" disabled={pagina === 0 || !hist} onClick={() => setPagina((p) => p - 1)}>Anterior</button>
+        {' '}Página {pagina + 1}{paginas ? ` de ${paginas}` : ''}{' '}
+        <button type="button" disabled={!paginas || pagina + 1 >= paginas} onClick={() => setPagina((p) => p + 1)}>Próxima</button>
+      </p>
+    </>
+  );
+}
 
 export default function DetalhesConta({ conta }) {
   const { slot, nome, bonus } = conta;
@@ -121,6 +167,7 @@ export default function DetalhesConta({ conta }) {
                 </section>
               </div>
             )}
+            <HistoricoMercado slot={slot} />
           </div>
         </div>,
         document.body,

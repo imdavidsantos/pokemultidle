@@ -36,6 +36,10 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
     rodar(`window.__pmm?.avisar(${Number(n)}, ${JSON.stringify(acao)}, ${ok})`);
   };
 
+  // o intervalo da barra usa sempre a versão atual de executar, sem reiniciar a cada render
+  const executarRef = useRef(executar);
+  useEffect(() => { executarRef.current = executar; });
+
   // RMT: só liga o leitor nos quadros depois que o painel é aberto pela primeira vez
   const [usarRmt, setUsarRmt] = useState(false);
   useEffect(() => { if (rmt) setUsarRmt(true); }, [rmt]);
@@ -73,7 +77,7 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
       await rodar(SCRIPT_BARRA);
       const estado = await rodar('window.__pmm?.estado() ?? null');
       if (vivo) onBarra(estado);
-      for (const p of (await rodar('window.__pmm?.pedidos() ?? []')) || []) executar(p);
+      for (const p of (await rodar('window.__pmm?.pedidos() ?? []')) || []) executarRef.current(p);
     };
     const timer = setInterval(sincronizar, 700);
     return () => { vivo = false; clearInterval(timer); onBarra(null); };
