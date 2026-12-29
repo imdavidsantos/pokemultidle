@@ -5,7 +5,8 @@
 // O miner lê "config.json" e "lang/" do diretório atual, então ele roda numa pasta própria com uma cópia de lang/.
 const fs = require('fs');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
+const processo = require('./processo');
 
 // no processo do "App fechado" (Node puro) não existe o módulo electron
 let net;
@@ -405,13 +406,13 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
 
   // O miner lê os tokens de um config.json em texto puro. Para não deixar o token solto em disco, o arquivo só existe
   // enquanto o miner roda: some ao parar, ao fechar o app e (sobras de uma queda) ao abrir o app.
-  const apagarConfig = (dir) => { try { fs.rmSync(path.join(dir, 'config.json'), { force: true }); } catch { /* em uso: tenta de novo depois */ } };
+  const apagarConfig = (dir) => ['config.json', 'miner.json'].forEach((n) => { try { fs.rmSync(path.join(dir, n), { force: true }); } catch { /* em uso: tenta de novo depois */ } });
   const apagarTodosConfigs = () => {
     let nomes = [];
     try { nomes = fs.readdirSync(dadosDir); } catch { return; }   // a pasta ainda não existe
     for (const nome of nomes) apagarConfig(path.join(dadosDir, nome));
   };
-  apagarTodosConfigs();
+  processo.iniciarBatida(app.getPath('userData'));
 
   // ---------- 4) um processo para todas as contas ----------
   const estadoDe = (slot) => contas.get(String(slot)) || { estado: 'parado', codigo: null, linhas: [] };
@@ -478,6 +479,7 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
 
   // Grava o config com as contas ligadas (arquivo temporário + rename, para o Python nunca ler pela metade).
   function gravarConfig() {
+    salvarContas();
     const destino = path.join(dirMotor, 'config.json');
     const texto = gerarConfig([...contas.values()].map((r) => r.cfg));
     fs.writeFileSync(`${destino}.tmp`, texto, { encoding: 'utf8', mode: 0o600 });   // tem os tokens: só o usuário lê
@@ -487,18 +489,15 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
     }
   }
 
+  // o necessário para o outro modo assumir as contas (tem os tokens, como o config.json: some junto com ele)
+  const salvarContas = () => fs.writeFileSync(path.join(dirMotor, 'miner.json'), JSON.stringify([...contas].map(([slot, r]) => ({ slot, cfg: r.cfg, pedido: r.pedido, bruta: r.bruta }))), { mode: 0o600 });
+
   function encerrarMotor(sincrono = false) {
     const m = motor;
     if (!m) return;
     motor = null;
     apagarConfig(dirMotor);   // os tokens em texto puro não ficam em disco com o miner parado
-    try {
-      if (process.platform === 'win32') {
-        const args = ['/pid', String(m.proc.pid), '/T', '/F'];
-        if (sincrono) spawnSync('taskkill', args, { windowsHide: true });
-        else spawn('taskkill', args, { windowsHide: true }).on('error', () => {});
-      } else m.proc.kill('SIGTERM');
-    } catch { /* já terminou */ }
+    m.proc.matar(sincrono);
   }
 
   // Tira a conta do config (o kick_multi.py encerra só ela). Sem contas, o processo é encerrado.
@@ -525,35 +524,41 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
     removerConta(slot, ok ? 'parado' : 'erro', ok ? '' : (reg.mensagem || 'O miner desta conta parou com erro.'));
   }
 
+  // abre o motor, ou assume o que o outro modo deixou rodando (python = null)
   function ligarMotor(raiz, python) {
-    const script = path.join(dirMotor, 'kick_multi.py');
-    // copiado para fora do app.asar, que o Python não consegue ler
-    fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'kick_multi.py'), 'utf8'), 'utf8');
-    const proc = spawn(python.cmd, [...python.args, '-u', script], { cwd: dirMotor, env: envPython(raiz), windowsHide: true });
-    const m = { proc };
-    motor = m;
-
-    const leitor = () => {
-      let resto = '';
-      return (b) => {
-        const partes = (resto + String(b)).split(/\r?\n/);
-        resto = partes.pop();
-        if (motor === m) partes.forEach(distribuirLinha);
-      };
+    const m = {};
+    const opc = {
+      dir: dirMotor,
+      // ao reler o que já passou, ignora os #FIM# antigos: a lista de contas salva já está em dia
+      aoLinha: (l, antigo) => { if ((!motor || motor === m) && !(antigo && RE_FIM.test(l))) distribuirLinha(l); },
+      aoFim: (codigo) => {
+        if (motor !== m) return;
+        motor = null;
+        apagarConfig(dirMotor);
+        const slots = [...contas.keys()];
+        contas.clear();
+        for (const slot of slots) emitir(slot, { tipo: 'estado', estado: 'erro', codigo: null, mensagem: `O miner terminou${codigo === undefined ? '' : ` (${codigo})`}.` });
+      },
     };
-    proc.stdout.on('data', leitor());
-    proc.stderr.on('data', leitor());
-    const caiu = (mensagem) => {
-      if (motor !== m) return;   // fomos nós que encerramos
-      motor = null;
-      apagarConfig(dirMotor);
-      const slots = [...contas.keys()];
-      contas.clear();
-      for (const slot of slots) emitir(slot, { tipo: 'estado', estado: 'erro', codigo: null, mensagem });
-    };
-    proc.on('error', (e) => caiu(e.message));
-    proc.on('close', (code) => caiu(`O miner terminou com código ${code}.`));
+    if (!python) m.proc = processo.assumir(opc);
+    else {
+      // copiados para fora do app.asar, que o Python não consegue ler
+      for (const n of ['kick_multi.py', 'temporizador.py']) fs.writeFileSync(path.join(dirMotor, n), fs.readFileSync(path.join(__dirname, n), 'utf8'), 'utf8');
+      m.proc = processo.abrir({ ...opc, python, args: [path.join(dirMotor, 'kick_multi.py')], env: envPython(raiz) });
+    }
+    if (m.proc) motor = m;
   }
+
+  (function assumirAberto() {
+    let salvas = [];
+    try { salvas = JSON.parse(fs.readFileSync(path.join(dirMotor, 'miner.json'), 'utf8')); } catch { /* nada salvo */ }
+    for (const { slot, cfg, pedido, bruta } of salvas) {
+      sequencia = Math.max(sequencia, cfg.seq || 0);
+      contas.set(slot, { cfg, pedido, bruta, estado: 'iniciando', codigo: null, mensagem: '', linhas: [], saldos: new Map(), online: new Map(), ativos: [] });
+    }
+    if (contas.size) ligarMotor(null, null);
+    if (!motor) { contas.clear(); apagarTodosConfigs(); } // sobras de uma queda
+  })();
 
   async function iniciar(slot, cfgBruta) {
     slot = slotSeguro(slot);
@@ -604,7 +609,7 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
     encerrarMotor(sincrono);
     for (const slot of slots) emitir(slot, { tipo: 'estado', estado: 'parado', codigo: null, mensagem: '' });
   };
-  app.on('before-quit', () => { pararTodas(true); apagarTodosConfigs(); });
+  app.on('before-quit', () => { if (processo.trocando()) return; pararTodas(true); apagarTodosConfigs(); });
 
   const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos), ativos: r.ativos || [], pedido: r.pedido, mensagem: r.mensagem || '' }]));
 

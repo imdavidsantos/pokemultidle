@@ -126,8 +126,9 @@ function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, obt
     fechando = true;
     const r = await processoFarm.iniciar(app, { lote, miners: obterMiners(), tokens: obterTokens() });
     if (!r.ok) { fechando = false; log.warn('app fechado:', r.erro); return r; }
+    require('./presence/processo').trocar(); // fechar agora não desliga os miners
     log.info('App fechado: o Node assumiu, encerrando o Electron');
-    setImmediate(() => app.quit()); // o before-quit para os miners e as conexões daqui
+    setImmediate(() => app.quit()); // o before-quit para as conexões daqui
     return r;
   });
   app.on('before-quit', tirarBandeja);

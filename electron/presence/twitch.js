@@ -2,7 +2,8 @@
 // a partir das configurações do app e roda um processo Python por conta (até 4).
 const fs = require('fs');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
+const processo = require('./processo');
 // no processo do "App fechado" (Node puro) não existe o módulo electron
 let net;
 try { ({ net } = require('electron')); } catch { }
@@ -263,6 +264,7 @@ function criarGerenciador({ app, shell, enviar, pastaExtra }) {
   const dadosDir = path.join(app.getPath('userData'), 'twitch-presence-data');
 
   const emitir = (slot, patch) => enviar('twitch:evento', { slot: String(slot), ...patch });
+  processo.iniciarBatida(app.getPath('userData'));
 
   // ---------- 1) a pasta existe? ----------
   const localizarPasta = () => localizarPastaMiner({ app, pastaExtra, envDir: 'TWITCH_MINER_DIR', nomeMiner: NOME_MINER, isRaiz });
@@ -407,7 +409,7 @@ ANALYTICS_CONFIG = None
   // ---------- 4) processo por conta ----------
   const estadoDe = (slot) => contas.get(String(slot)) || { estado: 'parado', codigo: null, linhas: [] };
 
-  function tratarLinha(slot, bruta, reg) {
+  function tratarLinha(slot, bruta, reg, antigo = false) {
     const linha = bruta.replace(ANSI, '').trim();
     if (!linha) return;
     reg.linhas.push(linha);
@@ -432,7 +434,7 @@ ANALYTICS_CONFIG = None
     if (cod) {
       reg.estado = 'login'; reg.codigo = cod[1];
       emitir(slot, { tipo: 'estado', estado: 'login', codigo: cod[1] });
-      shell.openExternal('https://www.twitch.tv/activate').catch(() => {});
+      if (!antigo) shell.openExternal('https://www.twitch.tv/activate').catch(() => {});
     } else if (/Start session|Loading data for|Saving cookies/i.test(linha) && reg.estado !== 'rodando') {
       reg.estado = 'rodando'; reg.codigo = null;
       emitir(slot, { tipo: 'estado', estado: 'rodando', codigo: null });
@@ -466,52 +468,59 @@ ANALYTICS_CONFIG = None
     fs.writeFileSync(path.join(cfgDir, 'config.py'), gerarConfig(cfg), 'utf8');
     limparLogsAntigos(path.join(dir, 'logs'), DIAS_LOGS);   // antes de subir o miner, nada em uso
 
-    // cwd = pasta da conta: cookies/, logs/ ficam isolados por conta (login de uma não mistura com outra)
-    const proc = spawn(python.cmd, [...python.args, '-u', '-m', 'TwitchChannelPointsMiner.runner', '--config-dir', cfgDir], {
-      cwd: dir, env: envPython(raiz), windowsHide: true,
-    });
-    const reg = { proc, pedido: String(cfgBruta?.streamers ?? ''), bruta: cfgBruta, estado: 'iniciando', codigo: null, linhas: [], saldos: new Map(), pid: proc.pid };
-    contas.set(slot, reg);
-    emitir(slot, { tipo: 'estado', estado: 'iniciando', codigo: null });
-
-    let resto = '';
-    const ler = (b) => {
-      const partes = (resto + String(b)).split(/\r?\n/);
-      resto = partes.pop();
-      partes.forEach((l) => tratarLinha(slot, l, reg));
-    };
-    proc.stdout.on('data', ler);
-    proc.stderr.on('data', ler);
-    proc.on('error', (e) => {
-      contas.delete(slot);
+    let reg;
+    try {
+      for (const n of ['twitch.py', 'temporizador.py']) fs.writeFileSync(path.join(dadosDir, n), fs.readFileSync(path.join(__dirname, n), 'utf8'), 'utf8');
+      reg = ligarConta(slot, cfgBruta, { python, args: [path.join(dadosDir, 'twitch.py'), '--config-dir', cfgDir], env: envPython(raiz) });
+    } catch (e) {
       emitir(slot, { tipo: 'estado', estado: 'erro', mensagem: e.message });
-    });
-    proc.on('close', (code) => {
-      if (resto) tratarLinha(slot, resto, reg);
-      contas.delete(slot);
-      const pediu = reg.pediuParar;
-      emitir(slot, { tipo: 'estado', estado: pediu || code === 0 ? 'parado' : 'erro', codigo: null, mensagem: pediu || code === 0 ? '' : `O miner terminou com código ${code}.` });
-    });
+      return { ok: false, mensagem: e.message };
+    }
+    fs.writeFileSync(path.join(dir, 'miner.json'), JSON.stringify(reg.bruta ?? {}), { mode: 0o600 });
+    emitir(slot, { tipo: 'estado', estado: 'iniciando', codigo: null });
     return { ok: true, mensagem: 'Iniciando…' };
   }
+
+  // abre o miner da conta, ou (sem "novo") assume o que o outro modo deixou rodando
+  function ligarConta(slot, bruta, novo) {
+    const reg = { pedido: String(bruta?.streamers ?? ''), bruta, estado: 'iniciando', codigo: null, linhas: [], saldos: new Map() };
+    const opc = {
+      dir: dirConta(slot),
+      aoLinha: (l, antigo) => tratarLinha(slot, l, reg, antigo),
+      aoFim: (codigo) => {
+        contas.delete(slot);
+        const ok = codigo === 0;
+        emitir(slot, { tipo: 'estado', estado: ok ? 'parado' : 'erro', codigo: null, mensagem: ok ? '' : `O miner terminou${codigo === undefined ? '' : ` (${codigo})`}.` });
+      },
+    };
+    contas.set(slot, reg);
+    try { reg.proc = novo ? processo.abrir({ ...opc, ...novo }) : processo.assumir(opc); }
+    catch (e) { contas.delete(slot); throw e; }
+    if (!reg.proc) contas.delete(slot);
+    return reg;
+  }
+
+  (function assumirAbertos() {
+    let nomes = [];
+    try { nomes = fs.readdirSync(dadosDir); } catch { return; }
+    for (const nome of nomes.filter((n) => n.startsWith('conta-'))) {
+      try { ligarConta(nome.slice(6), JSON.parse(fs.readFileSync(path.join(dadosDir, nome, 'miner.json'), 'utf8'))); } catch { /* sem miner salvo */ }
+    }
+  })();
 
   // `sincrono`: só para o encerramento do app (before-quit), quando não dá para esperar um processo assíncrono
   function parar(slot, sincrono = false) {
     const reg = contas.get(String(slot));
     if (!reg?.proc) return { ok: true };
-    reg.pediuParar = true;
-    try {
-      if (process.platform === 'win32') {
-        const args = ['/pid', String(reg.proc.pid), '/T', '/F'];
-        if (sincrono) spawnSync('taskkill', args, { windowsHide: true });
-        else spawn('taskkill', args, { windowsHide: true }).on('error', () => {});
-      } else reg.proc.kill('SIGTERM');
-    } catch { /* já terminou */ }
+    reg.proc.matar(sincrono);
+    contas.delete(String(slot));
+    fs.rmSync(path.join(dirConta(slot), 'miner.json'), { force: true });
+    emitir(slot, { tipo: 'estado', estado: 'parado', codigo: null, mensagem: '' });
     return { ok: true };
   }
 
   const pararTodas = (sincrono = false) => [...contas.keys()].forEach((s) => parar(s, sincrono));
-  app.on('before-quit', () => pararTodas(true));
+  app.on('before-quit', () => { if (!processo.trocando()) pararTodas(true); });
 
   const status = () => Object.fromEntries([...contas.entries()].map(([s, r]) => [s, { estado: r.estado, codigo: r.codigo, linhas: r.linhas.slice(-30), saldos: Object.fromEntries(r.saldos), pedido: r.pedido, mensagem: r.mensagem || '' }]));
 

@@ -13,6 +13,7 @@ from loguru import logger
 
 from localization import load_language
 from account_manager import AccountManager
+from temporizador import iniciar_temporizador
 
 rodando = {}  # alias -> {"cfg", "thread", "loop", "task", "parando"}
 
@@ -72,6 +73,15 @@ def main():
     logger.remove()
     logger.add(sys.stderr, level="INFO", format=_formato, colorize=False)
     load_language("pt")
+
+    def apagar_tokens():
+        for nome in ("config.json", "miner.json"):
+            try:
+                os.remove(nome)
+            except OSError:
+                pass
+
+    iniciar_temporizador(apagar_tokens)
 
     while True:
         try:

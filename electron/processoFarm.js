@@ -6,7 +6,7 @@ const { spawn, spawnSync } = require('child_process');
 
 const NODE_MINIMO = 22; // primeira versão com WebSocket nativo estável
 // o Node não lê dentro do app.asar: estes arquivos são copiados para <userData>/node-farm
-const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'node/bandeja.ps1', 'node/comandos.js', 'node/console.ps1'];
+const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'presence/processo.js', 'presence/temporizador.py', 'presence/twitch.py', 'node/bandeja.ps1', 'node/comandos.js', 'node/console.ps1'];
 
 const arquivos = (pasta) => ({
   estado: path.join(pasta, 'app-fechado.json'),
@@ -67,18 +67,18 @@ async function iniciar(app, dados) {
     if (ler(f.estado)?.ativo) return { ok: true };
     await new Promise((r) => setTimeout(r, 200));
   }
-  try { fs.writeFileSync(f.parar, '1'); } catch { /* sem acesso */ } // se ele subir atrasado, sai sozinho
+  try { fs.writeFileSync(f.parar, 'abortar'); } catch { /* sem acesso */ } // se ele subir atrasado, sai sozinho
   return { ok: false, erro: `O processo do Node não abriu. ${falha || `Veja ${f.log}`}` };
 }
 
 // Chamado ao abrir o app, antes de criar os jogos e os miners: pede para o processo parar e espera.
-// Devolve os miners que estavam ligados lá, para o app religar.
+// Os miners não param: o app assume os que estão rodando.
 function encerrar(pasta) {
   const f = arquivos(pasta);
   let estado = ler(f.estado);
-  if (!estado) return [];
+  if (!estado) return;
   if (estado.ativo && Date.now() - estado.em < 20000) {
-    fs.writeFileSync(f.parar, '1');
+    fs.writeFileSync(f.parar, 'troca');
     for (let i = 0; i < 50 && estado?.ativo; i++) {
       dormir(200);
       estado = ler(f.estado) || estado;
@@ -87,7 +87,6 @@ function encerrar(pasta) {
   }
   fs.rmSync(f.estado, { force: true });
   fs.rmSync(f.parar, { force: true });
-  return estado.miners || [];
 }
 
 module.exports = { iniciar, encerrar };

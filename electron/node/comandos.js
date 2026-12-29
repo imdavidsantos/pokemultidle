@@ -113,7 +113,7 @@ const ARGUMENTOS = {
   miner: ['acao', 'conta', 'plataforma'],
 };
 
-function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
+function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token, aviso = () => null }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
   function escolher(alvo) {
     if (!alvo) return contas;
@@ -317,6 +317,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
 
   // o topo do console: mostrado ao abrir, no "limpar" e a cada atualização automática
   const painel = (largura) => [
+    ...(aviso() ? [`  AVISO: ${aviso()}`] : []),
     ...linhasFarm(largura),
     '',
     `  Miners: ${miners().map((m) => `${NOMES[m.plataforma]} ${m.slot}`).join(', ') || 'nenhum'}`,

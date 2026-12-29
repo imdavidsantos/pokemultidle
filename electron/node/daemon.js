@@ -20,6 +20,8 @@ try { fs.writeFileSync(F.log, ''); } catch { /* sem acesso */ }
 
 const { criarConta, textoBandeja } = require('../farm');
 const { criarComandos } = require('./comandos');
+const processo = require('../presence/processo');
+processo.iniciarBatida(caminhos.userData);
 const twitch = require('../presence/twitch');
 const kick = require('../presence/kick');
 
@@ -44,26 +46,20 @@ let conectado = false;
 let saindo = false;
 
 const rodando = () => Object.entries(gerentes).flatMap(([plataforma, g]) => Object.keys(g.status()).map((slot) => ({ plataforma, slot })));
-// para o app religar depois (inclui os que ainda estão iniciando); o token fica de fora do arquivo
-const pendentes = new Set(miners);
-const semToken = ({ plataforma, slot, cfg: { token, ...cfg } }) => ({ plataforma, slot: String(slot), cfg });
-const paraReligar = () => {
-  const ligados = rodando();
-  return miners.filter((m) => !conectado || pendentes.has(m)
-    || ligados.some((x) => x.plataforma === m.plataforma && x.slot === String(m.slot))).map(semToken);
-};
+let avisoMiners = null;
 
-function gravar(ativo, lista = paraReligar()) {
-  try { fs.writeFileSync(F.estado, JSON.stringify({ ativo, pid: process.pid, em: Date.now(), miners: lista })); } catch (e) { log(e.message); }
+function gravar(ativo) {
+  try { fs.writeFileSync(F.estado, JSON.stringify({ ativo, pid: process.pid, em: Date.now() })); } catch (e) { log(e.message); }
 }
 
-function sair() {
+// troca = o app está reabrindo (miners continuam); abortar = o app desistiu de fechar (ele segue dono deles)
+function sair(motivo) {
   if (saindo) return;
   saindo = true;
-  const lista = paraReligar();
   contas.forEach((c) => c.parar());
-  Object.values(gerentes).forEach((g) => g.pararTodas(true));
-  gravar(false, lista);
+  if (motivo === 'troca') processo.trocar();
+  else if (motivo !== 'abortar') Object.values(gerentes).forEach((g) => g.pararTodas(true));
+  gravar(false);
   try { fs.rmSync(F.parar, { force: true }); } catch { /* sem acesso */ }
   process.exit(0);
 }
@@ -71,15 +67,13 @@ function sair() {
 function ligar() {
   conectado = true;
   contas.forEach((c) => c.conectar());
+  // criar os gerenciadores já assume os miners que o app deixou rodando
   gerentes = {
     twitch: twitch.criarGerenciador({ app, shell, enviar }),
     kick: kick.criarGerenciador({ app, shell, enviar }),
   };
-  for (const m of miners) {
-    gerentes[m.plataforma].iniciar(m.slot, m.cfg)
-      .catch((e) => log(`${m.plataforma} ${m.slot}: ${e.message}`))
-      .finally(() => pendentes.delete(m));
-  }
+  avisoMiners = processo.avisoPendente(caminhos.userData, 'node');
+  if (avisoMiners) log(avisoMiners);
 }
 
 // Console de comandos: um "named pipe" local; cada linha recebida é um comando e a resposta volta em uma linha JSON.
@@ -119,7 +113,7 @@ function criarConsole() {
     parar: (plataforma, slot) => gerentes[plataforma]?.parar(slot),
   };
   const sessao = criarComandos({
-    contas, miners: rodando, avisos, jogar, sair: () => setTimeout(sair, 500),
+    contas, miners: rodando, avisos, jogar, sair: () => setTimeout(sair, 500), aviso: () => avisoMiners,
     lojas, controle, slotDe, token: (plataforma, c) => tokens[plataforma]?.[slotDe(c)],
   });
   const servidor = net.createServer((cliente) => {
@@ -163,17 +157,17 @@ function criarBandeja() {
 
 process.on('uncaughtException', (e) => log(e.stack || e.message));
 process.on('unhandledRejection', (e) => log(String(e?.stack || e)));
-for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sinal, sair); // SIGHUP = fechar a janela
+for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sinal, () => sair()); // SIGHUP = fechar a janela
 
-gravar(true, []);
+gravar(true);
 try { fs.writeFileSync(F.dica, '⚡Pokemultidle'); } catch { /* sem acesso */ }
 criarConsole();
 criarBandeja();
 setInterval(() => {
-  if (fs.existsSync(F.parar)) return sair();
+  if (fs.existsSync(F.parar)) return sair(fs.readFileSync(F.parar, 'utf8').trim());
   // só conecta depois que o Electron saiu, para não haver duas sessões da mesma conta nem dois miners
   if (!conectado) {
-    try { process.kill(pai, 0); return gravar(true, []); } catch { ligar(); }
+    try { process.kill(pai, 0); return gravar(true); } catch { ligar(); }
   }
   gravar(true);
   try { fs.writeFileSync(F.dica, textoBandeja(contas.map((c) => c.status), { mb: Math.round(process.memoryUsage().rss / 1048576) })); } catch { /* sem acesso */ }

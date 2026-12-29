@@ -9,6 +9,7 @@ const { urlExternaPermitida } = require('./linksExternos');
 const { setupEconomia } = require('./economia');
 const { setupMemoria } = require('./memoria');
 const processoFarm = require('./processoFarm');
+const processoMiners = require('./presence/processo');
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'pokemultidle-dev'));
@@ -447,7 +448,10 @@ app.on('second-instance', () => semJogo?.restaurar());
 
 app.whenReady().then(() => {
   require('./captura').setupCaptura({ app, log });
-  const religar = processoFarm.encerrar(app.getPath('userData')); // antes dos jogos e dos miners
+  processoFarm.encerrar(app.getPath('userData')); // antes dos jogos e dos miners
+  processoMiners.iniciarBatida(app.getPath('userData')); // cancela o timer de 1 minuto
+  const avisoMiners = processoMiners.avisoPendente(app.getPath('userData'), 'app');
+  if (avisoMiners) { log.warn(avisoMiners); dialog.showMessageBox({ type: 'warning', title: 'Miners desligados', message: avisoMiners, buttons: ['OK'] }); }
   const gerentes = {};
   const avisos = verificarSaude();
   // Reset dos dados de uma conta: apaga cookies, login (localStorage/IndexedDB) e cache da partição dela.
@@ -508,12 +512,6 @@ app.whenReady().then(() => {
       if (janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send(canal, payload);
     },
   });
-
-  // religa o que estava farmando no modo "App fechado"
-  for (const { plataforma, slot, cfg } of religar) {
-    const token = plataforma === 'kick' ? cofre.obter('kick', slot) : undefined;
-    gerentes[plataforma].iniciar(slot, { ...cfg, token }).catch((err) => log.warn('religar miner:', err.message));
-  }
 
   if (isDev && VER_DESEMPENHO) {
     setInterval(() => {
