@@ -56,6 +56,7 @@ function acompanhar(dir, filho, aoLinha, aoFim) {
   const log = path.join(dir, 'saida.log');
   let pos = 0, resto = '', codigo, fim = false;
   const nasceu = Date.now();
+  let falhas = 0;
   const ler = (antigo) => {
     let fd;
     try {
@@ -75,7 +76,8 @@ function acompanhar(dir, filho, aoLinha, aoFim) {
   if (!filho) ler(true);
   const timer = setInterval(() => {
     ler(false);
-    if (pidVivo(dir)) return;
+    if (pidVivo(dir)) { falhas = 0; return; }
+    if (++falhas < 5) return; // uma leitura ruim não quer dizer que o miner morreu
     // recém-aberto e ainda sem PID: espera (se o "filho" já saiu com erro, não espera)
     if (filho && Date.now() - nasceu < 20000 && (codigo === undefined || codigo === 0)) return;
     parar();

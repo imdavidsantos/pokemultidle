@@ -19,8 +19,19 @@ def iniciar_temporizador(ao_sair=None):
         while True:
             agora = time.time()
             try:
-                with open(arq_pid, "w") as f:
-                    f.write(str(os.getpid()))
+                with open(arq_pid) as f:
+                    meu = f.read() == str(os.getpid())
+            except OSError:
+                meu = False
+            try:
+                if meu:
+                    os.utime(arq_pid)
+                else:
+                    with open(arq_pid, "w") as f:
+                        f.write(str(os.getpid()))
+            except OSError:
+                pass
+            try:
                 with open(arq_prazo, encoding="utf-8") as f:
                     dados = json.load(f)
                 ate, troca = dados["ate"] / 1000, dados["troca"]
