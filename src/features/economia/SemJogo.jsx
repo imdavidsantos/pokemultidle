@@ -3,6 +3,8 @@ import pokeball from '../../layout/TopBar/pokeball.svg';
 import SettingsMenu from '../../layout/SettingsMenu/SettingsMenu';
 import { APP_NAME } from '../../config';
 import LivesConta from './LivesConta.jsx';
+import DetalhesConta from './DetalhesConta.jsx';
+import ConsumoGeral from '../../layout/TopBar/ConsumoGeral';
 import './SemJogo.css';
 
 const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
@@ -29,8 +31,8 @@ export default function SemJogo({ onSair }) {
       <div className={`semjogo__centro ${contas.length === 1 ? 'is-unica' : ''}`}>
       <header className="semjogo__topo">
         <div>
-          <h2>Modo Sem jogo</h2>
-          <span>{contas.length} conta(s) há {tempo(Date.now() - (contas[0]?.desde || inicio))}</span>
+          <h2>Modo Só farm</h2>
+          <span>{contas.length} conta(s) há {tempo(Date.now() - (contas[0]?.desde || inicio))}</span> <ConsumoGeral eco="off" />
         </div>
         <div className="semjogo__acoes">
           <button type="button" onClick={() => window.farm?.esconder()} title="Esconde a janela. Para abrir de novo, clique no ícone da bandeja">
@@ -63,16 +65,22 @@ export default function SemJogo({ onSair }) {
             <dl>
               <div><dt>Pokebolas</dt><dd>{num(c.pokebolas)}</dd></div>
               <div><dt>Poções</dt><dd>{num(c.pocoes)}</dd></div>
-              <div><dt>Kills</dt><dd>{num(c.abates)}</dd></div>
-              <div><dt>Capturas</dt><dd>{num(c.capturas)}</dd></div>
+              <div><dt>Kills/h</dt><dd>{num(c.abatesH)}</dd></div>
+              <div><dt>Capturas/h</dt><dd>{num(c.capturasH)}</dd></div>
+              <div><dt>Shiny vistos</dt><dd>{num(c.shiny)}</dd></div>
             </dl>
             {c.aviso && <p className="semjogo__aviso">{c.aviso}</p>}
+
+            <p className="semjogo__drops">
+              <b>Drops:</b> {c.drops?.length ? c.drops.map((d) => `${num(d.qtd)} ${d.nome}`).join(', ') : 'nenhum ainda'}
+            </p>
+            <DetalhesConta slot={c.slot} nome={c.nome} />
 
             <LivesConta slot={c.slot} nome={c.nome} />
           </article>
         ))}
       </section>
-      <button type="button" className="semjogo__diag" onClick={diagnostico}>Copiar diagnóstico</button>
+      {import.meta.env.DEV && <button type="button" className="semjogo__diag" onClick={diagnostico}>Copiar diagnóstico</button>}
       </div>
     </main>
   );

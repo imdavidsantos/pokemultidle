@@ -36,7 +36,7 @@ export default function useEconomia() {
         setCarregando('Lendo o login das contas…');
         const p = await window.farm?.preparar();
         if (cancelado()) return;
-        if (!p?.ok) { window.alert(p?.erro || 'Não consegui iniciar o modo Sem jogo.'); return; }
+        if (!p?.ok) { window.alert(p?.erro || 'Não consegui iniciar o modo Só farm.'); return; }
         setCarregando('Fechando os jogos e conectando…');
         aplicar('farm');
         const c = await window.farm.conectar();
@@ -50,7 +50,7 @@ export default function useEconomia() {
         if (cancelado()) return;
         console.warn('Sem jogo:', err);
         aplicar('off');
-        window.alert('Não consegui iniciar o modo Sem jogo.');
+        window.alert('Não consegui iniciar o modo Só farm.');
       } finally {
         if (!cancelado()) {
           ocupadoRef.current = false;

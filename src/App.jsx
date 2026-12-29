@@ -157,7 +157,7 @@ export default function App() {
       {carregando && (
         <div className="carregando" role="status">
           <i aria-hidden="true" />
-          <b>Entrando no modo Sem jogo</b>
+          <b>Entrando no modo Só farm</b>
           <span>{carregando}</span>
           <small>Pode levar alguns segundos.</small>
           <button type="button" onClick={cancelar}>Cancelar</button>

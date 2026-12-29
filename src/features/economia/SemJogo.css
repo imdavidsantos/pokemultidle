@@ -30,9 +30,20 @@
 .semjogo__xp b.is-vazio { font-size: 20px; color: #9d95b3; }
 .semjogo__xp.is-direita { text-align: right; }
 
-.semjogo dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+.semjogo dl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; }
 .semjogo dd { margin: 0; font-size: 14px; font-weight: 700; }
 .semjogo__aviso { margin: 8px 0 0; font-size: 12px; color: #fbbf24; }
+
+.semjogo__drops { margin: 8px 0; max-height: 52px; overflow: auto; font-size: 12px; color: #c4b5fd; color-scheme: dark; }
+.semjogo__detalhes-btn { padding: 4px 10px; font-size: 12px; }
+.detalhes { width: min(440px, 92vw); max-height: 80vh; overflow: auto; padding: 16px; border: 1px solid #2e2547; border-radius: 14px; background: #100e17; color: #ece8f6; color-scheme: dark; font-size: 13px; }
+.detalhes header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.detalhes h3 { margin: 0; font-size: 15px; }
+.detalhes h4 { margin: 14px 0 6px; font-size: 13px; color: #c4b5fd; }
+.detalhes ul { margin: 0; padding: 0; list-style: none; }
+.detalhes__liga { text-transform: capitalize; }
+.detalhes li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #241d36; }
+.detalhes button { padding: 4px 10px; border: 1px solid #3a2d5c; border-radius: 8px; background: #14121a; color: #ece8f6; cursor: pointer; }
 
 .lives { margin-top: 10px; }
 .lives__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -41,7 +52,7 @@
 .lives__todos button { padding: 4px 10px; font-size: 12px; }
 .lives__status { margin: 6px 0 0; font-size: 12px; color: #9d95b3; }
 .semjogo .lives__status.is-on { color: #4ade80; }
-.lives ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 92px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.lives ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 92px; overflow: auto; color-scheme: dark; margin: 0; padding: 0; list-style: none; }
 .lives ul:not(:empty) { margin-top: 8px; }
 .lives__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; background: #181522; border-left: 3px solid #9146ff; }
 .lives__item--kick { border-left-color: #53fc18; }
@@ -52,3 +63,7 @@
 .semjogo button.semjogo__diag { display: block; margin: 10px auto 0; padding: 4px 10px; font-size: 11px; opacity: .6; }
 
 @media (max-width: 760px) { .semjogo__grade { grid-template-columns: minmax(0, 1fr); } }
+
+/* rola normalmente, mas sem a barra */
+.semjogo__drops, .detalhes, .lives ul { scrollbar-width: none; }
+.semjogo__drops::-webkit-scrollbar, .detalhes::-webkit-scrollbar, .lives ul::-webkit-scrollbar { display: none; }

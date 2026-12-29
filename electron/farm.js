@@ -14,13 +14,23 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   const vistos = { abateEvento: 0, abateCampo: 0, capturaEvento: 0, capturaLista: 0 };
   const meusIds = new Set();
   let maiorId = 0;
-  const quedas = {};
-  const status = { slot, nome: sessao.nick, xpH: null, xpTreinadorH: null, diag: { estado: [], eventos: {} }, estado: 'conectando', hunt: '', tipos: {}, eventos: {}, campos: 0, abates: 0, capturas: 0, arremessos: 0, pokebolas: null, pocoes: null, ouro: null, compras: 0, aviso: '' };
+  // contadores desde a entrada no Sem jogo, tirados da variação do inventário
+  const total = { arremessos: 0, pocoesUsadas: 0 };
+  const drops = {};
+  const nomes = {};
+  const shinys = new Set();
+  const status = { slot, nome: sessao.nick, xpH: null, xpTreinadorH: null, diag: { estado: [], eventos: {} }, estado: 'conectando', hunt: '', tipos: {}, eventos: {}, campos: 0, abates: 0, capturas: 0, arremessos: 0, pokebolas: null, pocoes: null, ouro: null, compras: 0, gemas: null, diamonds: null, abatesH: null, capturasH: null, shiny: 0, drops: [], aviso: '' };
   const soma = (obj, ids) => ids.reduce((t, id) => t + (obj[id] || 0), 0);
   function publicar(patch) {
     Object.assign(status, patch);
     status.abates = Math.max(vistos.abateEvento, vistos.abateCampo);
     status.capturas = Math.max(vistos.capturaEvento, vistos.capturaLista);
+    const ms = xp.desde ? Date.now() - xp.desde : 0;
+    const porHora = (v) => (ms > 30000 ? Math.round(v * 3600000 / ms) : null);
+    status.abatesH = porHora(status.abates);
+    status.capturasH = porHora(status.capturas);
+    status.shiny = shinys.size;
+    status.drops = Object.entries(drops).sort((a, b) => b[1] - a[1]).map(([id, qtd]) => ({ nome: nomes[id] || `Item #${id}`, qtd }));
     if (est.pronto) {
       status.pokebolas = soma(est.balls, Object.keys(est.balls));
       status.pocoes = est.auto.potionIds ? soma(est.items, est.auto.potionIds.map(num)) : null;
@@ -29,13 +39,61 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   }
   const enviar = (m) => { if (ws && ws.readyState === 1) canal.send(JSON.stringify(m)); };
 
-  function mesclar(alvo, novo) {
+  function mesclar(alvo, novo, tipo, contar) {
+    const pocoes = new Set((est.auto.potionIds || []).map(num));
     for (const [k, v] of Object.entries(novo || {})) {
       const id = num(k), q = Number(v);
       if (!Number.isFinite(q)) continue;
-      if (q < alvo[id]) quedas[id] = (quedas[id] || 0) + alvo[id] - q;
+      const dif = q - (alvo[id] || 0);
       alvo[id] = q;
+      // o inventário completo (welcome/cheio) é só a base: não conta como drop nem como uso
+      if (!contar || !dif) continue;
+      const pocao = tipo === 'item' && pocoes.has(id);
+      if (tipo === 'bola') { if (dif < 0) total.arremessos -= dif; }
+      else if (pocao) { if (dif < 0) total.pocoesUsadas -= dif; }
+      else if (dif > 0) drops[id] = (drops[id] || 0) + dif;
     }
+  }
+
+  function aprenderNomes(lista) {
+    for (const it of Object.values(lista || {})) {
+      const nome = it?.nome || it?.name;
+      if (it?.id != null && nome) nomes[num(it.id)] = String(nome);
+    }
+  }
+
+  // Pede o PvP como a tela do jogo faz; sem resposta em 6 s, segue sem esses dados.
+  let esperaPvp = null;
+  function pedirPvp() {
+    if (!ws || ws.readyState !== 1) return Promise.resolve(null);
+    return new Promise((ok) => {
+      esperaPvp?.(null);
+      const limite = setTimeout(() => esperaPvp?.(null), 6000);
+      esperaPvp = (r) => { clearTimeout(limite); esperaPvp = null; ok(r); };
+      enviar({ t: 'pvp.info' });
+    });
+  }
+
+  function resumirPvp(m) {
+    const formacoes = m.formacoes || [];
+    const mesmas = (f) => String(f.ids) === String(m.time) && Object.entries(f.casas || {}).every(([id, casa]) => m.casas?.[id] === casa);
+    const emUso = m.rodizio?.on ? formacoes.find((f) => f.slot === m.rodizio.slot) : formacoes.find(mesmas);
+    const historico = (m.historico || []).map((h) => ({ oponente: String(h.oponente), venci: !!h.venci, delta: Number(h.delta) || 0 }));
+    return {
+      rank: m.rank,
+      historico,
+      formacao: emUso ? { nome: emUso.nome, v: emUso.v, d: emUso.d } : null,
+      rodizio: m.rodizio?.on ? String(m.rodizio.modo || 'ligado') : null,
+    };
+  }
+
+  // Só é chamado no clique em "Detalhes": é aí que o PvP é pedido ao servidor.
+  async function detalhes() {
+    const pvpInfo = await pedirPvp();
+    const inventario = Object.entries(est.items).filter(([, qtd]) => qtd > 0)
+      .map(([id, qtd]) => ({ nome: nomes[id] || `Item #${id}`, qtd }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { arremessos: total.arremessos, pocoesUsadas: total.pocoesUsadas, abates: status.abates, capturas: status.capturas, ouro: status.ouro, gemas: status.gemas, diamonds: status.diamonds, drops: status.drops, inventario, pvp: pvpInfo?.rank || status.pvp || null, pvpInfo };
   }
 
   function campo(m) {
@@ -47,6 +105,8 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
       if (b.x !== undefined) mob.morto = !!b.x;
       if (b.tr !== undefined) mob.treinador = !!b.tr;
       if (b.bn !== undefined) mob.boneco = !!b.bn;
+      if (b.sh || b.shiny) shinys.add(b.s);
+      status.diag.mob = [...new Set([...(status.diag.mob || []), ...Object.keys(b)])]; // só nomes de campos
       // o que já chega morto no campo.init não conta como abate
       if (m.t === 'campo' && mob.morto && !estavaMorto && !mob.boneco) vistos.abateCampo++;
       if (!mob.morto) lancados.delete(b.s);
@@ -97,6 +157,15 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     for (const v of Object.values(obj)) pokemons(v, inicial, prof + 1);
   }
 
+  // amostra do PvP para o diagnóstico: listas cortadas em 2 itens e campos sensíveis de fora
+  function amostra(v, prof = 0) {
+    if (typeof v === 'string') return v.slice(0, 40);
+    if (!v || typeof v !== 'object') return v;
+    if (prof > 5) return '…';
+    if (Array.isArray(v)) return [`${v.length} itens`, ...v.slice(0, 2).map((x) => amostra(x, prof + 1))];
+    return Object.fromEntries(Object.entries(v).filter(([k]) => !/token|senha|email|kyc|cpf/i.test(k)).slice(0, 40).map(([k, x]) => [k, amostra(x, prof + 1)]));
+  }
+
   function receber(texto) {
     ultimaMsg = Date.now();
     let m; try { m = JSON.parse(texto); } catch { return; }
@@ -104,6 +173,12 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     if (m.t) status.tipos[m.t] = (status.tipos[m.t] || 0) + 1;
     if (m.t === 'campo' || m.t === 'campo.init') return campo(m);
     if (m.t === 'batalha') return batalha(m);
+    if (m.t === 'pvp') status.diag.pvp = { ...status.diag.pvp, [String(m.aba || m.acao || m.k || 'msg')]: amostra(m) };
+    if (m.estado?.pvp) status.pvp = { ...status.pvp, ...m.estado.pvp };
+    if (m.estado?.pvp) status.diag.pvpConta = amostra(m.estado.pvp);
+    if (m.t === 'welcome') { status.diag.welcome = Object.keys(m); } // só nomes de campos (para achar o PvP)
+    if (m.t === 'welcome') { aprenderNomes(m.itensNossos); aprenderNomes(m.mercado?.catalogo); }
+    if (m.t === 'pvp' && m.rank && m.historico) esperaPvp?.(resumirPvp(m));
     // só o que é da própria conta: chat e mercado trazem Pokémon de outros jogadores
     if (m.t === 'welcome') { pokemons(m, true); maiorId = [...meusIds].reduce((a, b) => Math.max(a, b), 0); }
     else if (m.estado) pokemons(m.estado, false);
@@ -111,13 +186,17 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     if (!e) return publicar();
     status.diag.estado = [...new Set([...status.diag.estado, ...Object.keys(e)])];
     medirXp();
+    const gemas = e.gemas ?? e.orbs ?? e.eu?.gemas ?? e.eu?.orbs;
+    if (Number.isFinite(Number(gemas ?? NaN))) status.gemas = Number(gemas);
+    if (Number.isFinite(Number(e.diamonds ?? NaN))) status.diamonds = Number(e.diamonds);
     if (Number.isFinite(Number(e.gold ?? NaN))) status.ouro = Number(e.gold);
     if (e.huntSlug !== undefined) est.hunt = e.huntSlug;
     if (e.noCentro !== undefined) est.centro = !!e.noCentro;
     if (e.cheio || m.t === 'welcome') { est.items = {}; est.balls = {}; }
-    mesclar(est.items, e.items);
-    mesclar(est.balls, e.balls);
+    const contar = est.pronto && !e.cheio && m.t !== 'welcome';
     Object.assign(est.auto, e.automation);
+    mesclar(est.items, e.items, 'item', contar);
+    mesclar(est.balls, e.balls, 'bola', contar);
     if (m.t === 'welcome' || e.cheio) { est.pronto = true; publicar({ estado: 'farmando', aviso: '' }); }
     if (m.t === 'welcome') pedirCampo();
     publicar();
@@ -161,7 +240,7 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     });
   }
 
-  return { conectar, status, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
+  return { conectar, status, detalhes, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
 }
 
 // Dica do ícone na bandeja: "Pokemultidle", uma linha por conta e o consumo embaixo.

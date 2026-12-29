@@ -446,6 +446,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => semJogo?.restaurar());
 
 app.whenReady().then(() => {
+  require('./captura').setupCaptura({ app, log });
   const religar = processoFarm.encerrar(app.getPath('userData')); // antes dos jogos e dos miners
   const gerentes = {};
   const avisos = verificarSaude();
