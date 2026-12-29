@@ -27,6 +27,95 @@ function Mostrar-Pergunta {
   Write-Host "$pergunta> " -NoNewline -ForegroundColor Green
 }
 
+$anteriores = New-Object System.Collections.Generic.List[string] # comandos já dados (setas para cima e para baixo)
+
+# lê a linha tecla por tecla, mostrando em cinza o que o Tab completa
+function Ler-Linha {
+  $texto = ''
+  $cursor = 0
+  $indice = $anteriores.Count
+  $sugestao = $null # resposta do farm para o texto atual
+  $ciclo = $null    # opções que o Tab está alternando
+
+  # pergunta comprida (confirmação de resgate): digita na linha de baixo
+  if ([Console]::WindowWidth - [Console]::CursorLeft -lt 30) { Write-Host '' }
+  $x = [Console]::CursorLeft
+  $y = [Console]::CursorTop
+
+  while ($true) {
+    $tecla = [Console]::ReadKey($true)
+    $nome = $tecla.Key.ToString()
+    if ($nome -ne 'Tab') { $ciclo = $null }
+
+    if ($nome -eq 'Enter') { break }
+    elseif ($nome -eq 'Tab') {
+      if ($ciclo) {
+        $ciclo.indice = ($ciclo.indice + 1) % $ciclo.opcoes.Count
+        $texto = $ciclo.base + $ciclo.opcoes[$ciclo.indice]
+      } elseif ($cursor -eq $texto.Length) {
+        # com texto colado, a sugestão pode ainda não ter sido pedida
+        if ($null -eq $sugestao) { $sugestao = Pedir "@completar $texto" }
+        $opcoes = @($sugestao.candidatos | Where-Object { $_ })
+        if ($opcoes.Count) {
+          $base = $texto.Substring(0, $texto.Length - $sugestao.parcial.Length)
+          $texto = $base + $opcoes[0]
+          if ($opcoes.Count -gt 1) { $ciclo = @{ base = $base; opcoes = $opcoes; indice = 0 } }
+          elseif ($sugestao.continua) { $texto += ' ' }
+        }
+      }
+      $cursor = $texto.Length
+    }
+    elseif ($nome -eq 'Backspace') { if ($cursor -gt 0) { $cursor--; $texto = $texto.Remove($cursor, 1) } }
+    elseif ($nome -eq 'Delete') { if ($cursor -lt $texto.Length) { $texto = $texto.Remove($cursor, 1) } }
+    elseif ($nome -eq 'LeftArrow') { if ($cursor -gt 0) { $cursor-- } }
+    elseif ($nome -eq 'RightArrow') { if ($cursor -lt $texto.Length) { $cursor++ } }
+    elseif ($nome -eq 'Home') { $cursor = 0 }
+    elseif ($nome -eq 'End') { $cursor = $texto.Length }
+    elseif ($nome -eq 'Escape') { $texto = ''; $cursor = 0 }
+    elseif ($nome -eq 'UpArrow' -or $nome -eq 'DownArrow') {
+      if ($nome -eq 'UpArrow') { $indice = [Math]::Max(0, $indice - 1) }
+      else { $indice = [Math]::Min($anteriores.Count, $indice + 1) }
+      $texto = ''
+      if ($indice -lt $anteriores.Count) { $texto = $anteriores[$indice] }
+      $cursor = $texto.Length
+    }
+    elseif (-not [char]::IsControl($tecla.KeyChar)) {
+      $texto = $texto.Insert($cursor, [string]$tecla.KeyChar)
+      $cursor++
+    }
+
+    $sugestao = $null
+    # ao colar um texto, só desenha depois da última tecla
+    if ([Console]::KeyAvailable) { continue }
+
+    $cinza = ''
+    if ($cursor -eq $texto.Length -and $texto.Trim() -and -not $ciclo) {
+      $sugestao = Pedir "@completar $texto"
+      $opcoes = @($sugestao.candidatos | Where-Object { $_ })
+      if ($opcoes.Count) { $cinza = $opcoes[0].Substring($sugestao.parcial.Length) }
+    }
+
+    # a digitação fica sempre em uma linha só: se não couber, a ponta esquerda sai de vista
+    $espaco = [Math]::Max(1, [Console]::WindowWidth - $x - 1)
+    $inicio = [Math]::Max(0, $cursor - $espaco)
+    $visivel = $texto.Substring($inicio, [Math]::Min($espaco, $texto.Length - $inicio))
+    $cinza = $cinza.Substring(0, [Math]::Min($cinza.Length, $espaco - $visivel.Length))
+    [Console]::SetCursorPosition($x, $y)
+    Write-Host $visivel -NoNewline
+    if ($cinza) { Write-Host $cinza -NoNewline -ForegroundColor DarkGray }
+    Write-Host (' ' * ($espaco - $visivel.Length - $cinza.Length)) -NoNewline
+    [Console]::SetCursorPosition($x + $cursor - $inicio, $y)
+  }
+
+  # no Enter, mostra a linha inteira e apaga o cinza
+  [Console]::SetCursorPosition($x, $y)
+  Write-Host (' ' * [Math]::Max(0, [Console]::WindowWidth - $x - 1)) -NoNewline
+  [Console]::SetCursorPosition($x, $y)
+  Write-Host $texto
+  if ($texto.Trim() -and ($anteriores.Count -eq 0 -or $anteriores[$anteriores.Count - 1] -cne $texto)) { $anteriores.Add($texto) }
+  return $texto
+}
+
 function Mostrar-Painel {
   # pede os dados antes de limpar, para a tela não piscar vazia
   # a largura vai junto: cada conta fica numa linha só quando couber
@@ -58,8 +147,7 @@ $automatico = Mostrar-Painel
 while ($true) {
   Mostrar-Pergunta
   if ($automatico -and -not (Esperar-Tecla)) { Write-Host ''; Write-Host 'O farm foi encerrado.'; Start-Sleep -Seconds 2; break }
-  $linha = [Console]::ReadLine()
-  if ($null -eq $linha) { break }
+  $linha = Ler-Linha
   $r = Pedir $linha
   if ($null -eq $r) { Write-Host 'O farm foi encerrado.'; Start-Sleep -Seconds 2; break }
   if ($r.limpar) { $automatico = Mostrar-Painel }

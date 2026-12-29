@@ -103,6 +103,14 @@ const NOMES = { twitch: 'Twitch', kick: 'Kick' };
 const MAX_RESGATES = 100; // trava contra um número digitado errado gastar todos os pontos
 const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
 const APELIDOS = { mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
+// o que o Tab completa em cada posição depois do comando
+const ARGUMENTOS = {
+  ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
+  pontos: ['conta', 'plataforma'],
+  recompensas: ['conta', 'plataforma', 'canal'],
+  resgatar: ['conta', 'plataforma', 'canal'],
+  miner: ['acao', 'conta', 'plataforma'],
+};
 
 function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
@@ -294,6 +302,51 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return conta.reconectar() ? `  Reconectando ${nome}... use "limpar" para acompanhar.` : `  ${nome} ainda está conectando, aguarde.`;
   }
 
+  // sugestões para a palavra que está sendo digitada; "continua" diz se ainda vem outra depois dela
+  function completar(linha) {
+    const palavras = linha.trimStart().split(/\s+/);
+    const parcial = palavras.pop();
+    const filtrar = (opcoes) => [...new Set(opcoes)].filter((o) => semAcento(o).startsWith(semAcento(parcial)));
+    const resposta = (candidatos, continua) => ({ parcial, candidatos, continua });
+
+    if (!palavras.length) {
+      if (!parcial) return resposta([], false);
+      const nomes = AJUDA.map(([uso]) => uso.split(' ')[0]);
+      // os apelidos (clear, ajuda...) só entram quando nenhum nome principal serve
+      const achados = filtrar(nomes);
+      const candidatos = achados.length ? achados : filtrar(Object.keys(APELIDOS));
+      const cmd = APELIDOS[candidatos[0]] || candidatos[0];
+      return resposta(candidatos, Boolean(ARGUMENTOS[cmd]) || cmd === 'buscar');
+    }
+
+    const digitado = semAcento(palavras[0]);
+    const cmd = APELIDOS[digitado] || digitado;
+    const args = palavras.slice(1);
+    // nick com espaço viraria duas palavras no comando: nesse caso só o número é sugerido
+    const nomesContas = () => [
+      ...contas.map((c) => c.status.nome).filter((n) => n && !/\s/.test(n)),
+      ...contas.map((_, i) => String(i + 1)),
+    ];
+    // em "buscar" a primeira palavra é o item; as contas vêm depois
+    if (cmd === 'buscar') return resposta(args.length && parcial ? filtrar(nomesContas()) : [], false);
+
+    const tipos = Object.hasOwn(ARGUMENTOS, cmd) ? ARGUMENTOS[cmd] : [];
+    const tipo = tipos[args.length];
+    const plataformas = Object.keys(NOMES);
+    // "pontos kick": depois da plataforma não vem mais nada
+    if (!tipo || (cmd === 'pontos' && plataformas.includes(semAcento(args[0])))) return resposta([], false);
+    const opcoes = {
+      conta: () => [...nomesContas(), ...(cmd === 'pontos' ? plataformas : [])],
+      plataforma: () => plataformas,
+      canal: () => parceiros(semAcento(args[1])).map((p) => p.slug),
+      acao: () => ['parar', 'ligar'],
+    }[tipo]();
+    const candidatos = filtrar(opcoes);
+    const terminou = cmd === 'pontos' && plataformas.includes(candidatos[0]);
+    // depois do canal, o "resgatar" ainda pede o número
+    return resposta(candidatos, !terminou && (args.length + 1 < tipos.length || cmd === 'resgatar'));
+  }
+
   return function sessao() {
     let pendente = null; // ação esperando y/n
     let largura = 0; // largura da janela, informada pelo console junto com o pedido do painel
@@ -352,6 +405,9 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     }
 
     return async function executar(linha) {
+      // o console pede as sugestões a cada tecla; durante um y/n não há o que sugerir
+      const pedidoCompletar = /^@completar (.*)$/.exec(String(linha));
+      if (pedidoCompletar) return pendente ? { candidatos: [] } : completar(pedidoCompletar[1]);
       const pedidoPainel = /^@painel(?: (\d+))?$/.exec(String(linha).trim());
       if (pedidoPainel) {
         largura = Number(pedidoPainel[1]) || 0;
