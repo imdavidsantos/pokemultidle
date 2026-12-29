@@ -5,6 +5,7 @@ import { kick } from '../stream/adapters/kick';
 import StreamRecompensas from '../stream/StreamRecompensas/StreamRecompensas';
 import TwitchPontos from '../stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx';
 import KickPontos from '../stream/panels/KickPontosPanel/KickPontosPanel.jsx';
+import { PLATAFORMAS_BONUS, tiposDoBonus } from './bonus.js';
 
 const RECENTE_MS = 10 * 60 * 1000;
 const PLATAFORMAS = [
@@ -37,7 +38,7 @@ function useLives(loja, slot) {
   return Object.assign(lista, { estado: est.estado });
 }
 
-export default function LivesConta({ slot: slotFarm, nome }) {
+export default function LivesConta({ slot: slotFarm, nome, bonus }) {
   // O farm do Multi chama as contas de m1, m2…; os miners usam 1, 2…
   const slot = Number(String(slotFarm).replace(/^m/, ''));
   const lives = { twitch: useLives(twitch, slot), kick: useLives(kick, slot) };
@@ -59,6 +60,17 @@ export default function LivesConta({ slot: slotFarm, nome }) {
         <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[0] })}>Canais Twitch</button>
         <button type="button" onClick={() => setAberto({ p: PLATAFORMAS[1] })}>Canais Kick</button>
       </div>
+      </div>
+      <div className="lives__bonus">
+        {PLATAFORMAS_BONUS.map((p) => {
+          const info = bonus?.[p.id];
+          const ativos = tiposDoBonus(info).filter((t) => t.resta > 0);
+          let texto = 'aguardando o jogo';
+          if (ativos.length) texto = `ativado (${ativos.map((t) => t.nome).join(', ')})`;
+          else if (info?.vinculado === false) texto = 'conta não vinculada';
+          else if (info) texto = 'desativado';
+          return <span key={p.id} className={ativos.length ? 'is-on' : ''}>Bônus {p.nome}: {texto}</span>;
+        })}
       </div>
       {PLATAFORMAS.filter((p) => lives[p.id].length === 0).map((p) => {
         const { estado } = lives[p.id];

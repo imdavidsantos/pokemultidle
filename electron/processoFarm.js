@@ -6,7 +6,7 @@ const { spawn, spawnSync } = require('child_process');
 
 const NODE_MINIMO = 22; // primeira versão com WebSocket nativo estável
 // o Node não lê dentro do app.asar: estes arquivos são copiados para <userData>/node-farm
-const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'node/bandeja.ps1'];
+const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'node/bandeja.ps1', 'node/comandos.js', 'node/console.ps1'];
 
 const arquivos = (pasta) => ({
   estado: path.join(pasta, 'app-fechado.json'),

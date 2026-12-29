@@ -27,7 +27,7 @@ const CAPTURAR_MULTI = `(async () => {
   })));
 })()`;
 
-function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, obterUso, log }) {
+function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, obterTokens, obterUso, log }) {
   let preparadas = [], contas = [], lote = [];
   let fechando = false;
   let desde = 0; // quando o Sem jogo começou (a janela nova precisa saber)
@@ -123,7 +123,7 @@ function setupSemJogo({ app, ipcMain, obterJanela, abrirJanela, obterMiners, obt
   ipcMain.handle('farm:fechar-app', async (e) => {
     if (!meu(e) || !contas.length || fechando) return { ok: false };
     fechando = true;
-    const r = await processoFarm.iniciar(app, { lote, miners: obterMiners() });
+    const r = await processoFarm.iniciar(app, { lote, miners: obterMiners(), tokens: obterTokens() });
     if (!r.ok) { fechando = false; log.warn('app fechado:', r.erro); return r; }
     log.info('App fechado: o Node assumiu, encerrando o Electron');
     setImmediate(() => app.quit()); // o before-quit para os miners e as conexões daqui

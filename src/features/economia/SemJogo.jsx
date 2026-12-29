@@ -74,9 +74,9 @@ export default function SemJogo({ onSair }) {
             <p className="semjogo__drops">
               <b>Drops:</b> {c.drops?.length ? c.drops.map((d) => `${num(d.qtd)} ${d.nome}`).join(', ') : 'nenhum ainda'}
             </p>
-            <DetalhesConta slot={c.slot} nome={c.nome} />
+            <DetalhesConta conta={c} />
 
-            <LivesConta slot={c.slot} nome={c.nome} />
+            <LivesConta slot={c.slot} nome={c.nome} bonus={c.bonus} />
           </article>
         ))}
       </section>

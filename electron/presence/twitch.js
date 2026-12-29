@@ -6,6 +6,7 @@ const { spawn, spawnSync } = require('child_process');
 // no processo do "App fechado" (Node puro) não existe o módulo electron
 let net;
 try { ({ net } = require('electron')); } catch { }
+net ??= { fetch: (...args) => fetch(...args) };
 const crypto = require('crypto');
 const { NOME_MODS, rodar, acharRaiz: acharRaizEm, localizarPasta: localizarPastaMiner, envPython: envPythonMiner, limparLogsAntigos, textoCurto } = require('./miner');
 

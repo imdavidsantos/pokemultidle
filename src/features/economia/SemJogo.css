@@ -36,12 +36,15 @@
 
 .semjogo__drops { margin: 8px 0; max-height: 52px; overflow: auto; font-size: 12px; color: #c4b5fd; color-scheme: dark; }
 .semjogo__detalhes-btn { padding: 4px 10px; font-size: 12px; }
-.detalhes { width: min(440px, 92vw); max-height: 80vh; overflow: auto; padding: 16px; border: 1px solid #2e2547; border-radius: 14px; background: #100e17; color: #ece8f6; color-scheme: dark; font-size: 13px; }
+.detalhes { width: min(920px, 94vw); max-height: 90vh; overflow: auto; padding: 16px; border: 1px solid #2e2547; border-radius: 14px; background: #100e17; color: #ece8f6; color-scheme: dark; font-size: 13px; }
 .detalhes header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .detalhes h3 { margin: 0; font-size: 15px; }
 .detalhes h4 { margin: 14px 0 6px; font-size: 13px; color: #c4b5fd; }
 .detalhes ul { margin: 0; padding: 0; list-style: none; }
 .detalhes__liga { text-transform: capitalize; }
+.detalhes__colunas { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 28px; }
+.detalhes__colunas section { min-width: 0; }
+@media (max-width: 760px) { .detalhes__colunas { grid-template-columns: minmax(0, 1fr); } }
 .detalhes li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #241d36; }
 .detalhes button { padding: 4px 10px; border: 1px solid #3a2d5c; border-radius: 8px; background: #14121a; color: #ece8f6; cursor: pointer; }
 
@@ -50,6 +53,11 @@
 .lives h3 { margin: 0; font-size: 13px; }
 .lives__todos { display: flex; gap: 6px; }
 .lives__todos button { padding: 4px 10px; font-size: 12px; }
+.lives__bonus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.semjogo .lives__bonus span { padding: 2px 8px; border: 1px solid #2e2547; border-radius: 999px; }
+.semjogo .lives__bonus span.is-on { color: #4ade80; border-color: #166534; }
+.detalhes__on { color: #4ade80; }
+.detalhes__off { color: #9d95b3; font-weight: 400; }
 .lives__status { margin: 6px 0 0; font-size: 12px; color: #9d95b3; }
 .semjogo .lives__status.is-on { color: #4ade80; }
 .lives ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 92px; overflow: auto; color-scheme: dark; margin: 0; padding: 0; list-style: none; }

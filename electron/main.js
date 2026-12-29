@@ -477,7 +477,9 @@ app.whenReady().then(() => {
   setupAutoUpdate();
   const { totalDoApp } = setupMemoria({ app, ipcMain, obterJanela: () => janelaPrincipal });
   semJogo = require('./semJogo').setupSemJogo({ app, ipcMain, log, obterJanela: () => janelaPrincipal, abrirJanela: createWindow,
-    obterMiners: () => Object.values(gerentes).flatMap((g) => g.ligados()), obterUso: totalDoApp });
+    obterMiners: () => Object.values(gerentes).flatMap((g) => g.ligados()), obterUso: totalDoApp,
+    // só para o modo Node: os tokens passam pela memória do processo novo, para os comandos de pontos e resgate
+    obterTokens: () => Object.fromEntries(['twitch', 'kick'].map((p) => [p, Object.fromEntries(cofre.lista(p).map((s) => [s, cofre.obter(p, s)]))])) });
   setupEconomia({
     app, ipcMain, log,
     iconPath: path.join(__dirname, '..', 'build', 'icon.png'),

@@ -19,7 +19,12 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   const drops = {};
   const nomes = {};
   const shinys = new Set();
-  const status = { slot, nome: sessao.nick, xpH: null, xpTreinadorH: null, diag: { estado: [], eventos: {} }, estado: 'conectando', hunt: '', tipos: {}, eventos: {}, campos: 0, abates: 0, capturas: 0, arremessos: 0, pokebolas: null, pocoes: null, ouro: null, compras: 0, gemas: null, diamonds: null, abatesH: null, capturasH: null, shiny: 0, drops: [], aviso: '' };
+  const nomesBolas = {};
+  const mons = new Map();
+  const treinador = {};
+  let ativoId = null, ouroInicial = null;
+  let ajusteRelogio = 0; // relógio do servidor menos o do PC
+  const status = { slot, nome: sessao.nick, xpH: null, xpTreinadorH: null, diag: { estado: [], eventos: {} }, estado: 'conectando', hunt: '', tipos: {}, eventos: {}, campos: 0, abates: 0, capturas: 0, arremessos: 0, pokebolas: null, pocoes: null, ouro: null, compras: 0, gemas: null, diamonds: null, abatesH: null, capturasH: null, shiny: 0, drops: [], bonus: {}, aviso: '' };
   const soma = (obj, ids) => ids.reduce((t, id) => t + (obj[id] || 0), 0);
   function publicar(patch) {
     Object.assign(status, patch);
@@ -88,13 +93,86 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   }
 
   // Só é chamado no clique em "Detalhes": é aí que o PvP é pedido ao servidor.
-  async function detalhes() {
-    const pvpInfo = await pedirPvp();
+  async function detalhes(comPvp = true) {
+    const pvpInfo = comPvp ? await pedirPvp() : null;
     const inventario = Object.entries(est.items).filter(([, qtd]) => qtd > 0)
       .map(([id, qtd]) => ({ nome: nomes[id] || `Item #${id}`, qtd }))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return { arremessos: total.arremessos, pocoesUsadas: total.pocoesUsadas, abates: status.abates, capturas: status.capturas, ouro: status.ouro, gemas: status.gemas, diamonds: status.diamonds, drops: status.drops, inventario, pvp: pvpInfo?.rank || status.pvp || null, pvpInfo };
+    const bolas = Object.entries(est.balls).filter(([, qtd]) => qtd > 0)
+      .map(([id, qtd]) => ({ nome: nomesBolas[id] || `Bola #${id}`, qtd }));
+    const ativo = mons.get(ativoId);
+    const sessaoAtual = {
+      xpPokemon: xp.pokemon, xpTreinador: xp.treinador,
+      ouro: ouroInicial == null || status.ouro == null ? null : status.ouro - ouroInicial,
+    };
+    const niveis = {
+      treinador: progresso(treinador, status.xpTreinadorH),
+      pokemon: ativo ? { nome: ativo.nome || '', shiny: !!ativo.shiny, ...progresso(ativo, status.xpH) } : null,
+    };
+    return { bolas, niveis, sessao: sessaoAtual, arremessos: total.arremessos, pocoesUsadas: total.pocoesUsadas, abates: status.abates, capturas: status.capturas, ouro: status.ouro, gemas: status.gemas, diamonds: status.diamonds, drops: status.drops, inventario, pvp: pvpInfo?.rank || status.pvp || null, pvpInfo };
   }
+
+  // Bônus das lives: o jogo manda em estado.twitch / estado.kick se a conta está vinculada e quando
+  // cada bônus acaba (hora do servidor). Guardamos já no relógio do PC.
+  function lerBonus(e, completo) {
+    if (Number(e.servidorAgora)) ajusteRelogio = Number(e.servidorAgora) - Date.now();
+    const bonus = completo ? {} : { ...status.bonus };
+    for (const p of ['twitch', 'kick']) {
+      const info = e[p];
+      if (!info || typeof info !== 'object') continue;
+      const atual = { ...bonus[p] };
+      if ('vinculado' in info) atual.vinculado = info.vinculado === true;
+      if (Array.isArray(info.oficiais)) {
+        atual.canais = info.oficiais.filter((o) => o && o.ativo !== false && (o.slug || o.login))
+          .map((o) => { const slug = String(o.slug || o.login).toLowerCase(); return { slug, nome: String(o.nome || slug), aoVivo: !!o.aoVivo }; });
+      }
+      if ('pct' in info) atual.pct = Number(info.pct) || null;
+      if ('bonus' in info) {
+        atual.fim = {};
+        for (const tipo of ['xp', 'captura', 'shiny']) {
+          const fim = Number(info.bonus?.[tipo]) || 0;
+          if (fim > 0) atual.fim[tipo] = fim - ajusteRelogio;
+        }
+      }
+      bonus[p] = atual;
+    }
+    status.bonus = bonus;
+  }
+
+  // Nível do treinador e Pokémon em campo: o jogo manda a lista inteira em `pokemons`
+  // e depois só o que mudou (`pkMud`) ou saiu (`pkFora`).
+  function lerProgresso(e, completo) {
+    for (const k of ['level', 'xp', 'xpNivel', 'xpProximo']) if (Number.isFinite(Number(e[k] ?? NaN))) treinador[k] = Number(e[k]);
+    if (completo || Array.isArray(e.pokemons)) mons.clear();
+    for (const lista of [e.pokemons, e.pkMud]) for (const p of Array.isArray(lista) ? lista : []) if (p?.id != null) mons.set(p.id, p);
+    for (const id of Array.isArray(e.pkFora) ? e.pkFora : []) mons.delete(id);
+    if ('activeId' in e) ativoId = e.activeId;
+  }
+
+  // Quanto falta para o próximo nível, no ritmo de XP atual.
+  function progresso(p, xpH) {
+    const xpAtual = Number(p?.xp), ini = Number(p?.xpNivel), prox = Number(p?.xpProximo);
+    const ok = prox > ini && xpAtual >= ini;
+    return {
+      nivel: p?.level ?? null,
+      pct: ok ? Math.min(100, Math.floor(((xpAtual - ini) * 100) / (prox - ini))) : null,
+      horas: ok && xpH ? Math.max(0, prox - xpAtual) / xpH : null,
+    };
+  }
+
+  // O welcome nem sempre traz o nome de tudo (ex.: itens 205 e 206): completa com a lista do jogo.
+  async function carregarNomes() {
+    if (WS !== globalThis.WebSocket) return;
+    try {
+      const r = await fetch('https://pokeidle.io/assets/items.json', { headers: { 'User-Agent': agente }, signal: AbortSignal.timeout(10000) });
+      const { items } = await r.json();
+      for (const it of Object.values(items || {})) {
+        const nome = it?.name || it?.nome;
+        if (it?.id != null && nome) nomes[num(it.id)] ??= String(nome);
+      }
+    } catch { /* fica "Item #id" */ }
+  }
+  carregarNomes();
 
   function campo(m) {
     if (m.t === 'campo.init') { est.mobs.clear(); lancados.clear(); est.praca = m.sl ?? (m.centro || m.casa ? true : null); }
@@ -178,6 +256,7 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     if (m.estado?.pvp) status.diag.pvpConta = amostra(m.estado.pvp);
     if (m.t === 'welcome') { status.diag.welcome = Object.keys(m); } // só nomes de campos (para achar o PvP)
     if (m.t === 'welcome') { aprenderNomes(m.itensNossos); aprenderNomes(m.mercado?.catalogo); }
+    for (const b of Array.isArray(m.catalogoBolas) ? m.catalogoBolas : []) if (b?.id != null) nomesBolas[num(b.id)] = String(b.nome || b.name);
     if (m.t === 'pvp' && m.rank && m.historico) esperaPvp?.(resumirPvp(m));
     // só o que é da própria conta: chat e mercado trazem Pokémon de outros jogadores
     if (m.t === 'welcome') { pokemons(m, true); maiorId = [...meusIds].reduce((a, b) => Math.max(a, b), 0); }
@@ -185,11 +264,14 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     const e = m.estado;
     if (!e) return publicar();
     status.diag.estado = [...new Set([...status.diag.estado, ...Object.keys(e)])];
+    lerBonus(e, m.t === 'welcome' || !!e.cheio);
+    lerProgresso(e, m.t === 'welcome' || !!e.cheio);
     medirXp();
     const gemas = e.gemas ?? e.orbs ?? e.eu?.gemas ?? e.eu?.orbs;
     if (Number.isFinite(Number(gemas ?? NaN))) status.gemas = Number(gemas);
     if (Number.isFinite(Number(e.diamonds ?? NaN))) status.diamonds = Number(e.diamonds);
     if (Number.isFinite(Number(e.gold ?? NaN))) status.ouro = Number(e.gold);
+    ouroInicial ??= status.ouro;
     if (e.huntSlug !== undefined) est.hunt = e.huntSlug;
     if (e.noCentro !== undefined) est.centro = !!e.noCentro;
     if (e.cheio || m.t === 'welcome') { est.items = {}; est.balls = {}; }

@@ -1,0 +1,306 @@
+// Comandos do console do modo Node. Cada console aberto tem a sua sessão (por causa da confirmação do "sair").
+
+const num = (v) => (v == null ? '-' : Number(v).toLocaleString('pt-BR'));
+const curto = (v) => (v == null ? '-' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 }).format(v));
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const tempo = (ms) => { const m = Math.ceil(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
+const campo = (rotulo, valor) => `  ${rotulo.padEnd(28)} ${valor}`;
+const titulo = (texto) => `\n  -- ${texto} --`;
+const lista = (itens, vazio = 'Nenhum') => (itens.length ? itens.map((d) => campo(d.nome, num(d.qtd))) : [`  ${vazio}`]);
+
+const AJUDA = [
+  ['status', 'resumo de todas as contas'],
+  ['detalhes [conta]', 'tudo de uma vez'],
+  ['conta [conta]', 'ouro, gemas e diamantes'],
+  ['bonus [conta]', 'bônus da Twitch e da Kick e o tempo que falta'],
+  ['progresso [conta]', 'hunt, níveis e XP por hora'],
+  ['sessao [conta]', 'o que foi feito desde que o farm começou'],
+  ['pvp [conta]', 'ranking, formação e últimas partidas'],
+  ['bolas [conta]', 'pokébolas no inventário'],
+  ['drops [conta]', 'itens que caíram'],
+  ['itens [conta]', 'inventário completo'],
+  ['buscar <item>', 'procura um item em todas as contas'],
+  ['buscar <item> em <contas>', 'só nas contas escolhidas. Ex: buscar stone em 1 3'],
+  ['total', 'ouro, gemas e diamantes somados'],
+  ['canais', 'canais parceiros e quem está ao vivo'],
+  ['pontos [conta]', 'seus pontos em cada canal'],
+  ['recompensas <conta> <twitch|kick> <canal>', 'lista o que dá para resgatar'],
+  ['resgatar <conta> <twitch|kick> <canal> <nº> [texto]', 'resgata (pede confirmação)'],
+  ['miners', 'lives da Twitch e da Kick farmando'],
+  ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
+  ['memoria', 'consumo deste processo'],
+  ['limpar', 'limpa a tela'],
+  ['fechar', 'fecha só esta janela (o farm continua)'],
+  ['jogar', 'volta para o jogo (pede confirmação)'],
+  ['sair', 'para de farmar e encerra tudo (pede confirmação)'],
+  ['help', 'mostra esta ajuda'],
+];
+
+const SECOES = {
+  conta: (s) => [titulo('Conta'), campo('Ouro', num(s.ouro)), campo('Gemas', num(s.gemas)), campo('Diamantes', num(s.diamonds))],
+
+  bonus: (s) => [titulo('Bônus da Twitch e da Kick'), ...['twitch', 'kick'].flatMap((p) => {
+    const nome = p === 'kick' ? 'Kick' : 'Twitch';
+    const info = s.bonus?.[p];
+    if (!info) return [campo(nome, 'aguardando o jogo')];
+    const tipos = [['xp', 'XP'], ['captura', 'Captura'], ['shiny', 'Shiny']].map(([id, n]) => [n, (info.fim?.[id] || 0) - Date.now()]);
+    if (info.vinculado === false && !tipos.some(([, r]) => r > 0)) return [campo(nome, 'conta não vinculada')];
+    return tipos.map(([n, r]) => campo(`${nome} ${n}`, r > 0 ? `falta ${tempo(r)}` : 'desativado'));
+  })],
+
+  progresso: (s, d) => {
+    const nivel = (n) => (n?.nivel == null ? '-' : `${num(n.nivel)}${n.pct == null ? '' : ` (${n.pct}%)`}`);
+    const falta = (h) => (h == null ? '-' : h > 999 ? 'mais de 999 h' : tempo(Math.max(1, h * 3600000)));
+    const { treinador, pokemon } = d.niveis;
+    return [
+      titulo('Progresso'),
+      campo('Hunt', s.hunt ? s.hunt.replace(/_/g, ' ') : '-'),
+      campo('Nível do treinador', nivel(treinador)),
+      campo('Próximo nível do treinador', falta(treinador.horas)),
+      ...(pokemon ? [
+        campo('Pokémon em campo', `${pokemon.nome}${pokemon.shiny ? ' (shiny)' : ''}`),
+        campo('Nível do Pokémon', nivel(pokemon)),
+        campo('Próximo nível do Pokémon', falta(pokemon.horas)),
+      ] : []),
+      campo('XP/h do Pokémon', curto(s.xpH)),
+      campo('XP/h do treinador', curto(s.xpTreinadorH)),
+      campo('Kills/h', num(s.abatesH)),
+      campo('Capturas/h', num(s.capturasH)),
+    ];
+  },
+
+  sessao: (s, d) => [
+    titulo('Desde o início do farm no Node'),
+    campo('XP do Pokémon', curto(d.sessao.xpPokemon)), campo('XP do treinador', curto(d.sessao.xpTreinador)),
+    campo('Saldo de ouro', num(d.sessao.ouro)), campo('Kills', num(d.abates)), campo('Capturas', num(d.capturas)),
+    campo('Shiny vistos', num(s.shiny)), campo('Pokébolas jogadas', num(d.arremessos)), campo('Poções usadas', num(d.pocoesUsadas)),
+  ],
+
+  pvp: (s, d) => {
+    const out = [titulo('PvP')];
+    if (!d.pvpInfo) out.push('  O servidor não respondeu ao pedido de histórico e formação.');
+    if (!d.pvp) return [...out, '  Sem dados de ranking.'];
+    const r = d.pvp;
+    out.push(campo('Ranking', `#${num(r.posicao)}`), campo('Liga', `${r.tierId ?? '-'} ${r.divisaoNum ?? ''}`),
+      campo('Pontos', num(r.pontos)), campo('Recorde de pontos', num(r.pico)),
+      campo('Vitórias / Derrotas', `${num(r.vitorias)} / ${num(r.derrotas)}`), campo('Partidas', num(r.partidas)));
+    if (d.pvpInfo) {
+      const f = d.pvpInfo.formacao;
+      out.push(campo('Formação em uso', f ? `${f.nome} (${num(f.v)}V / ${num(f.d)}D)` : 'não está salva como formação'));
+      out.push(titulo(`Últimas ${d.pvpInfo.historico.length} partidas`),
+        ...d.pvpInfo.historico.map((h) => campo(`${h.venci ? 'Vitória' : 'Derrota'} - ${h.oponente}`, h.delta > 0 ? `+${h.delta}` : h.delta)));
+    }
+    return out;
+  },
+
+  bolas: (s, d) => [titulo('Pokébolas'), ...lista(d.bolas, 'Nenhuma')],
+  drops: (s, d) => [titulo('Drops'), ...lista(d.drops, 'Nenhum ainda')],
+  itens: (s, d) => [titulo('Itens no inventário'), ...lista(d.inventario, 'Nenhum item')],
+};
+const NOMES = { twitch: 'Twitch', kick: 'Kick' };
+const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', cls: 'limpar', clear: 'limpar' };
+
+function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
+  // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
+  function escolher(alvo) {
+    if (!alvo) return contas;
+    const t = semAcento(alvo);
+    if (/^\d+$/.test(t) && contas[t - 1]) return [contas[t - 1]];
+    const exata = contas.filter((c) => semAcento(c.status.nome) === t);
+    return exata.length ? exata : contas.filter((c) => semAcento(c.status.nome).startsWith(t));
+  }
+  const cabecalho = ({ status: s }) => `\n=== ${s.nome || s.slot} (${s.estado}) ===${s.aviso ? `\n  ${s.aviso}` : ''}`;
+
+  const resumo = () => [
+    ...contas.map(({ status: s }, i) => `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)} | Pokébolas ${num(s.pokebolas)} | Poções ${num(s.pocoes)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}${s.aviso ? `\n     ${s.aviso}` : ''}`),
+    ...[...avisos].map(([nome, msg]) => `  ${nome}: ${msg}`),
+  ];
+
+  async function secoes(nomes, alvo) {
+    const escolhidas = escolher(alvo);
+    if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    const blocos = await Promise.all(escolhidas.map(async (c) => {
+      // o PvP só é pedido ao servidor quando o comando mostra PvP
+      const d = await c.detalhes(nomes.includes('pvp'));
+      return [cabecalho(c), ...nomes.flatMap((n) => SECOES[n](c.status, d))].join('\n');
+    }));
+    return blocos.join('\n');
+  }
+
+  // "fire stone em 1 deivao" -> item "fire stone" nas contas 1 e deivao
+  async function buscar(palavras) {
+    const i = palavras.map(semAcento).lastIndexOf('em');
+    const texto = (i < 0 ? palavras : palavras.slice(0, i)).join(' ');
+    const alvos = i < 0 ? [] : palavras.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean);
+    if (!texto || (i >= 0 && !alvos.length)) return '  Exemplos: buscar fire stone | buscar fire stone em deivao 2';
+    const faltou = alvos.find((a) => !escolher(a).length);
+    if (faltou) return `  Não achei a conta "${faltou}". Use "status" para ver as contas.`;
+    const escolhidas = alvos.length ? [...new Set(alvos.flatMap(escolher))] : contas;
+    const soma = new Map();
+    const blocos = await Promise.all(escolhidas.map(async (c) => {
+      const achados = (await c.detalhes(false)).inventario.filter((item) => semAcento(item.nome).includes(semAcento(texto)));
+      achados.forEach((a) => soma.set(a.nome, (soma.get(a.nome) || 0) + a.qtd));
+      return [cabecalho(c), ...lista(achados, 'Nada encontrado')].join('\n');
+    }));
+    if (escolhidas.length > 1 && soma.size) blocos.push([titulo('Total'), ...lista([...soma].map(([nome, qtd]) => ({ nome, qtd })))].join('\n'));
+    return blocos.join('\n');
+  }
+
+  const total = () => [
+    titulo(`Total de ${contas.length} conta(s)`),
+    ...[['Ouro', 'ouro'], ['Gemas', 'gemas'], ['Diamantes', 'diamonds']].map(([n, k]) => campo(n, num(contas.reduce((t, c) => t + (c.status[k] || 0), 0)))),
+  ].join('\n');
+
+  // a lista de parceiros é a que o próprio jogo manda para as contas
+  function parceiros(plataforma) {
+    const mapa = new Map();
+    contas.forEach((c) => (c.status.bonus?.[plataforma]?.canais || []).forEach((p) => mapa.set(p.slug, p)));
+    return [...mapa.values()].sort((a, b) => Number(b.aoVivo) - Number(a.aoVivo) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  const canais = () => Object.keys(NOMES).flatMap((p) => {
+    const achados = parceiros(p);
+    return [titulo(NOMES[p]), ...(achados.length ? achados.map((x) => campo(x.slug, x.aoVivo ? 'AO VIVO' : 'offline')) : ['  O jogo ainda não mandou a lista.'])];
+  }).join('\n');
+
+  async function pontos(alvo) {
+    const escolhidas = escolher(alvo);
+    if (!escolhidas.length) return `  Não achei a conta "${alvo}".`;
+    const out = [];
+    // uma conta por vez, para a Twitch/Kick não limitar os pedidos
+    for (const c of escolhidas) {
+      out.push(cabecalho(c));
+      for (const p of Object.keys(NOMES)) {
+        out.push(titulo(NOMES[p]));
+        const t = token(p, c);
+        if (!t) { out.push('  Sem token salvo para esta conta (cole no painel do app).'); continue; }
+        const slugs = parceiros(p).map((x) => x.slug);
+        if (!slugs.length) { out.push('  O jogo ainda não mandou a lista de canais.'); continue; }
+        const r = await lojas[p].pontos({ token: t }, slugs);
+        const saldos = Object.entries(r.saldos || {}).sort((a, b) => b[1].pontos - a[1].pontos);
+        out.push(...(saldos.length ? saldos.map(([canal, v]) => campo(canal, `${num(v.pontos)} pts`)) : [`  ${r.mensagem || 'Nenhum saldo.'}`]));
+      }
+    }
+    return out.join('\n');
+  }
+
+  // valida "<conta> <twitch|kick> <canal>"; resgate gasta pontos, então a conta tem que ser uma só
+  function alvoDaLive([alvo, plat, canal]) {
+    const plataforma = semAcento(plat);
+    if (!alvo || !Object.hasOwn(NOMES, plataforma) || !canal) return { erro: '  Use: recompensas <conta> <twitch|kick> <canal>' };
+    const achadas = escolher(alvo);
+    if (achadas.length !== 1) return { erro: achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número do "status".` : `  Não achei a conta "${alvo}".` };
+    const conta = achadas[0];
+    const t = token(plataforma, conta);
+    if (!t) return { erro: `  Sem token da ${NOMES[plataforma]} salvo para esta conta (cole no painel do app).` };
+    const slug = parceiros(plataforma).find((x) => semAcento(x.slug) === semAcento(canal) || semAcento(x.nome) === semAcento(canal))?.slug || canal.toLowerCase();
+    return { conta, plataforma, slug, cfg: { token: t }, chave: `${conta.status.slot}:${plataforma}:${slug}` };
+  }
+
+  async function miner([acao, alvo, plat]) {
+    const plataforma = semAcento(plat);
+    const achadas = alvo ? escolher(alvo) : [];
+    if (!['parar', 'ligar'].includes(semAcento(acao)) || !Object.hasOwn(NOMES, plataforma) || achadas.length !== 1) return '  Use: miner <parar|ligar> <conta> <twitch|kick>';
+    const slot = slotDe(achadas[0]);
+    const ligado = controle.ligados().some((m) => m.plataforma === plataforma && String(m.slot) === slot);
+    if (semAcento(acao) === 'parar') {
+      if (!ligado) return '  Esse miner já está parado.';
+      controle.parar(plataforma, slot);
+      return `  Miner da ${NOMES[plataforma]} parado.`;
+    }
+    if (ligado) return '  Esse miner já está ligado.';
+    const r = await controle.ligar(plataforma, slot);
+    return `  ${r?.mensagem || (r?.ok ? 'Miner ligado.' : 'Não consegui ligar.')}`;
+  }
+
+  // o topo do console: atualiza sozinho enquanto a pessoa digita
+  const painel = () => [
+    ...contas.flatMap(({ status: s }, i) => [
+      `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)}`,
+      `     Pokébolas ${num(s.pokebolas)} | Poções ${num(s.pocoes)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}`,
+      ...(s.aviso ? [`     ${s.aviso}`] : []),
+    ]),
+    `  Miners: ${miners().map((m) => `${NOMES[m.plataforma]} ${m.slot}`).join(', ') || 'nenhum'}`,
+    ...[...avisos].map(([nome, msg]) => `  ${nome}: ${msg}`),
+    `  Memória: ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)`,
+  ];
+
+  return function sessao() {
+    let pendente = null; // ação esperando y/n
+    const listadas = new Map(); // o que foi mostrado em "recompensas": o nº do "resgatar" vale para essa lista
+
+    const confirmar = (pergunta, sim, nao) => { pendente = { pergunta, sim, nao }; return { texto: '', pergunta }; };
+
+    async function recompensas(args) {
+      const a = alvoDaLive(args);
+      if (a.erro) return a.erro;
+      const r = await lojas[a.plataforma].recompensas(a.cfg, a.slug);
+      if (!r.ok) return `  ${r.mensagem}`;
+      if (!r.lista.length) return '  Esse canal não tem recompensas.';
+      listadas.set(a.chave, r);
+      return [titulo(`${a.conta.status.nome} - ${NOMES[a.plataforma]} ${a.slug}`),
+        ...r.lista.map((x, i) => `  ${String(i + 1).padStart(2)}. ${x.titulo} - ${num(x.custo)} pts${x.ativo ? '' : ' (indisponível)'}${x.pedeTexto ? ' (pede texto)' : ''}`),
+        '', `  Para resgatar: resgatar ${args[0]} ${a.plataforma} ${a.slug} <nº>`].join('\n');
+    }
+
+    function resgatar(args) {
+      const a = alvoDaLive(args);
+      if (a.erro) return { texto: a.erro.replace('recompensas <', 'resgatar <').replace('<canal>', '<canal> <nº> [texto]') };
+      const l = listadas.get(a.chave);
+      if (!l) return { texto: `  Veja a lista antes: recompensas ${args[0]} ${a.plataforma} ${a.slug}` };
+      const rec = l.lista[Number(args[3]) - 1];
+      if (!rec) return { texto: '  Número inválido. Use o número da lista de recompensas.' };
+      if (!rec.ativo) return { texto: '  Essa recompensa está indisponível agora.' };
+      const texto = args.slice(4).join(' ');
+      if (rec.pedeTexto && !texto) return { texto: '  Essa recompensa pede um texto: coloque depois do número.' };
+      return confirmar(
+        `Resgatar "${rec.titulo}" por ${num(rec.custo)} pts na conta ${a.conta.status.nome}? (y/n)`,
+        async () => {
+          const r = await lojas[a.plataforma].resgatar(a.cfg, a.slug, rec, texto, l.canalId);
+          return { texto: `  ${r.mensagem || (r.ok ? 'Resgatado!' : 'Falha ao resgatar.')}` };
+        },
+        '  Resgate cancelado.',
+      );
+    }
+
+    return async function executar(linha) {
+      if (String(linha).trim() === '@painel') return { painel: painel() };
+      const [primeiro = '', ...resto] = String(linha).trim().split(/\s+/);
+      const digitado = semAcento(primeiro);
+      const alvo = resto.join(' ');
+
+      if (pendente) {
+        const { pergunta, sim, nao } = pendente;
+        if (digitado !== 'y' && digitado !== 'n') return { texto: '  Responda y ou n.', pergunta };
+        pendente = null;
+        return digitado === 'y' ? sim() : { texto: nao };
+      }
+
+      const cmd = APELIDOS[digitado] || digitado;
+      if (!cmd) return { texto: '' };
+      if (cmd === 'help') return { texto: ['', ...AJUDA.map(([c, d]) => (c.length > 25 ? `  ${c}\n  ${' '.repeat(25)} ${d}` : `  ${c.padEnd(25)} ${d}`)), '', '  [conta] é o nick ou o número do "status". Sem ela, mostra todas.'].join('\n') };
+      if (cmd === 'status') return { texto: resumo().join('\n') || '  Nenhuma conta.' };
+      if (cmd === 'detalhes') return { texto: await secoes(Object.keys(SECOES), alvo) };
+      if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
+      if (cmd === 'buscar') return { texto: await buscar(resto) };
+      if (cmd === 'total') return { texto: total() };
+      if (cmd === 'canais') return { texto: canais() };
+      if (cmd === 'pontos') return { texto: await pontos(alvo) };
+      if (cmd === 'recompensas') return { texto: await recompensas(resto) };
+      if (cmd === 'resgatar') return resgatar(resto);
+      if (cmd === 'miner') return { texto: await miner(resto) };
+      if (cmd === 'miners') {
+        const ligados = miners().map((m) => `  ${m.plataforma === 'kick' ? 'Kick' : 'Twitch'}, conta ${m.slot}: ligado`);
+        return { texto: [...(ligados.length ? ligados : ['  Nenhum miner ligado.']), ...[...avisos].map(([n, m]) => `  ${n}: ${m}`)].join('\n') };
+      }
+      if (cmd === 'memoria') return { texto: `  ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)` };
+      if (cmd === 'limpar') return { texto: '', limpar: true };
+      if (cmd === 'fechar') return { texto: '', fim: true };
+      if (cmd === 'jogar') return confirmar('Voltar para o jogo? (y/n)', () => { jogar(); return { texto: '  Abrindo o jogo...', fim: true }; }, '  Cancelado, o farm continua no modo Node.');
+      if (cmd === 'sair') return confirmar('Parar de farmar e sair? (y/n)', () => { sair(); return { texto: '  Farm parado. Até mais!', fim: true }; }, '  Cancelado, o farm continua.');
+      return { texto: `  Comando desconhecido: ${primeiro}. Digite help.` };
+    };
+  };
+}
+
+module.exports = { criarComandos };

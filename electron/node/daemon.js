@@ -1,6 +1,8 @@
 // Modo "App fechado": roda só como Node (sem janela nem Chromium). Mantém as contas conectadas (farm.js) e os miners.
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const net = require('net');
 const { spawn } = require('child_process');
 
 const dados = JSON.parse(process.env.PM_NODE || 'null');
@@ -9,14 +11,15 @@ delete process.env.PM_EXE;
 delete process.env.ELECTRON_RUN_AS_NODE;
 if (!dados) { console.error('Abra o modo App fechado pelo Pokemultidle.'); process.exit(1); }
 
-const { caminhos, pai, lote = [], miners = [] } = dados;
+const { caminhos, pai, lote = [], miners = [], tokens = {} } = dados;
 if (caminhos.resources) process.resourcesPath = caminhos.resources; // onde miner.js procura a pasta mods/
 const arq = (nome) => path.join(caminhos.userData, nome);
-const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log'), status: arq('app-fechado.txt'), dica: arq('app-fechado.dica') };
+const F = { estado: arq('app-fechado.json'), parar: arq('app-fechado.parar'), log: arq('app-fechado.log'), dica: arq('app-fechado.dica') };
 const log = (texto) => { try { fs.appendFileSync(F.log, `${new Date().toISOString()} ${texto}\n`); } catch { /* sem acesso */ } };
 try { fs.writeFileSync(F.log, ''); } catch { /* sem acesso */ }
 
 const { criarConta, textoBandeja } = require('../farm');
+const { criarComandos } = require('./comandos');
 const twitch = require('../presence/twitch');
 const kick = require('../presence/kick');
 
@@ -39,7 +42,6 @@ let gerentes = {};
 const contas = lote.map((c) => criarConta({ ...c, comSniper: false, avisar: () => {} }));
 let conectado = false;
 let saindo = false;
-let tiques = 0;
 
 const rodando = () => Object.entries(gerentes).flatMap(([plataforma, g]) => Object.keys(g.status()).map((slot) => ({ plataforma, slot })));
 // para o app religar depois (inclui os que ainda estão iniciando); o token fica de fora do arquivo
@@ -80,17 +82,64 @@ function ligar() {
   }
 }
 
-const num = (v) => (v == null ? '-' : Number(v).toLocaleString('pt-BR'));
-function desenhar() {
-  const linhas = ['Pokemultidle', 'Fechar esta janela não para o farm. Para voltar ou parar, use o ícone na bandeja do windows', ''];
-  for (const { status: s } of contas) {
-    linhas.push(`${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${num(s.xpH)} | Pokebolas ${num(s.pokebolas)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}`);
-    if (s.aviso) linhas.push(`  ${s.aviso}`);
-  }
-  linhas.push('', `Miners: ${rodando().map((m) => `${m.plataforma} ${m.slot}`).join(', ') || 'nenhum'}`);
-  for (const [nome, msg] of avisos) linhas.push(`  ${nome}: ${msg}`);
-  linhas.push(`Memória deste processo: ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)`);
-  try { fs.writeFileSync(F.status, linhas.join('\n')); } catch (e) { log(e.message); }
+// Console de comandos: um "named pipe" local; cada linha recebida é um comando e a resposta volta em uma linha JSON.
+const PIPE = `pokemultidle-${process.pid}`;
+
+function jogar() {
+  // em desenvolvimento o executável é o do Electron, que precisa da pasta do projeto
+  const args = path.basename(caminhos.exe).toLowerCase() === 'electron.exe' ? [caminhos.app] : [];
+  const filho = spawn(caminhos.exe, args, { detached: true, stdio: 'ignore' });
+  filho.on('error', (e) => log(`jogar: ${e.message}`));
+  filho.unref();
+}
+
+function criarConsole() {
+  const lojas = {
+    twitch: {
+      pontos: (cfg, canais) => twitch.buscarPontos(cfg, canais),
+      recompensas: (cfg, canal) => twitch.buscarRecompensas(cfg, canal),
+      resgatar: (cfg, canal, rec, texto, canalId) => twitch.resgatarRecompensa(cfg, canal, rec.id, texto, canalId, rec.custo, { titulo: rec.tituloOriginal, prompt: rec.promptOriginal }),
+    },
+    kick: {
+      pontos: (cfg, canais) => kick.buscarPontos(cfg, canais),
+      recompensas: (cfg, canal) => kick.buscarRecompensas(cfg, canal),
+      resgatar: (cfg, canal, rec, texto) => kick.resgatarRecompensa(cfg, canal, rec.id, texto),
+    },
+  };
+  // as contas do Multi se chamam m1, m2…; o token e o miner usam só o número
+  const slotDe = (c) => String(c.status.slot).replace(/^m/, '');
+  const controle = {
+    ligados: rodando,
+    async ligar(plataforma, slot) {
+      const m = miners.find((x) => x.plataforma === plataforma && String(x.slot) === slot);
+      if (!m) return { ok: false, mensagem: 'Esse miner não estava ligado quando o app fechou. Ligue pelo app.' };
+      if (!conectado) return { ok: false, mensagem: 'O farm ainda está conectando.' };
+      return gerentes[plataforma].iniciar(m.slot, m.cfg);
+    },
+    parar: (plataforma, slot) => gerentes[plataforma]?.parar(slot),
+  };
+  const sessao = criarComandos({
+    contas, miners: rodando, avisos, jogar, sair: () => setTimeout(sair, 500),
+    lojas, controle, slotDe, token: (plataforma, c) => tokens[plataforma]?.[slotDe(c)],
+  });
+  const servidor = net.createServer((cliente) => {
+    const executar = sessao();
+    let resto = '';
+    let fila = Promise.resolve();
+    cliente.setEncoding('utf8');
+    cliente.on('error', () => {});
+    cliente.on('data', (pedaco) => {
+      const linhas = (resto + pedaco).split('\n');
+      resto = linhas.pop();
+      for (const linha of linhas) {
+        fila = fila.then(() => executar(linha.replace('\uFEFF', '')))
+          .catch((e) => { log(e.stack || e.message); return { texto: '  Não consegui executar o comando.' }; })
+          .then((r) => { if (!cliente.destroyed) cliente.write(`${JSON.stringify(r)}\n`); });
+      }
+    });
+  });
+  servidor.on('error', (e) => log(`console: ${e.message}`));
+  servidor.listen(process.platform === 'win32' ? `\\\\.\\pipe\\${PIPE}` : path.join(os.tmpdir(), `CoreFxPipe_${PIPE}`));
 }
 
 // o Node não tem bandeja: um PowerShell escondido mostra o ícone e o menu
@@ -100,7 +149,7 @@ function criarBandeja() {
     ...process.env,
     PM_PID: String(process.pid),
     PM_PARAR: F.parar,
-    PM_STATUS: F.status,
+    PM_PIPE: PIPE,
     PM_DICA: F.dica,
     PM_ICONE: path.join(__dirname, '..', 'icone.png'),
     PM_APP: caminhos.exe,
@@ -118,7 +167,7 @@ for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sina
 
 gravar(true, []);
 try { fs.writeFileSync(F.dica, '⚡Pokemultidle'); } catch { /* sem acesso */ }
-try { fs.writeFileSync(F.status, 'Esperando o app fechar...'); } catch { /* sem acesso */ }
+criarConsole();
 criarBandeja();
 setInterval(() => {
   if (fs.existsSync(F.parar)) return sair();
@@ -128,5 +177,4 @@ setInterval(() => {
   }
   gravar(true);
   try { fs.writeFileSync(F.dica, textoBandeja(contas.map((c) => c.status), { mb: Math.round(process.memoryUsage().rss / 1048576) })); } catch { /* sem acesso */ }
-  if (tiques++ % 5 === 0) desenhar();
 }, 1000);
