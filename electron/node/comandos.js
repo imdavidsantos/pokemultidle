@@ -19,13 +19,13 @@ const AJUDA = [
   ['bolas [conta]', 'pokébolas no inventário'],
   ['drops [conta]', 'itens que caíram'],
   ['itens [conta]', 'inventário completo'],
-  ['buscar <item>', 'procura um item em todas as contas'],
-  ['buscar <item> em <contas>', 'só nas contas escolhidas. Ex: buscar stone em 1 3'],
+  ['buscar <item> [contas]', 'procura um item. Ex: buscar stone 1 3 (sem conta, procura em todas)'],
   ['total', 'ouro, gemas e diamantes somados'],
   ['canais', 'canais parceiros e quem está ao vivo'],
   ['pontos [conta]', 'seus pontos em cada canal'],
   ['recompensas <conta> <twitch|kick> <canal>', 'lista o que dá para resgatar'],
   ['resgatar <conta> <twitch|kick> <canal> <nº> [texto]', 'resgata (pede confirmação)'],
+  ['reconnect <conta>', 'força a conta a reconectar (ou: reconectar)'],
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
   ['memoria', 'consumo deste processo'],
@@ -98,7 +98,7 @@ const SECOES = {
   itens: (s, d) => [titulo('Itens no inventário'), ...lista(d.inventario, 'Nenhum item')],
 };
 const NOMES = { twitch: 'Twitch', kick: 'Kick' };
-const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
+const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 
 function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
@@ -127,14 +127,22 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return blocos.join('\n');
   }
 
-  // "fire stone em 1 deivao" -> item "fire stone" nas contas 1 e deivao
-  async function buscar(palavras) {
-    const i = palavras.map(semAcento).lastIndexOf('em');
-    const texto = (i < 0 ? palavras : palavras.slice(0, i)).join(' ');
-    const alvos = i < 0 ? [] : palavras.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean);
-    if (!texto || (i >= 0 && !alvos.length)) return '  Exemplos: buscar fire stone | buscar fire stone em deivao 2';
-    const faltou = alvos.find((a) => !escolher(a).length);
-    if (faltou) return `  Não achei a conta "${faltou}". Use "status" para ver as contas.`;
+  // na busca, só vale como conta o número, o nick ou um começo de nick com 3+ letras,
+  // para palavras curtas do item (como "de") não virarem conta
+  const ehConta = (palavra) => {
+    const t = semAcento(palavra);
+    if (/^\d+$/.test(t) && contas[t - 1]) return true;
+    return contas.some((c) => { const nome = semAcento(c.status.nome); return nome === t || (t.length >= 3 && nome.startsWith(t)); });
+  };
+
+  // "fire stone 1 deivao" -> item "fire stone" nas contas 1 e deivao (as contas vêm no fim)
+  async function buscar(args) {
+    const palavras = args.join(' ').split(/[\s,]+/).filter(Boolean);
+    let i = palavras.length;
+    while (i > 1 && ehConta(palavras[i - 1])) i--;
+    const texto = palavras.slice(0, i).join(' ');
+    const alvos = palavras.slice(i);
+    if (!texto) return '  Exemplos: buscar fire stone | buscar fire stone deivao 2';
     const escolhidas = alvos.length ? [...new Set(alvos.flatMap(escolher))] : contas;
     const soma = new Map();
     const blocos = await Promise.all(escolhidas.map(async (c) => {
@@ -225,6 +233,15 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     `  Memória: ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)`,
   ];
 
+  function reconectar(alvo) {
+    const achadas = alvo ? escolher(alvo) : [];
+    if (!alvo) return '  Use: reconnect <conta>';
+    if (achadas.length !== 1) return achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número do "status".` : `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    const [conta] = achadas;
+    const nome = conta.status.nome || conta.status.slot;
+    return conta.reconectar() ? `  Reconectando ${nome}... use "limpar" para acompanhar.` : `  ${nome} ainda está conectando, aguarde.`;
+  }
+
   return function sessao() {
     let pendente = null; // ação esperando y/n
     const listadas = new Map(); // o que foi mostrado em "recompensas": o nº do "resgatar" vale para essa lista
@@ -288,6 +305,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (cmd === 'pontos') return { texto: await pontos(alvo) };
       if (cmd === 'recompensas') return { texto: await recompensas(resto) };
       if (cmd === 'resgatar') return resgatar(resto);
+      if (cmd === 'reconnect') return { texto: reconectar(alvo) };
       if (cmd === 'miner') return { texto: await miner(resto) };
       if (cmd === 'miners') {
         const ligados = miners().map((m) => `  ${m.plataforma === 'kick' ? 'Kick' : 'Twitch'}, conta ${m.slot}: ligado`);

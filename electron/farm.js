@@ -322,7 +322,21 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
     });
   }
 
-  return { conectar, status, detalhes, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
+  // "reconnect" do modo Node: derruba a conexão atual e abre outra. O ws vira null antes do
+  // close, para o evento da conexão velha não agendar uma segunda reconexão.
+  function reconectar() {
+    if (!vivo || status.estado === 'conectando' && !ws) return false; // ainda nem conectou, ou já está reconectando
+    limpar();
+    const velho = ws;
+    ws = null;
+    try { velho?.close(1000); } catch { }
+    est.pronto = false;
+    publicar({ estado: 'conectando', aviso: '' });
+    timers = [setTimeout(conectar, 1000)]; // tempo para o servidor soltar a sessão antiga
+    return true;
+  }
+
+  return { conectar, reconectar, status, detalhes, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
 }
 
 // Dica do ícone na bandeja: "Pokemultidle", uma linha por conta e o consumo embaixo.
