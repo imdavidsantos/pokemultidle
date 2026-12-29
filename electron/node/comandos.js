@@ -29,7 +29,7 @@ const AJUDA = [
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
   ['memoria', 'consumo deste processo'],
-  ['limpar', 'limpa a tela'],
+  ['limpar', 'limpa tudo e volta ao painel atualizado (ou: painel)'],
   ['fechar', 'fecha só esta janela (o farm continua)'],
   ['jogar', 'volta para o jogo (pede confirmação)'],
   ['sair', 'para de farmar e encerra tudo (pede confirmação)'],
@@ -98,7 +98,7 @@ const SECOES = {
   itens: (s, d) => [titulo('Itens no inventário'), ...lista(d.inventario, 'Nenhum item')],
 };
 const NOMES = { twitch: 'Twitch', kick: 'Kick' };
-const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', cls: 'limpar', clear: 'limpar' };
+const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 
 function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
@@ -213,7 +213,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return `  ${r?.mensagem || (r?.ok ? 'Miner ligado.' : 'Não consegui ligar.')}`;
   }
 
-  // o topo do console: atualiza sozinho enquanto a pessoa digita
+  // o topo do console: mostrado ao abrir e no "limpar"
   const painel = () => [
     ...contas.flatMap(({ status: s }, i) => [
       `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)}`,
