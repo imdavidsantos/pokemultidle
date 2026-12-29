@@ -1,7 +1,7 @@
 ﻿# Console do modo Node: no topo, as contas farmando; embaixo, os comandos.
 # Fechar esta janela não para o farm.
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-try { [Console]::OutputEncoding = $utf8; $Host.UI.RawUI.WindowTitle = 'Pokemultidle - modo Node' } catch {}
+try { [Console]::OutputEncoding = $utf8; $Host.UI.RawUI.WindowTitle = 'Pokemultidle' } catch {}
 
 $cano = New-Object System.IO.Pipes.NamedPipeClientStream('.', $env:PM_PIPE, [System.IO.Pipes.PipeDirection]::InOut)
 try { $cano.Connect(5000) }
@@ -29,10 +29,13 @@ function Mostrar-Pergunta {
 
 function Mostrar-Painel {
   # pede os dados antes de limpar, para a tela não piscar vazia
-  $r = Pedir '@painel'
+  # a largura vai junto: cada conta fica numa linha só quando couber
+  $largura = 0
+  try { $largura = [Console]::WindowWidth } catch {}
+  $r = Pedir "@painel $largura"
   if ($null -eq $r) { return $false }
   try { Clear-Host } catch {}
-  Write-Host 'Pokemultidle - modo Node (help mostra os comandos, limpar atualiza o painel)' -ForegroundColor Magenta
+  Write-Host 'Pokemultidle - help mostra os comandos' -ForegroundColor Magenta
   foreach ($l in $r.painel) { Write-Host $l }
   return $true
 }

@@ -22,9 +22,9 @@ const AJUDA = [
   ['buscar <item> [contas]', 'procura um item. Ex: buscar stone 1 3 (sem conta, procura em todas)'],
   ['total', 'ouro, gemas e diamantes somados'],
   ['canais', 'canais parceiros e quem está ao vivo'],
-  ['pontos [conta]', 'seus pontos em cada canal'],
+  ['pontos [conta] [twitch|kick]', 'seus pontos em cada canal (sem a plataforma, mostra as duas)'],
   ['recompensas <conta> <twitch|kick> <canal>', 'lista o que dá para resgatar'],
-  ['resgatar <conta> <twitch|kick> <canal> <nº> [texto]', 'resgata (pede confirmação)'],
+  ['resgatar <conta> <twitch|kick> <canal> <nº> [texto] [quantidade]', 'resgata (pede confirmação; sem quantidade, resgata 1)'],
   ['reconnect <conta>', 'força a conta a reconectar (ou: reconectar)'],
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
@@ -98,6 +98,8 @@ const SECOES = {
   itens: (s, d) => [titulo('Itens no inventário'), ...lista(d.inventario, 'Nenhum item')],
 };
 const NOMES = { twitch: 'Twitch', kick: 'Kick' };
+const MAX_RESGATES = 100; // trava contra um número digitado errado gastar todos os pontos
+const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
 const APELIDOS = { ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 
 function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token }) {
@@ -111,8 +113,32 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
   }
   const cabecalho = ({ status: s }) => `\n=== ${s.nome || s.slot} (${s.estado}) ===${s.aviso ? `\n  ${s.aviso}` : ''}`;
 
-  const resumo = () => [
-    ...contas.map(({ status: s }, i) => `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)} | Pokébolas ${num(s.pokebolas)} | Poções ${num(s.pocoes)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}${s.aviso ? `\n     ${s.aviso}` : ''}`),
+  // uma linha por conta; só quebra (entre os campos) quando não cabe na largura da janela
+  function ajustar(partes, largura) {
+    const linhas = [];
+    let atual = `  ${partes[0]}`;
+    for (const parte of partes.slice(1)) {
+      if (largura > 0 && atual.length + parte.length + 3 >= largura) { linhas.push(atual); atual = `    ${parte}`; }
+      else atual += ` | ${parte}`;
+    }
+    return [...linhas, atual];
+  }
+
+  const linhasFarm = (largura) => contas.flatMap(({ status: s }) => [
+    ...ajustar([
+      `${s.nome || s.slot}: ${s.estado}`,
+      s.hunt || 'sem hunt',
+      `XP/h ${curto(s.xpH)}`,
+      `Kills/h ${num(s.abatesH)}`,
+      `Catch/h ${num(s.capturasH)}`,
+      `Shiny vistos ${num(s.shiny)}`,
+      s.desde ? tempo(Date.now() - s.desde) : '-',
+    ], largura),
+    ...(s.aviso ? [`    ${s.aviso}`] : []),
+  ]);
+
+  const resumo = (largura) => [
+    ...linhasFarm(largura),
     ...[...avisos].map(([nome, msg]) => `  ${nome}: ${msg}`),
   ];
 
@@ -171,14 +197,19 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return [titulo(NOMES[p]), ...(achados.length ? achados.map((x) => campo(x.slug, x.aoVivo ? 'AO VIVO' : 'offline')) : ['  O jogo ainda não mandou a lista.'])];
   }).join('\n');
 
-  async function pontos(alvo) {
+  async function pontos(args) {
+    // a plataforma é opcional e vem no fim: "pontos kick", "pontos 1 twitch"
+    const ultima = semAcento(args.at(-1));
+    const filtrada = Object.hasOwn(NOMES, ultima);
+    const plataformas = filtrada ? [ultima] : Object.keys(NOMES);
+    const alvo = (filtrada ? args.slice(0, -1) : args).join(' ');
     const escolhidas = escolher(alvo);
     if (!escolhidas.length) return `  Não achei a conta "${alvo}".`;
     const out = [];
     // uma conta por vez, para a Twitch/Kick não limitar os pedidos
     for (const c of escolhidas) {
       out.push(cabecalho(c));
-      for (const p of Object.keys(NOMES)) {
+      for (const p of plataformas) {
         out.push(titulo(NOMES[p]));
         const t = token(p, c);
         if (!t) { out.push('  Sem token salvo para esta conta (cole no painel do app).'); continue; }
@@ -197,7 +228,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     const plataforma = semAcento(plat);
     if (!alvo || !Object.hasOwn(NOMES, plataforma) || !canal) return { erro: '  Use: recompensas <conta> <twitch|kick> <canal>' };
     const achadas = escolher(alvo);
-    if (achadas.length !== 1) return { erro: achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número do "status".` : `  Não achei a conta "${alvo}".` };
+    if (achadas.length !== 1) return { erro: achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número da conta.` : `  Não achei a conta "${alvo}".` };
     const conta = achadas[0];
     const t = token(plataforma, conta);
     if (!t) return { erro: `  Sem token da ${NOMES[plataforma]} salvo para esta conta (cole no painel do app).` };
@@ -222,12 +253,9 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
   }
 
   // o topo do console: mostrado ao abrir, no "limpar" e a cada atualização automática
-  const painel = () => [
-    ...contas.flatMap(({ status: s }, i) => [
-      `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)}`,
-      `     Pokébolas ${num(s.pokebolas)} | Poções ${num(s.pocoes)} | Kills ${num(s.abates)} | Capturas ${num(s.capturas)}`,
-      ...(s.aviso ? [`     ${s.aviso}`] : []),
-    ]),
+  const painel = (largura) => [
+    ...linhasFarm(largura),
+    '',
     `  Miners: ${miners().map((m) => `${NOMES[m.plataforma]} ${m.slot}`).join(', ') || 'nenhum'}`,
     ...[...avisos].map(([nome, msg]) => `  ${nome}: ${msg}`),
     `  Memória: ${Math.round(process.memoryUsage().rss / 1048576)} MB (sem contar o Python dos miners)`,
@@ -236,7 +264,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
   function reconectar(alvo) {
     const achadas = alvo ? escolher(alvo) : [];
     if (!alvo) return '  Use: reconnect <conta>';
-    if (achadas.length !== 1) return achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número do "status".` : `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    if (achadas.length !== 1) return achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número da conta.` : `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
     const [conta] = achadas;
     const nome = conta.status.nome || conta.status.slot;
     return conta.reconectar() ? `  Reconectando ${nome}... use "limpar" para acompanhar.` : `  ${nome} ainda está conectando, aguarde.`;
@@ -244,6 +272,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
 
   return function sessao() {
     let pendente = null; // ação esperando y/n
+    let largura = 0; // largura da janela, informada pelo console junto com o pedido do painel
     const listadas = new Map(); // o que foi mostrado em "recompensas": o nº do "resgatar" vale para essa lista
 
     const confirmar = (pergunta, sim, nao) => { pendente = { pergunta, sim, nao }; return { texto: '', pergunta }; };
@@ -257,31 +286,53 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       listadas.set(a.chave, r);
       return [titulo(`${a.conta.status.nome} - ${NOMES[a.plataforma]} ${a.slug}`),
         ...r.lista.map((x, i) => `  ${String(i + 1).padStart(2)}. ${x.titulo} - ${num(x.custo)} pts${x.ativo ? '' : ' (indisponível)'}${x.pedeTexto ? ' (pede texto)' : ''}`),
-        '', `  Para resgatar: resgatar ${args[0]} ${a.plataforma} ${a.slug} <nº>`].join('\n');
+        '', `  Para resgatar: resgatar ${args[0]} ${a.plataforma} ${a.slug} <nº> [texto] [quantidade]`].join('\n');
     }
 
     function resgatar(args) {
       const a = alvoDaLive(args);
-      if (a.erro) return { texto: a.erro.replace('recompensas <', 'resgatar <').replace('<canal>', '<canal> <nº> [texto]') };
+      if (a.erro) return { texto: a.erro.replace('recompensas <', 'resgatar <').replace('<canal>', '<canal> <nº> [texto] [quantidade]') };
       const l = listadas.get(a.chave);
       if (!l) return { texto: `  Veja a lista antes: recompensas ${args[0]} ${a.plataforma} ${a.slug}` };
       const rec = l.lista[Number(args[3]) - 1];
       if (!rec) return { texto: '  Número inválido. Use o número da lista de recompensas.' };
       if (!rec.ativo) return { texto: '  Essa recompensa está indisponível agora.' };
-      const texto = args.slice(4).join(' ');
+      // um número no fim é a quantidade; o que sobrar antes dele é o texto
+      const resto = args.slice(4);
+      const qtd = /^\d+$/.test(resto.at(-1) ?? '') ? Number(resto.pop()) : 1;
+      if (qtd < 1 || qtd > MAX_RESGATES) return { texto: `  A quantidade vai de 1 a ${MAX_RESGATES}.` };
+      const texto = resto.join(' ');
       if (rec.pedeTexto && !texto) return { texto: '  Essa recompensa pede um texto: coloque depois do número.' };
+      const quanto = qtd > 1
+        ? `${qtd}x \"${rec.titulo}\" (${num(rec.custo)} pts cada, ${num(rec.custo * qtd)} no total)`
+        : `\"${rec.titulo}\" por ${num(rec.custo)} pts`;
       return confirmar(
-        `Resgatar "${rec.titulo}" por ${num(rec.custo)} pts na conta ${a.conta.status.nome}? (y/n)`,
+        `Resgatar ${quanto} na conta ${a.conta.status.nome}? (y/n)`,
         async () => {
-          const r = await lojas[a.plataforma].resgatar(a.cfg, a.slug, rec, texto, l.canalId);
-          return { texto: `  ${r.mensagem || (r.ok ? 'Resgatado!' : 'Falha ao resgatar.')}` };
+          let feitos = 0;
+          let r;
+          // um por vez; para na primeira recusa (sem pontos, cooldown, limite da live...)
+          while (feitos < qtd) {
+            if (feitos) await new Promise((ok) => setTimeout(ok, PAUSA_RESGATE));
+            try { r = await lojas[a.plataforma].resgatar(a.cfg, a.slug, rec, texto, l.canalId); }
+            catch (e) { r = { ok: false, mensagem: e.message }; }
+            if (!r.ok) break;
+            feitos++;
+          }
+          if (qtd === 1) return { texto: `  ${r.mensagem || (r.ok ? 'Resgatado!' : 'Falha ao resgatar.')}` };
+          const resumoResgate = `  ${feitos} de ${qtd} resgatados (${num(rec.custo * feitos)} pts).`;
+          return { texto: r.ok ? `${resumoResgate} Chegarão no jogo em 1 minuto!` : `${resumoResgate}\n  Parou: ${r.mensagem || 'falha ao resgatar.'}` };
         },
         '  Resgate cancelado.',
       );
     }
 
     return async function executar(linha) {
-      if (String(linha).trim() === '@painel') return { painel: painel() };
+      const pedidoPainel = /^@painel(?: (\d+))?$/.exec(String(linha).trim());
+      if (pedidoPainel) {
+        largura = Number(pedidoPainel[1]) || 0;
+        return { painel: painel(largura) };
+      }
       const [primeiro = '', ...resto] = String(linha).trim().split(/\s+/);
       const digitado = semAcento(primeiro);
       const alvo = resto.join(' ');
@@ -295,14 +346,14 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
 
       const cmd = APELIDOS[digitado] || digitado;
       if (!cmd) return { texto: '' };
-      if (cmd === 'help') return { texto: ['', ...AJUDA.map(([c, d]) => (c.length > 25 ? `  ${c}\n  ${' '.repeat(25)} ${d}` : `  ${c.padEnd(25)} ${d}`)), '', '  [conta] é o nick ou o número do "status". Sem ela, mostra todas.'].join('\n') };
-      if (cmd === 'status') return { texto: resumo().join('\n') || '  Nenhuma conta.' };
+      if (cmd === 'help') return { texto: ['', ...AJUDA.map(([c, d]) => (c.length > 25 ? `  ${c}\n  ${' '.repeat(25)} ${d}` : `  ${c.padEnd(25)} ${d}`)), '', '  [conta] é o nick ou o número da conta (1 a 4, na ordem do "status"). Sem ela, mostra todas.'].join('\n') };
+      if (cmd === 'status') return { texto: resumo(largura).join('\n') || '  Nenhuma conta.' };
       if (cmd === 'detalhes') return { texto: await secoes(Object.keys(SECOES), alvo) };
       if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
       if (cmd === 'buscar') return { texto: await buscar(resto) };
       if (cmd === 'total') return { texto: total() };
       if (cmd === 'canais') return { texto: canais() };
-      if (cmd === 'pontos') return { texto: await pontos(alvo) };
+      if (cmd === 'pontos') return { texto: await pontos(resto) };
       if (cmd === 'recompensas') return { texto: await recompensas(resto) };
       if (cmd === 'resgatar') return resgatar(resto);
       if (cmd === 'reconnect') return { texto: reconectar(alvo) };

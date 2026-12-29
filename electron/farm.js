@@ -200,6 +200,7 @@ function criarConta({ slot, sessao, dispositivo, restock, agente, avisar, sniper
   const xp = { desde: null, pokemon: 0, treinador: 0 };
   function medirXp(ev) {
     xp.desde ??= Date.now();
+    status.desde = xp.desde; // início do farm, para o tempo no console
     if (ev && (ev.k || ev.t) === 'morte') {
       xp.pokemon += Math.max(0, Number(ev.xpPokemon ?? ev.xp) || 0);
       xp.treinador += Math.max(0, Number(ev.xpTreinador) || 0);
