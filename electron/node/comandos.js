@@ -304,8 +304,8 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       const texto = resto.join(' ');
       if (rec.pedeTexto && !texto) return { texto: '  Essa recompensa pede um texto: coloque depois do número.' };
       const quanto = qtd > 1
-        ? `${qtd}x \"${rec.titulo}\" (${num(rec.custo)} pts cada, ${num(rec.custo * qtd)} no total)`
-        : `\"${rec.titulo}\" por ${num(rec.custo)} pts`;
+        ? `${qtd}x "${rec.titulo}" (${num(rec.custo)} pts cada, ${num(rec.custo * qtd)} no total)`
+        : `"${rec.titulo}" por ${num(rec.custo)} pts`;
       return confirmar(
         `Resgatar ${quanto} na conta ${a.conta.status.nome}? (y/n)`,
         async () => {
