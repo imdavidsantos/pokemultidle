@@ -1,0 +1,110 @@
+{
+ "rocky_helmet": {
+  "nome": "Rocky Helmet",
+  "icone": "⛰️",
+  "curto": "Devolve 20% do dano que recebe",
+  "texto": "Devolve a quem bate nele 20% do dano de cada golpe (a Investida também), a luta toda."
+ },
+ "rain_dance": {
+  "nome": "Rain Dance",
+  "icone": "🌧️",
+  "curto": "+20% de dano e recarga 10% mais rápida (BST até 500)",
+  "texto": "+20% de dano e recarga 10% mais rápida para ele e os aliados de BST até 500, a luta toda. Duas Rain Dance não somam."
+ },
+ "swarm": {
+  "nome": "Swarm",
+  "icone": "🐝",
+  "curto": "+35% de dano, +5% por Inseto (até 50%)",
+  "texto": "+35% de dano, e mais 5% por outro pokémon do tipo Inseto no time (contados no começo), até +50%, a luta toda."
+ },
+ "intimidate": {
+  "nome": "Intimidate",
+  "icone": "🐉",
+  "curto": "O time toma 10% menos dano",
+  "texto": "O time inteiro toma 10% menos dano dos ataques inimigos (golpe, Z-Move e Investida), a luta toda, mesmo depois de ele cair. Só vale se ele for o único pokémon do tipo Dragão do time (megas contam)."
+ },
+ "iron_defense": {
+  "nome": "Iron Defense",
+  "icone": "🔩",
+  "curto": "+35% de DEF e SP.DEF",
+  "texto": "+35% de DEF e SP.DEF, a luta toda."
+ },
+ "burn": {
+  "nome": "Burn",
+  "icone": "🔥",
+  "curto": "4% do HP por segundo, 5 s",
+  "texto": "O alvo perde 4% do HP máximo por segundo durante 5 s (20% no total)."
+ },
+ "poison": {
+  "nome": "Poison",
+  "icone": "☠️",
+  "curto": "1,5% do HP por segundo, 12 s",
+  "texto": "O alvo perde 1,5% do HP máximo por segundo durante 12 s (18% no total)."
+ },
+ "freeze": {
+  "nome": "Freeze",
+  "icone": "❄️",
+  "curto": "Parado 2,5 s e +20% de dano de golpe",
+  "texto": "Por 2,5 s o alvo não ataca nem anda, as recargas dele param e ele toma 20% a mais de dano de golpe (o Z-Move não ganha esse bônus)."
+ },
+ "paralyze": {
+  "nome": "Paralyze",
+  "icone": "🌩️",
+  "curto": "Recargas +3 s, 30% mais lentas, 25% de falha",
+  "texto": "Na hora, as recargas do alvo atrasam 3 s. Depois, por 12 s, elas ficam 30% mais lentas e cada ataque dele tem 25% de chance de falhar."
+ },
+ "leech_seed": {
+  "nome": "Leech Seed",
+  "icone": "🌱",
+  "curto": "Drena 1,5% por segundo e cura quem plantou",
+  "texto": "Drena 1,5% do HP máximo do alvo por segundo durante 10 s e cura quem plantou no mesmo tanto, até 15% do HP máximo dele."
+ },
+ "dig": {
+  "nome": "Dig",
+  "icone": "🕳️",
+  "curto": "Desvia do próximo golpe",
+  "texto": "Desvia do próximo golpe de 600 de poder que ele receber, sem dano. O Z-Move não é desviado."
+ },
+ "confusion": {
+  "nome": "Confusion",
+  "icone": "💫",
+  "curto": "O próximo golpe dele acerta o aliado mais perto",
+  "texto": "O próximo golpe do alvo de até 600 de poder acerta o aliado mais perto dele (sozinho, ele mesmo), e o dano conta para quem confundiu. O Z-Move e a Investida não gastam a confusão."
+ },
+ "fear": {
+  "nome": "Fear",
+  "icone": "👻",
+  "curto": "Recua 4 s sem atacar",
+  "texto": "Por 4 s o alvo recua, uma casa por vez, sem atacar, e as recargas dele param."
+ },
+ "rock_smash": {
+  "nome": "Rock Smash",
+  "icone": "👊",
+  "curto": "−20% de DEF e SP.DEF por 15 s",
+  "texto": "O alvo perde 20% da DEF e da SP.DEF por 15 s, e o time inteiro aproveita."
+ },
+ "whirlwind": {
+  "nome": "Whirlwind",
+  "icone": "🌪️",
+  "curto": "Empurra para o fundo e causa 15% do HP",
+  "texto": "Empurra o alvo para o fundo do lado dele, na mesma coluna (para antes de quem estiver no caminho), e causa 15% do HP máximo dele."
+ },
+ "assurance": {
+  "nome": "Assurance",
+  "icone": "🌑",
+  "curto": "25% do HP máximo + 25% do que falta",
+  "texto": "Causa 25% do HP máximo do alvo mais 25% do HP que falta a ele."
+ },
+ "charm": {
+  "nome": "Charm",
+  "icone": "💗",
+  "curto": "Puxa o mais longe para a frente e causa 10% do HP",
+  "texto": "Puxa o inimigo mais longe para a casa livre mais à frente do lado dele e causa 10% do HP máximo dele."
+ },
+ "recover": {
+  "nome": "Recover",
+  "icone": "💚",
+  "curto": "Cura 20% do mais ferido do time",
+  "texto": "Cura 20% do HP máximo do mais ferido do time (ele incluso). Só conta quem tem BST até 500, para disparar e para receber. Depois, volta só após um ciclo completo."
+ }
+}

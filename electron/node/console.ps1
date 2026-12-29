@@ -51,7 +51,7 @@ function Ler-Linha {
     elseif ($nome -eq 'Tab') {
       if ($ciclo) {
         $ciclo.indice = ($ciclo.indice + 1) % $ciclo.opcoes.Count
-        $texto = $ciclo.base + $ciclo.opcoes[$ciclo.indice]
+        $texto = $ciclo.base + $ciclo.opcoes[$ciclo.indice] + $ciclo.depois
       } elseif ($cursor -eq $texto.Length) {
         # com texto colado, a sugestão pode ainda não ter sido pedida
         if ($null -eq $sugestao) { $sugestao = Pedir "@completar $texto" }
@@ -59,11 +59,21 @@ function Ler-Linha {
         if ($opcoes.Count) {
           $base = $texto.Substring(0, $texto.Length - $sugestao.parcial.Length)
           $texto = $base + $opcoes[0]
-          if ($opcoes.Count -gt 1) { $ciclo = @{ base = $base; opcoes = $opcoes; indice = 0 } }
-          elseif ($sugestao.continua) { $texto += ' ' }
+          # se ainda vem outra palavra, já deixa o espaço para digitar
+          $depois = if ($sugestao.continua) { ' ' } else { '' }
+          $texto += $depois
+          if ($opcoes.Count -gt 1) { $ciclo = @{ base = $base; opcoes = $opcoes; indice = 0; depois = $depois } }
         }
       }
       $cursor = $texto.Length
+    }
+    # Ctrl+Backspace apaga a palavra inteira (alguns terminais mandam só o caractere 127)
+    elseif (($nome -eq 'Backspace' -and ($tecla.Modifiers -band [ConsoleModifiers]::Control)) -or [int]$tecla.KeyChar -eq 127) {
+      $inicioPalavra = $cursor
+      while ($inicioPalavra -gt 0 -and $texto[$inicioPalavra - 1] -eq ' ') { $inicioPalavra-- }
+      while ($inicioPalavra -gt 0 -and $texto[$inicioPalavra - 1] -ne ' ') { $inicioPalavra-- }
+      $texto = $texto.Remove($inicioPalavra, $cursor - $inicioPalavra)
+      $cursor = $inicioPalavra
     }
     elseif ($nome -eq 'Backspace') { if ($cursor -gt 0) { $cursor--; $texto = $texto.Remove($cursor, 1) } }
     elseif ($nome -eq 'Delete') { if ($cursor -lt $texto.Length) { $texto = $texto.Remove($cursor, 1) } }

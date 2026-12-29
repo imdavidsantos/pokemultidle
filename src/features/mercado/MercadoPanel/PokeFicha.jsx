@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { evolucaoFinal } from '../evolucaoFinal';
 import { BANDAS_NOTA, faixaNota, fmtDecimal } from '../mercadoUtils';
 
@@ -47,6 +47,70 @@ function GradeStats({ stats, total }) {
   );
 }
 
+// Nota prevista: a fórmula do jogo aplicada na forma de destino.
+function NotaPrevista({ nota, atual }) {
+  if (nota == null || !(Number(nota) > 0)) return null;
+  return (
+    <span className="merc__evo-nota" style={{ '--cor': BANDAS_NOTA[faixaNota(nota)] }} title={atual ? 'Nota atual' : 'Nota prevista nesta forma'}>
+      Nota {fmtDecimal(nota)}
+    </span>
+  );
+}
+
+// Alcance e passiva no PvP. Passando o mouse na passiva aparece a descrição completa.
+function InfoPvp({ pvp }) {
+  const { alcance, passiva } = pvp;
+  return (
+    <div className="merc__pvp">
+      {alcance > 0 && <span className="merc__pvp-chip">{alcance > 1 ? `🏹 Alcance ${alcance}` : '🗡️ Corpo a corpo'}</span>}
+      {passiva && (
+        <span className="merc__pvp-chip merc__pvp-chip--passiva" title={passiva.texto}>
+          <b>{passiva.icone} {passiva.nome}</b> {passiva.curto}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Alcance e passiva na linha da lista: só da forma de agora (evoluções e Megas ficam no popup).
+export function PvpLinha({ f }) {
+  const evo = evolucaoFinal(f);
+  if (!evo) return null;
+  const { alcance, passiva } = evo.atual?.pvp ?? evo.pvp;
+  return (
+    <span className="merc__pvp-chip merc__pvp-chip--linha" title={passiva?.texto}>
+      {alcance > 1 ? `🏹 Alcance ${alcance}` : '🗡️ Corpo a corpo'}
+      {passiva && ` · ${passiva.icone} ${passiva.nome}`}
+    </span>
+  );
+}
+
+// Um bloco só para as Megas; com duas (Charizard, Mewtwo), os botões trocam entre elas.
+function BlocoMega({ megas, largo }) {
+  const [escolhida, setEscolhida] = useState(0);
+  const m = megas[escolhida] ?? megas[0];
+  if (!m) return null;
+  return (
+    <div className={largo ? 'merc__evo merc__evo--mega-unica' : 'merc__evo'}>
+      <div className="merc__evo-topo">
+        <span className="merc__evo-titulo merc__evo-titulo--mega">{m.nome}</span>
+        <NotaPrevista nota={m.nota} />
+        {megas.length > 1 && (
+          <div className="merc__mega-troca" role="group" aria-label="Escolher a Mega">
+            {megas.map((x, i) => (
+              <button key={x.nome} type="button" className={x === m ? 'on' : ''} aria-pressed={x === m} onClick={() => setEscolhida(i)}>
+                {x.nome}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <GradeStats stats={m.stats} />
+      <InfoPvp pvp={m.pvp} />
+    </div>
+  );
+}
+
 function EvoFinal({ f }) {
   const evo = useMemo(() => evolucaoFinal(f), [f]);
   if (!evo) return null;
@@ -61,19 +125,31 @@ function EvoFinal({ f }) {
           <GradeStats stats={evo.atuais} total />
         </div>
       )}
+      {evo.atual && (
+        <div className="merc__evo merc__evo--total">
+          <div className="merc__evo-topo">
+            <span className="merc__evo-titulo">Stat base atual: {evo.atual.nome}</span>
+            <NotaPrevista nota={evo.atual.nota} atual />
+          </div>
+          <GradeStats stats={evo.atual.stats} />
+          <InfoPvp pvp={evo.atual.pvp} />
+        </div>
+      )}
       <div className="merc__evo">
         <div className="merc__evo-topo">
-          <span className="merc__evo-titulo">{evo.jaFinal ? 'Stat base final (já na forma final)' : `Stat base final: ${evo.nomeFinal}`}</span>
+          <span className="merc__evo-titulo">{evo.jaFinal ? 'Stat base atual' : `Stat base final: ${evo.nomeFinal}`}</span>
           {!evo.jaFinal && <small title="Caminho de evolução">{evo.caminho.join(' → ')}</small>}
+          <NotaPrevista nota={evo.notaFinal} atual={evo.jaFinal} />
         </div>
         <GradeStats stats={evo.stats} />
+        <InfoPvp pvp={evo.pvp} />
+        {evo.outrasFinais.length > 0 && (
+          <div className="merc__evo-topo">
+            <small>Outras evoluções: {evo.outrasFinais.map((o) => `${o.nome} ${fmtDecimal(o.nota)}`).join(' · ')}</small>
+          </div>
+        )}
       </div>
-      {evo.megas.map((m) => (
-        <div key={m.nome} className={evo.atuais && evo.megas.length === 1 ? 'merc__evo merc__evo--mega-unica' : 'merc__evo'}>
-          <div className="merc__evo-topo"><span className="merc__evo-titulo merc__evo-titulo--mega">{m.nome}</span></div>
-          <GradeStats stats={m.stats} />
-        </div>
-      ))}
+      <BlocoMega megas={evo.megas} largo={Boolean(evo.atuais) && !evo.atual} />
     </div>
   );
 }

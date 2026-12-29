@@ -16,7 +16,8 @@ const AJUDA = [
   ['progresso [conta]', 'hunt, níveis e XP por hora'],
   ['sessao [conta]', 'o que foi feito desde que o farm começou'],
   ['pvp [conta]', 'ranking, formação e últimas partidas'],
-  ['historico [conta] [pN]', 'vendas no mercado. Ex: historico 1 p2'],
+  ['historico [conta]', 'as últimas 12 vendas e compras juntas'],
+  ['vendas [conta] [pN]', 'vendas no mercado. Ex: vendas 1 p2'],
   ['compras [conta] [pN]', 'compras no mercado. Ex: compras 1 p2'],
   ['bolas [conta]', 'pokébolas no inventário'],
   ['drops [conta]', 'itens que caíram'],
@@ -105,7 +106,7 @@ const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
 const APELIDOS = { mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 // o que o Tab completa em cada posição depois do comando
 const ARGUMENTOS = {
-  ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
+  ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'vendas', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
   pontos: ['conta', 'plataforma'],
   recompensas: ['conta', 'plataforma', 'canal'],
   resgatar: ['conta', 'plataforma', 'canal'],
@@ -190,8 +191,15 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return blocos.join('\n');
   }
 
-  // \"historico\", \"historico 1\", \"historico 1 p2\" (a página vem no fim)
-  async function historico(args, tipo = 'vendas') {
+  const linhaMercado = (l) => {
+    const moeda = /^(orbs?|gemas?|gems)$/i.test(l.moeda) ? 'gemas' : 'ouro';
+    const quando = l.em ? new Date(l.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+    const quanto = l.compra ? `pagou ${num(l.bruto || l.valor)} ${moeda}` : `recebeu ${num(l.valor)} ${moeda} (taxa ${num(Math.max(0, l.bruto - l.valor))})`;
+    return `  ${quando}  ${l.compra ? 'COMPRA' : 'VENDA '}  ${l.descricao} - ${quanto}${l.outro ? ` - ${l.compra ? 'de' : 'para'} ${l.outro}` : ''}`;
+  };
+
+  // \"vendas\", \"vendas 1\", \"vendas 1 p2\" (a página vem no fim)
+  async function mercado(args, tipo = 'vendas') {
     const marca = /^p(\d+)$/i.exec(args.at(-1) ?? '');
     const pagina = marca ? Math.max(1, Number(marca[1])) : 1;
     const alvo = (marca ? args.slice(0, -1) : args).join(' ');
@@ -201,13 +209,36 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       const h = await c.historico(pagina - 1, tipo);
       if (!h) return [cabecalho(c), '  O jogo não respondeu ao pedido do histórico.'].join('\n');
       const paginas = h.porPagina ? Math.max(1, Math.ceil(h.total / h.porPagina)) : 1;
-      const linha = (l) => {
-        const moeda = /^(orbs?|gemas?|gems)$/i.test(l.moeda) ? 'gemas' : 'ouro';
-        const quando = l.em ? new Date(l.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
-        const quanto = l.compra ? `pagou ${num(l.bruto || l.valor)} ${moeda}` : `recebeu ${num(l.valor)} ${moeda} (taxa ${num(Math.max(0, l.bruto - l.valor))})`;
-        return `  ${quando}  ${l.compra ? 'COMPRA' : 'VENDA '}  ${l.descricao} - ${quanto}${l.outro ? ` - ${l.compra ? 'de' : 'para'} ${l.outro}` : ''}`;
-      };
-      return [cabecalho(c), titulo(`${tipo === 'compras' ? 'Compras' : 'Vendas'} no mercado, página ${pagina} de ${paginas}`), ...(h.linhas.length ? h.linhas.map(linha) : ['  Nada nesta página.'])].join('\n');
+      return [cabecalho(c), titulo(`${tipo === 'compras' ? 'Compras' : 'Vendas'} no mercado, página ${pagina} de ${paginas}`), ...(h.linhas.length ? h.linhas.map(linhaMercado) : ['  Nada nesta página.'])].join('\n');
+    }));
+    return blocos.join('\n');
+  }
+
+  const ULTIMAS = 12;
+  // junta páginas até ter as últimas 12 de um tipo (ou acabar); null se o jogo não responder
+  async function ultimas(c, tipo) {
+    const linhas = [];
+    for (let pagina = 0; linhas.length < ULTIMAS; pagina++) {
+      const h = await c.historico(pagina, tipo);
+      if (!h) return null;
+      linhas.push(...h.linhas);
+      if (!h.linhas.length || !h.porPagina || (pagina + 1) * h.porPagina >= h.total) break;
+    }
+    return linhas;
+  }
+
+  // "historico": vendas e compras juntas, as 12 mais recentes, da mais antiga para a mais nova
+  async function historico(args) {
+    const alvo = args.join(' ');
+    const escolhidas = escolher(alvo);
+    if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    const blocos = await Promise.all(escolhidas.map(async (c) => {
+      const [vendas, compras] = await Promise.all([ultimas(c, 'vendas'), ultimas(c, 'compras')]);
+      if (!vendas || !compras) return [cabecalho(c), '  O jogo não respondeu ao pedido do histórico.'].join('\n');
+      const linhas = [...vendas, ...compras].sort((a, b) => b.em - a.em).slice(0, ULTIMAS).reverse();
+      const nCompras = linhas.filter((l) => l.compra).length;
+      const resumoTipos = `${linhas.length - nCompras} vendas, ${nCompras} compras`;
+      return [cabecalho(c), titulo(`Últimas ${linhas.length} no mercado (${resumoTipos})`), ...(linhas.length ? linhas.map(linhaMercado) : ['  Nada no histórico.'])].join('\n');
     }));
     return blocos.join('\n');
   }
@@ -432,7 +463,8 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
       if (cmd === 'buscar') return { texto: await buscar(resto) };
       if (cmd === 'historico') return { texto: await historico(resto) };
-      if (cmd === 'compras') return { texto: await historico(resto, 'compras') };
+      if (cmd === 'vendas') return { texto: await mercado(resto) };
+      if (cmd === 'compras') return { texto: await mercado(resto, 'compras') };
       if (cmd === 'total') return { texto: total() };
       if (cmd === 'canais') return { texto: canais() };
       if (cmd === 'pontos') return { texto: await pontos(resto) };
