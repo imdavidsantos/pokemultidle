@@ -29,7 +29,7 @@ const AJUDA = [
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
   ['memoria', 'consumo deste processo'],
-  ['limpar', 'limpa tudo e volta ao painel atualizado (ou: painel)'],
+  ['limpar', 'volta ao painel e religa a atualização automática (ou: clear, painel)'],
   ['fechar', 'fecha só esta janela (o farm continua)'],
   ['jogar', 'volta para o jogo (pede confirmação)'],
   ['sair', 'para de farmar e encerra tudo (pede confirmação)'],
@@ -213,7 +213,7 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     return `  ${r?.mensagem || (r?.ok ? 'Miner ligado.' : 'Não consegui ligar.')}`;
   }
 
-  // o topo do console: mostrado ao abrir e no "limpar"
+  // o topo do console: mostrado ao abrir, no "limpar" e a cada atualização automática
   const painel = () => [
     ...contas.flatMap(({ status: s }, i) => [
       `  ${i + 1}. ${s.nome || s.slot}: ${s.estado} | ${s.hunt || 'sem hunt'} | XP/h ${curto(s.xpH)}`,

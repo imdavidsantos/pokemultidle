@@ -17,24 +17,50 @@ function Pedir($linha) {
   return ($resposta | ConvertFrom-Json)
 }
 
-# o painel é desenhado só ao abrir e no "limpar": assim nada entra no meio das respostas
-function Mostrar-Painel {
-  try { Clear-Host } catch {}
-  $r = Pedir '@painel'
-  Write-Host 'Pokemultidle - modo Node (help mostra os comandos, limpar atualiza o painel)' -ForegroundColor Magenta
-  foreach ($l in $r.painel) { Write-Host $l }
-}
-
-Mostrar-Painel
+# o painel se atualiza sozinho até um comando ser dado; "limpar" (ou "clear") liga de novo.
+# Assim a atualização nunca apaga a resposta de um comando.
+$intervalo = 3000 # milissegundos entre as atualizações
 $pergunta = 'pokemultidle'
-while ($true) {
+
+function Mostrar-Pergunta {
   Write-Host ''
   Write-Host "$pergunta> " -NoNewline -ForegroundColor Green
+}
+
+function Mostrar-Painel {
+  # pede os dados antes de limpar, para a tela não piscar vazia
+  $r = Pedir '@painel'
+  if ($null -eq $r) { return $false }
+  try { Clear-Host } catch {}
+  Write-Host 'Pokemultidle - modo Node (help mostra os comandos, limpar atualiza o painel)' -ForegroundColor Magenta
+  foreach ($l in $r.painel) { Write-Host $l }
+  return $true
+}
+
+# espera a primeira tecla, redesenhando o painel; depois disso a tela fica parada até o Enter
+function Esperar-Tecla {
+  $relogio = [System.Diagnostics.Stopwatch]::StartNew()
+  while (-not [Console]::KeyAvailable) {
+    if ($relogio.ElapsedMilliseconds -ge $intervalo) {
+      if (-not (Mostrar-Painel)) { return $false }
+      Mostrar-Pergunta
+      $relogio.Restart()
+    }
+    Start-Sleep -Milliseconds 50
+  }
+  return $true
+}
+
+$automatico = Mostrar-Painel
+while ($true) {
+  Mostrar-Pergunta
+  if ($automatico -and -not (Esperar-Tecla)) { Write-Host ''; Write-Host 'O farm foi encerrado.'; Start-Sleep -Seconds 2; break }
   $linha = [Console]::ReadLine()
   if ($null -eq $linha) { break }
   $r = Pedir $linha
   if ($null -eq $r) { Write-Host 'O farm foi encerrado.'; Start-Sleep -Seconds 2; break }
-  if ($r.limpar) { Mostrar-Painel }
+  if ($r.limpar) { $automatico = Mostrar-Painel }
+  elseif ($linha.Trim()) { $automatico = $false } # Enter vazio não pausa
   if ($r.texto) { Write-Host $r.texto }
   if ($r.fim) { Start-Sleep -Seconds 2; break }
   $pergunta = if ($r.pergunta) { $r.pergunta } else { 'pokemultidle' }
