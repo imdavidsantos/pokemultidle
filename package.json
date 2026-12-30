@@ -1,14 +1,15 @@
 {
   "name": "pokemultidle",
   "productName": "Pokemultidle",
-  "version": "2.1.52",
+  "version": "2.1.53",
   "description": "Gerenciador de até 4 contas do PokeIdle em uma única janela",
   "main": "electron/main.js",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "build": "vite build",
     "start": "vite build && electron .",
-    "dist": "vite build && electron-builder",
+    "bandeja": "%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /target:winexe /optimize+ /codepage:65001 /out:electron\\node\\bandeja.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll electron\\node\\bandeja.cs",
+    "dist": "npm run bandeja && vite build && electron-builder",
     "lint": "eslint ."
   },
   "dependencies": {

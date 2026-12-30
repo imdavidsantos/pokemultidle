@@ -136,7 +136,7 @@ function criarConsole() {
   servidor.listen(process.platform === 'win32' ? `\\\\.\\pipe\\${PIPE}` : path.join(os.tmpdir(), `CoreFxPipe_${PIPE}`));
 }
 
-// o Node não tem bandeja: um PowerShell escondido mostra o ícone e o menu
+// o Node não tem bandeja: o bandeja.exe (ou, sem ele, um PowerShell escondido) mostra o ícone e o menu
 function criarBandeja() {
   if (process.platform !== 'win32') return;
   const env = {
@@ -149,10 +149,16 @@ function criarBandeja() {
     PM_APP: caminhos.exe,
     PM_APP_PASTA: path.basename(caminhos.exe).toLowerCase() === 'electron.exe' ? caminhos.app : '',
   };
-  const args = ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'bandeja.ps1')];
-  const bandeja = spawn('powershell.exe', args, { env, stdio: 'ignore', windowsHide: true });
-  bandeja.on('error', (e) => log(`bandeja: ${e.message}`));
-  bandeja.on('exit', (codigo) => { if (codigo && !saindo) log(`bandeja fechou com código ${codigo}; abra o app para voltar`); });
+  const ps1 = () => vigiar(spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'bandeja.ps1')], opcoes));
+  const vigiar = (bandeja, reserva) => {
+    bandeja.on('error', (e) => { log(`bandeja: ${e.message}`); reserva?.(); });
+    bandeja.on('exit', (codigo) => { if (codigo && !saindo) log(`bandeja fechou com código ${codigo}; abra o app para voltar`); });
+  };
+  const opcoes = { env, stdio: 'ignore', windowsHide: true };
+  const exe = path.join(__dirname, 'bandeja.exe');
+  if (!fs.existsSync(exe)) return ps1();
+  // se o antivírus barrar o .exe, cai para o PowerShell
+  try { vigiar(spawn(exe, [], opcoes), ps1); } catch (e) { log(`bandeja: ${e.message}`); ps1(); }
 }
 
 process.on('uncaughtException', (e) => log(e.stack || e.message));
