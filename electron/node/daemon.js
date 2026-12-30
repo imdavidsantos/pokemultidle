@@ -76,6 +76,22 @@ function ligar() {
   if (avisoMiners) log(avisoMiners);
 }
 
+// Copia o login para a área de transferência: o token não aparece na tela nem vai para o disco.
+function exportar(conta) {
+  const c = lote.find((x) => x.slot === conta.status.slot);
+  if (!c) return '  Não achei o login dessa conta.';
+  if (process.platform !== 'win32') return '  O comando exportar só funciona no Windows.';
+  // clip.exe estraga acentos: caracteres fora do ASCII vão escapados (o JSON continua o mesmo)
+  const texto = JSON.stringify({ nick: c.sessao.nick, token: c.sessao.token, dispositivo: c.dispositivo, agente: c.agente })
+    .replace(/[\u0080-\uffff]/g, (x) => `\\u${x.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return new Promise((ok) => {
+    const clip = spawn('clip.exe', [], { windowsHide: true });
+    clip.on('error', (e) => ok(`  Não consegui copiar: ${e.message}`));
+    clip.on('close', (codigo) => ok(codigo ? '  Não consegui copiar.' : `  Login de ${c.sessao.nick} copiado. Cole no Pokemultidle Mobile.`));
+    clip.stdin.end(texto);
+  });
+}
+
 // Console de comandos: um "named pipe" local; cada linha recebida é um comando e a resposta volta em uma linha JSON.
 const PIPE = `pokemultidle-${process.pid}`;
 
@@ -114,7 +130,7 @@ function criarConsole() {
   };
   const sessao = criarComandos({
     contas, miners: rodando, avisos, jogar, sair: () => setTimeout(sair, 500), aviso: () => avisoMiners,
-    lojas, controle, slotDe, token: (plataforma, c) => tokens[plataforma]?.[slotDe(c)],
+    lojas, controle, slotDe, exportar, token: (plataforma, c) => tokens[plataforma]?.[slotDe(c)],
   });
   const servidor = net.createServer((cliente) => {
     const executar = sessao();

@@ -29,6 +29,7 @@ const AJUDA = [
   ['recompensas <conta> <twitch|kick> <canal>', 'lista o que dá para resgatar'],
   ['resgatar <conta> <twitch|kick> <canal> <nº> [texto] [quantidade]', 'resgata (pede confirmação; sem quantidade, resgata 1)'],
   ['reconnect <conta>', 'força a conta a reconectar (ou: reconectar)'],
+  ['exportar <conta>', 'copia o login da conta para colar no Pokemultidle Mobile'],
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
   ['memoria', 'consumo deste processo'],
@@ -106,6 +107,7 @@ const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
 const APELIDOS = { mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 // o que o Tab completa em cada posição depois do comando
 const ARGUMENTOS = {
+  exportar: ['conta'],
   ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'vendas', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
   pontos: ['conta', 'plataforma'],
   recompensas: ['conta', 'plataforma', 'canal'],
@@ -113,7 +115,7 @@ const ARGUMENTOS = {
   miner: ['acao', 'conta', 'plataforma'],
 };
 
-function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token, aviso = () => null }) {
+function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, slotDe, token, exportar, aviso = () => null }) {
   // aceita o nick (ou o começo dele) e o número da conta na ordem do "status"
   function escolher(alvo) {
     if (!alvo) return contas;
@@ -473,6 +475,11 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (cmd === 'resgatar') return resgatar(resto);
       if (cmd === 'reconnect') return { texto: reconectar(alvo) };
       if (cmd === 'miner') return { texto: await miner(resto) };
+      if (cmd === 'exportar') {
+        const achadas = alvo ? escolher(alvo) : [];
+        if (achadas.length !== 1) return { texto: '  Use: exportar <conta> (uma por vez, pelo número)' };
+        return { texto: await exportar(achadas[0]) };
+      }
       if (cmd === 'miners') {
         const ligados = miners().map((m) => `  ${m.plataforma === 'kick' ? 'Kick' : 'Twitch'}, conta ${m.slot}: ligado`);
         return { texto: [...(ligados.length ? ligados : ['  Nenhum miner ligado.']), ...[...avisos].map(([n, m]) => `  ${n}: ${m}`)].join('\n') };
