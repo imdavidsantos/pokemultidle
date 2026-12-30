@@ -8,6 +8,9 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 
+[assembly: AssemblyTitle("PokeIdleNode")]
+[assembly: AssemblyProduct("Pokemultidle")]
+
 static class Bandeja
 {
     static NotifyIcon icone;

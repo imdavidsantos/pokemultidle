@@ -6,7 +6,7 @@ const { spawn, spawnSync } = require('child_process');
 
 const NODE_MINIMO = 22; // primeira versão com WebSocket nativo estável
 // o Node não lê dentro do app.asar: estes arquivos são copiados para <userData>/node-farm
-const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'presence/processo.js', 'presence/temporizador.py', 'presence/twitch.py', 'node/bandeja.ps1', 'node/bandeja.exe', 'node/comandos.js', 'node/console.ps1'];
+const ARQUIVOS = ['node/daemon.js', 'farm.js', 'presence/miner.js', 'presence/twitch.js', 'presence/kick.js', 'presence/kick_multi.py', 'presence/processo.js', 'presence/temporizador.py', 'presence/twitch.py', 'node/bandeja.ps1', 'node/PokeIdleNode.exe', 'node/comandos.js', 'node/console.ps1'];
 
 const arquivos = (pasta) => ({
   estado: path.join(pasta, 'app-fechado.json'),
@@ -25,7 +25,7 @@ function copiarArquivos(destino) {
   for (const nome of ARQUIVOS) {
     const alvo = path.join(destino, nome);
     // sem o .exe compilado, o daemon usa o bandeja.ps1
-    if (nome === 'node/bandeja.exe' && !fs.existsSync(path.join(__dirname, nome))) continue;
+    if (nome === 'node/PokeIdleNode.exe' && !fs.existsSync(path.join(__dirname, nome))) continue;
     fs.mkdirSync(path.dirname(alvo), { recursive: true });
     fs.writeFileSync(alvo, fs.readFileSync(path.join(__dirname, nome)));
   }

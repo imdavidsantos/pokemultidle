@@ -136,7 +136,7 @@ function criarConsole() {
   servidor.listen(process.platform === 'win32' ? `\\\\.\\pipe\\${PIPE}` : path.join(os.tmpdir(), `CoreFxPipe_${PIPE}`));
 }
 
-// o Node não tem bandeja: o bandeja.exe (ou, sem ele, um PowerShell escondido) mostra o ícone e o menu
+// o Node não tem bandeja: o PokeIdleNode.exe (ou, sem ele, um PowerShell escondido) mostra o ícone e o menu
 function criarBandeja() {
   if (process.platform !== 'win32') return;
   const env = {
@@ -155,7 +155,7 @@ function criarBandeja() {
     bandeja.on('exit', (codigo) => { if (codigo && !saindo) log(`bandeja fechou com código ${codigo}; abra o app para voltar`); });
   };
   const opcoes = { env, stdio: 'ignore', windowsHide: true };
-  const exe = path.join(__dirname, 'bandeja.exe');
+  const exe = path.join(__dirname, 'PokeIdleNode.exe');
   if (!fs.existsSync(exe)) return ps1();
   // se o antivírus barrar o .exe, cai para o PowerShell
   try { vigiar(spawn(exe, [], opcoes), ps1); } catch (e) { log(`bandeja: ${e.message}`); ps1(); }

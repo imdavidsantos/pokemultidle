@@ -8,7 +8,7 @@
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "build": "vite build",
     "start": "vite build && electron .",
-    "bandeja": "%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /target:winexe /optimize+ /codepage:65001 /out:electron\\node\\bandeja.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll electron\\node\\bandeja.cs",
+    "bandeja": "%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe /nologo /target:winexe /optimize+ /codepage:65001 /out:electron\\node\\PokeIdleNode.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll electron\\node\\bandeja.cs",
     "dist": "npm run bandeja && vite build && electron-builder",
     "lint": "eslint ."
   },
