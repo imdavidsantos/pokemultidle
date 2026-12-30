@@ -15,7 +15,7 @@ static class Bandeja
 
     static string Env(string nome) { return Environment.GetEnvironmentVariable(nome) ?? ""; }
 
-    // UseShellExecute = true: o console ganha janela e entrada/saída próprias (as do Node estão desligadas)
+    // UseShellExecute = true: o processo aberto não herda a entrada/saída do Node, que estão desligadas
     static void Abrir(string arquivo, string argumentos)
     {
         try
@@ -29,8 +29,18 @@ static class Bandeja
 
     static void AbrirConsole()
     {
-        string script = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "console.ps1");
-        Abrir("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"");
+        string script = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "console.ps1").Replace("'", "''");
+        // um PowerShell escondido, que sai logo em seguida, abre o console com Start-Process (como o bandeja.ps1 fazia);
+        // aberto direto pelo .exe, o Windows Terminal deixava a janela aberta depois do "fechar"
+        string comando = "Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \\\"" + script + "\\\"'";
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"" + comando + "\"");
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            using (Process.Start(info)) { }
+        }
+        catch (Exception e) { MessageBox.Show(e.Message, "Pokemultidle"); }
     }
 
     static void AbrirApp()
