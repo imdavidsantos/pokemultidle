@@ -126,6 +126,22 @@ function Ler-Linha {
   return $texto
 }
 
+# Memória como o Gerenciador de Tarefas mostra (conjunto de trabalho privado) do processo do farm.
+# Consulta no máximo a cada 15 s; se falhar, fica o número que o farm mandou.
+$idFarm = [int]($env:PM_PIPE -replace '^.*-', '')
+$relogioMem = [System.Diagnostics.Stopwatch]::StartNew()
+$script:memoria = $null
+function Ler-Memoria {
+  if ($null -eq $script:memoria -or $relogioMem.ElapsedMilliseconds -ge 15000) {
+    try {
+      $p = Get-CimInstance -Query "SELECT WorkingSetPrivate FROM Win32_PerfRawData_PerfProc_Process WHERE IDProcess=$idFarm" -ErrorAction Stop
+      $script:memoria = if ($p) { [Math]::Round($p.WorkingSetPrivate / 1MB, 1) } else { $null }
+    } catch { $script:memoria = $null }
+    $relogioMem.Restart()
+  }
+  return $script:memoria
+}
+
 function Mostrar-Painel {
   # pede os dados antes de limpar, para a tela não piscar vazia
   # a largura vai junto: cada conta fica numa linha só quando couber
@@ -133,9 +149,13 @@ function Mostrar-Painel {
   try { $largura = [Console]::WindowWidth } catch {}
   $r = Pedir "@painel $largura"
   if ($null -eq $r) { return $false }
+  $mem = Ler-Memoria
   try { Clear-Host } catch {}
   Write-Host 'Pokemultidle - help mostra os comandos' -ForegroundColor Magenta
-  foreach ($l in $r.painel) { Write-Host $l }
+  foreach ($l in $r.painel) {
+    if ($null -ne $mem) { $l = $l -replace '(^\s*Mem\S+: )\d+ MB', ('${1}' + ('{0:N1}' -f $mem) + ' MB') }
+    Write-Host $l
+  }
   return $true
 }
 

@@ -176,5 +176,5 @@ setInterval(() => {
     try { process.kill(pai, 0); return gravar(true); } catch { ligar(); }
   }
   gravar(true);
-  try { fs.writeFileSync(F.dica, textoBandeja(contas.map((c) => c.status), { mb: Math.round(process.memoryUsage().rss / 1048576) })); } catch { /* sem acesso */ }
+  try { fs.writeFileSync(F.dica, textoBandeja(contas.map((c) => c.status))); } catch { /* sem acesso */ }
 }, 1000);

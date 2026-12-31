@@ -349,7 +349,6 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
       enviar({ t: 'hello', nick: sessao.nick, token: sessao.token, delta: 1, dispositivo });
       timers = [
         setInterval(() => enviar({ t: 'ping' }), 10000),
-        setInterval(() => { }, 1500),
         setInterval(() => { if (Date.now() - ultimaMsg > 35000) s.close(4000); }, 5000),
       ];
     });
