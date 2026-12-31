@@ -64,9 +64,9 @@ export default function PaneControls({
       />
       <ModeToggles phone={account.phone} onChange={onChange} />
 
-      <BoostTempo slot={account.slot} />
-
       <UsoConta slot={account.slot} />
+
+      <BoostTempo slot={account.slot} />
 
       <HelpMenu actions={helpActions} />
 
