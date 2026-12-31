@@ -376,7 +376,20 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
     return true;
   }
 
-  return { conectar, reconectar, status, detalhes, historico, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { _restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
+  function zerar() {
+    if (xp.desde) xp.desde = Date.now();
+    status.desde = xp.desde;
+    xp.pokemon = xp.treinador = 0;
+    status.xpH = status.xpTreinadorH = null;
+    for (const k of Object.keys(vistos)) vistos[k] = 0;
+    for (const k of Object.keys(total)) total[k] = 0;
+    for (const k of Object.keys(drops)) delete drops[k];
+    shinys.clear();
+    ouroInicial = status.ouro;
+    publicar();
+  }
+
+  return { conectar, reconectar, zerar, status, detalhes, historico, configurar: (c) => sniper?.configurar(c), app: (d) => sniper?.app(d), definirRestock: (r) => { _restock = r; }, parar() { vivo = false; sniper?.parar(); limpar(); try { ws?.close(1000); } catch { } } };
 }
 
 // Dica do ícone na bandeja: "Pokemultidle", uma linha por conta e o consumo embaixo.

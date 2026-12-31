@@ -28,7 +28,8 @@ const AJUDA = [
   ['pontos [conta] [twitch|kick]', 'seus pontos em cada canal (sem a plataforma, mostra as duas)'],
   ['recompensas <conta> <twitch|kick> <canal>', 'lista o que dá para resgatar'],
   ['resgatar <conta> <twitch|kick> <canal> <nº> [texto] [quantidade]', 'resgata (pede confirmação; sem quantidade, resgata 1)'],
-  ['reconnect <conta>', 'força a conta a reconectar (ou: reconectar)'],
+  ['connect <conta>', 'força a conta a reconectar (ou: rc, reconnect, reconectar)'],
+  ['reset [conta]', 'zera tempo, XP, kills, capturas, shiny, drops e gastos (ou: rr, zerar, resetar)'],
   ['miners', 'lives da Twitch e da Kick farmando'],
   ['miner <parar|ligar> <conta> <twitch|kick>', 'para ou religa um miner'],
   ['memoria', 'consumo deste processo'],
@@ -78,7 +79,7 @@ const SECOES = {
   },
 
   sessao: (s, d) => [
-    titulo('Desde o início do farm no Node'),
+    titulo('Desde o início do farm ou do último reset'),
     campo('XP do Pokémon', curto(d.sessao.xpPokemon)), campo('XP do treinador', curto(d.sessao.xpTreinador)),
     campo('Saldo de ouro', num(d.sessao.ouro)), campo('Kills', num(d.abates)), campo('Capturas', num(d.capturas)),
     campo('Shiny vistos', num(s.shiny)), campo('Pokébolas jogadas', num(d.arremessos)), campo('Poções usadas', num(d.pocoesUsadas)),
@@ -109,10 +110,10 @@ const NOMES = { twitch: 'Twitch', kick: 'Kick' };
 const MAX_RESGATES = 100; // trava contra um número digitado errado gastar todos os pontos
 const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
 const FILTROS_BOOST = { ativos: 'ativos', ativo: 'ativos', ligados: 'ativos', desligados: 'desligados', desligado: 'desligados', desativados: 'desligados' };
-const APELIDOS = { bonus: 'boost', mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
+const APELIDOS = { bonus: 'boost', mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconnect: 'connect', reconectar: 'connect', rc: 'connect', rr: 'reset', zerar: 'reset', resetar: 'reset', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 // o que o Tab completa em cada posição depois do comando
 const ARGUMENTOS = {
-  ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'vendas', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
+  ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'vendas', 'compras', 'connect', 'reset'].map((c) => [c, ['conta']])),
   boost: ['conta', 'filtro'],
   pontos: ['conta', 'plataforma'],
   recompensas: ['conta', 'plataforma', 'canal'],
@@ -334,11 +335,18 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
 
   function reconectar(alvo) {
     const achadas = alvo ? escolher(alvo) : [];
-    if (!alvo) return '  Use: reconnect <conta>';
+    if (!alvo) return '  Use: connect <conta>';
     if (achadas.length !== 1) return achadas.length ? `  "${alvo}" serve para mais de uma conta. Use o número da conta.` : `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
     const [conta] = achadas;
     const nome = conta.status.nome || conta.status.slot;
     return conta.reconectar() ? `  Reconectando ${nome}... use "limpar" para acompanhar.` : `  ${nome} ainda está conectando, aguarde.`;
+  }
+
+  function zerar(alvo) {
+    const escolhidas = escolher(alvo);
+    if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
+    escolhidas.forEach((c) => c.zerar());
+    return `  Contadores zerados: ${escolhidas.map((c) => c.status.nome || c.status.slot).join(', ')}.`;
   }
 
   // sugestões para a palavra que está sendo digitada; "continua" diz se ainda vem outra depois dela
@@ -486,7 +494,8 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (cmd === 'pontos') return { texto: await pontos(resto) };
       if (cmd === 'recompensas') return { texto: await recompensas(resto) };
       if (cmd === 'resgatar') return resgatar(resto);
-      if (cmd === 'reconnect') return { texto: reconectar(alvo) };
+      if (cmd === 'connect') return { texto: reconectar(alvo) };
+      if (cmd === 'reset') return { texto: zerar(alvo) };
       if (cmd === 'miner') return { texto: await miner(resto) };
       if (cmd === 'miners') {
         const ligados = miners().map((m) => `  ${m.plataforma === 'kick' ? 'Kick' : 'Twitch'}, conta ${m.slot}: ligado`);
