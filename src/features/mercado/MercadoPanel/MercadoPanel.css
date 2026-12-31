@@ -462,6 +462,8 @@
 .merc__menu--poke { width: min(780px, calc(100vw - 24px)); padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; }
 .merc__menu-topo--poke { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
 .merc__menu-nome { font-size: 16px; }
+.merc__menu-anuncio { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.merc__menu-anuncio b { user-select: all; font-variant-numeric: tabular-nums; }
 .merc__menu-corpo { display: grid; gap: 12px; padding: 12px 14px; overflow-y: auto; min-height: 0; }
 .merc__ficha { display: grid; gap: 10px; }
 .merc__ficha-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }

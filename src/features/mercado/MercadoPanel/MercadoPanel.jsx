@@ -12,6 +12,7 @@ import {
 import { FAIXAS, FAIXAS_IV, passaFaixas, temFaixa } from '../faixas';
 import '../../../shared/styles/painel.css';
 import './MercadoPanel.css';
+import { filtroFamilia } from '../familiaEvolutiva';
 
 const CHAVE_CENTRO = 'rmt:centralizado';
 
@@ -191,8 +192,15 @@ function CardEspecie({ e, moeda, onAbrir }) {
   );
 }
 
-// Só consulta: mostra a ficha do anúncio, sem comprar nem agendar.
+const lerIdAnuncio = (texto) => {
+  const m = /^\s*(?:#\s*([\w-]+)|(\d+))\s*$/.exec(texto || '');
+  return m ? (m[1] || m[2]) : null;
+};
+
 function PopupFicha({ alvo, nivelTreinador, onFechar }) {
+  const [copiado, setCopiado] = useState(false);
+  const idAnuncio = alvo.ficha.anuncioId;
+  const copiarId = () => navigator.clipboard.writeText(`#${idAnuncio}`).then(() => setCopiado(true)).catch(() => {});
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } };
     window.addEventListener('keydown', onKey, true);
@@ -207,10 +215,16 @@ function PopupFicha({ alvo, nivelTreinador, onFechar }) {
             <b className="merc__menu-nome">{alvo.ficha.shiny && <span className="merc__shiny">★</span>}{alvo.ficha.nome}</b>
             <div className="merc__menu-sub merc__menu-id">
               {[
-                alvo.ficha.id != null ? `ID #${alvo.ficha.id}` : alvo.ficha.anuncioId != null && `Anúncio #${alvo.ficha.anuncioId}`,
+                alvo.ficha.id != null && `ID #${alvo.ficha.id}`,
                 alvo.ficha.speciesId != null && `Dex #${alvo.ficha.speciesId}`,
               ].filter(Boolean).join(' · ')}
             </div>
+            {idAnuncio != null && (
+              <div className="merc__menu-anuncio">
+                Anúncio <b>#{idAnuncio}</b>
+                <button type="button" className="sniper__btn" onClick={copiarId}>{copiado ? 'Copiado!' : 'Copiar'}</button>
+              </div>
+            )}
             {alvo.vendedor && <div className="merc__menu-sub">Vendedor: {alvo.vendedor}</div>}
             <b className={alvo.moeda === 'orb' ? 'merc__gemas' : ''}>{alvo.moeda === 'orb' ? <Gema /> : <Ouro />}{fmtPreco(alvo.preco, alvo.moeda)}</b>
           </div>
@@ -237,13 +251,25 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
   const quality = buscar(c, ['quality']);
   const tipos = String(buscar(c, ['tipos']) ?? '').split(',').map((t) => t.trim()).filter(Boolean);
   const faixa = nota != null ? faixaNota(nota) : null;
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => {
+    if (!copiado) return undefined;
+    const t = setTimeout(() => setCopiado(false), 1500);
+    return () => clearTimeout(t);
+  }, [copiado]);
+  const copiarId = (ev) => {
+    if (l.id == null) return;
+    ev.preventDefault();
+    navigator.clipboard.writeText(`#${l.id}`).then(() => setCopiado(true)).catch(() => {});
+  };
   return (
     <div
       className="merc__poke merc__poke--clicavel"
+      onContextMenu={copiarId}
       style={faixa != null ? { '--cor': BANDAS_NOTA[faixa] } : undefined}
       role="button"
       tabIndex={0}
-      title="Clique para ver a ficha"
+      title="Clique para ver a ficha. Botão direito copia o ID do anúncio."
       onClick={() => onEscolher({
         preco: l.preco, moeda, vendedor: l.vendedor,
         ficha: { id: buscar(c, ['pokemonId']) ?? null, anuncioId: l.id ?? null, speciesId: buscar(c, ['speciesId']) ?? null, nome, shiny, nivel, pot, nota, ivs, ivTotal, quality, tipos },
@@ -256,6 +282,7 @@ function LinhaPokemon({ l, moeda, agora, onEscolher }) {
         {pot != null && <span className="merc__pot" style={{ '--cp': corPotencia(pot) }}>P{pot}</span>}
         {nota != null && <Nota nota={nota} />}
         {lib && <span className="merc__poke-lib">{lib}</span>}
+        {copiado && <span className="merc__chip" role="status">ID #{l.id} copiado</span>}
         <span className="merc__poke-vend" title={l.vendedor}>{l.vendedor}</span>
         <b className={`merc__poke-preco ${moeda === 'orb' ? 'merc__gemas' : ''}`}>{moeda === 'orb' ? <Gema /> : <Ouro />}{fmtPreco(l.preco, moeda)}</b>
       </div>
@@ -598,7 +625,8 @@ export default function MercadoPanel({ accounts, onClose }) {
 
   // o resumo por espécie só traz o menor preço: com preço mínimo ou faixas é preciso olhar anúncio por anúncio
   const exigeAnuncios = lerPreco(precoMin[moedaPoke]) > 0 || temFaixa(faixas);
-  const mostraAnuncios = tipo === 'pokemon' && (!!especie || !agregar || exigeAnuncios);
+  const idPedido = tipo === 'pokemon' ? lerIdAnuncio(buscaAplicada) : null;
+  const mostraAnuncios = tipo === 'pokemon' && (!!especie || !agregar || exigeAnuncios || !!idPedido);
   const chaveCats = categorias.join('|');
   const chaveFiltros = JSON.stringify([filtros, elementos, nivelAplicado, ordem, criterios, agregar, mostraAnuncios, especie?.speciesId ?? null, mostraAnuncios ? buscaAplicada : '']);
   const mercRef = useRef(merc);
@@ -616,7 +644,7 @@ export default function MercadoPanel({ accounts, onClose }) {
       const msgBase = anuncios
         ? {
           ...f, t: 'market.listar', tipo: 'pokemon', ordem, criterios, moeda: moedaPoke, elemento: elementos[0] || '',
-          busca: especie ? especie.nome : buscaAplicada, speciesId: especie ? especie.speciesId : undefined,
+          busca: idPedido ? '' : especie ? especie.nome : buscaAplicada, speciesId: especie && !idPedido ? especie.speciesId : undefined,
         }
         : { ...PEDIDO_ESPECIES, ...f, ordem, criterios, moeda: moedaPoke };
       const esperar = (ms) => new Promise((ok) => timers.push(setTimeout(ok, ms)));
@@ -694,9 +722,10 @@ export default function MercadoPanel({ accounts, onClose }) {
   const especies = useMemo(() => {
     if (!especiesJuntas) return null;
     const q = norm(busca);
+    const familia = filtroFamilia(busca);
     const max = lerPreco(precoMax[moedaPoke]);
     return especiesJuntas.itens
-      .filter((x) => !q || norm(x.nome).includes(q))
+      .filter((x) => (familia ? familia(x.nome) : !q || norm(x.nome).includes(q)))
       .filter((x) => dentroDoLimite(moedaPoke === 'orb' ? x.minOrb : x.minGold, 0, max));
   }, [especiesJuntas, busca, precoMax, moedaPoke]);
 
@@ -709,13 +738,16 @@ export default function MercadoPanel({ accounts, onClose }) {
     const d = anunciosJuntos;
     if (!d) return null;
     const q = norm(busca);
+    const id = lerIdAnuncio(busca);
+    const familia = filtroFamilia(busca);
     const lista = d.itens.filter((l) => {
+      if (id) return String(l.id) === id;
       const c = l.campos || {};
       const nm = buscar(c, ['nome', 'pokemonNome']);
       if (especie) {
         const sid = buscar(c, ['speciesId']);
         if (sid != null ? Number(sid) !== Number(especie.speciesId) : norm(nm) !== norm(especie.nome)) return false;
-      } else if (q && !norm(nm).includes(q)) return false;
+      } else if (familia ? !familia(nm) : q && !norm(nm).includes(q)) return false;
       if (filtros.soShiny && !ehShiny(c, nm)) return false;
       if (filtros.soP5 && !(Number(buscar(c, ['potencia'])) >= 5)) return false;
       if (filtros.soMega && !ehMega(nm)) return false;
@@ -778,7 +810,7 @@ export default function MercadoPanel({ accounts, onClose }) {
                   ))}
                 </div>
               </div>
-              {vista === 'mercado' && <input className="sniper__input merc__busca" placeholder="buscar anúncio…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />}
+              {vista === 'mercado' && <input className="sniper__input merc__busca" placeholder="nome, +família ou #ID" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />}
               <div className="merc__sniper merc__acoes-anuncio" role="group" aria-label="Meus anúncios">
                 <button type="button" className={`sniper__btn merc__meus-btn ${vista === 'meus' ? 'is-on' : ''}`} aria-pressed={vista === 'meus'} onClick={() => setVista((v) => (v === 'meus' ? 'mercado' : 'meus'))} title="Anúncios que a conta lida está vendendo">Meus anúncios</button>
               </div>
