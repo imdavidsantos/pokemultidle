@@ -12,7 +12,7 @@ const AJUDA = [
   ['status', 'resumo de todas as contas'],
   ['detalhes [conta]', 'tudo de uma vez'],
   ['conta [conta]', 'ouro, gemas e diamantes'],
-  ['bonus [conta]', 'bônus da Twitch e da Kick e o tempo que falta'],
+  ['boost [conta] [ativos|desligados]', 'bônus da Twitch e da Kick e o tempo que falta. Ex: boost ativos'],
   ['progresso [conta]', 'hunt, níveis e XP por hora'],
   ['sessao [conta]', 'o que foi feito desde que o farm começou'],
   ['pvp [conta]', 'ranking, formação e últimas partidas'],
@@ -42,14 +42,19 @@ const AJUDA = [
 const SECOES = {
   conta: (s) => [titulo('Conta'), campo('Ouro', num(s.ouro)), campo('Gemas', num(s.gemas)), campo('Diamantes', num(s.diamonds))],
 
-  bonus: (s) => [titulo('Bônus da Twitch e da Kick'), ...['twitch', 'kick'].flatMap((p) => {
+  boost: (s, d, filtro) => {
+    const linhas = ['twitch', 'kick'].flatMap((p) => {
     const nome = p === 'kick' ? 'Kick' : 'Twitch';
     const info = s.bonus?.[p];
     if (!info) return [campo(nome, 'aguardando o jogo')];
     const tipos = [['xp', 'XP'], ['captura', 'Captura'], ['shiny', 'Shiny']].map(([id, n]) => [n, (info.fim?.[id] || 0) - Date.now()]);
-    if (info.vinculado === false && !tipos.some(([, r]) => r > 0)) return [campo(nome, 'conta não vinculada')];
-    return tipos.map(([n, r]) => campo(`${nome} ${n}`, r > 0 ? `falta ${tempo(r)}` : 'desativado'));
-  })],
+    if (info.vinculado === false && !tipos.some(([, r]) => r > 0)) return filtro === 'ativos' ? [] : [campo(nome, 'conta não vinculada')];
+    return tipos.filter(([, r]) => !filtro || (r > 0) === (filtro === 'ativos'))
+      .map(([n, r]) => campo(`${nome} ${n}`, r > 0 ? `falta ${tempo(r)}` : 'desativado'));
+    });
+    const sufixo = filtro ? ` (só ${filtro})` : '';
+    return [titulo(`Bônus da Twitch e da Kick${sufixo}`), ...(linhas.length ? linhas : [`  Nenhum bônus ${filtro === 'ativos' ? 'ativo' : 'desligado'}`])];
+  },
 
   progresso: (s, d) => {
     const nivel = (n) => (n?.nivel == null ? '-' : `${num(n.nivel)}${n.pct == null ? '' : ` (${n.pct}%)`}`);
@@ -103,10 +108,12 @@ const SECOES = {
 const NOMES = { twitch: 'Twitch', kick: 'Kick' };
 const MAX_RESGATES = 100; // trava contra um número digitado errado gastar todos os pontos
 const PAUSA_RESGATE = 1500; // ms entre um resgate e outro
-const APELIDOS = { mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
+const FILTROS_BOOST = { ativos: 'ativos', ativo: 'ativos', ligados: 'ativos', desligados: 'desligados', desligado: 'desligados', desativados: 'desligados' };
+const APELIDOS = { bonus: 'boost', mercado: 'historico', ajuda: 'help', inventario: 'itens', voltar: 'jogar', reconectar: 'reconnect', cls: 'limpar', clear: 'limpar', painel: 'limpar' };
 // o que o Tab completa em cada posição depois do comando
 const ARGUMENTOS = {
   ...Object.fromEntries([...Object.keys(SECOES), 'detalhes', 'historico', 'vendas', 'compras', 'reconnect'].map((c) => [c, ['conta']])),
+  boost: ['conta', 'filtro'],
   pontos: ['conta', 'plataforma'],
   recompensas: ['conta', 'plataforma', 'canal'],
   resgatar: ['conta', 'plataforma', 'canal'],
@@ -153,13 +160,13 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     ...[...avisos].map(([nome, msg]) => `  ${nome}: ${msg}`),
   ];
 
-  async function secoes(nomes, alvo) {
+  async function secoes(nomes, alvo, filtro) {
     const escolhidas = escolher(alvo);
     if (!escolhidas.length) return `  Não achei a conta "${alvo}". Use "status" para ver as contas.`;
     const blocos = await Promise.all(escolhidas.map(async (c) => {
       // o PvP só é pedido ao servidor quando o comando mostra PvP
       const d = await c.detalhes(nomes.includes('pvp'));
-      return [cabecalho(c), ...nomes.flatMap((n) => SECOES[n](c.status, d))].join('\n');
+      return [cabecalho(c), ...nomes.flatMap((n) => SECOES[n](c.status, d, filtro))].join('\n');
     }));
     return blocos.join('\n');
   }
@@ -367,14 +374,17 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
     const plataformas = Object.keys(NOMES);
     // "pontos kick": depois da plataforma não vem mais nada
     if (!tipo || (cmd === 'pontos' && plataformas.includes(semAcento(args[0])))) return resposta([], false);
+    const filtros = ['ativos', 'desligados'];
+    if (cmd === 'boost' && Object.hasOwn(FILTROS_BOOST, semAcento(args[0]))) return resposta([], false);
     const opcoes = {
-      conta: () => [...nomesContas(), ...(cmd === 'pontos' ? plataformas : [])],
+      conta: () => [...nomesContas(), ...(cmd === 'pontos' ? plataformas : []), ...(cmd === 'boost' ? filtros : [])],
+      filtro: () => filtros,
       plataforma: () => plataformas,
       canal: () => parceiros(semAcento(args[1])).map((p) => p.slug),
       acao: () => ['parar', 'ligar'],
     }[tipo]();
     const candidatos = filtrar(opcoes);
-    const terminou = cmd === 'pontos' && plataformas.includes(candidatos[0]);
+    const terminou = (cmd === 'pontos' && plataformas.includes(candidatos[0])) || (cmd === 'boost' && filtros.includes(candidatos[0]));
     // depois do canal, o "resgatar" ainda pede o número
     return resposta(candidatos, !terminou && (args.length + 1 < tipos.length || cmd === 'resgatar'));
   }
@@ -461,6 +471,11 @@ function criarComandos({ contas, miners, avisos, jogar, sair, lojas, controle, s
       if (cmd === 'help') return { texto: ['', ...AJUDA.map(([c, d]) => (c.length > 25 ? `  ${c}\n  ${' '.repeat(25)} ${d}` : `  ${c.padEnd(25)} ${d}`)), '', '  [conta] é o nick ou o número da conta (1 a 4, na ordem do "status"). Sem ela, mostra todas.'].join('\n') };
       if (cmd === 'status') return { texto: resumo(largura).join('\n') || '  Nenhuma conta.' };
       if (cmd === 'detalhes') return { texto: await secoes(Object.keys(SECOES), alvo) };
+      if (cmd === 'boost') {
+        const ultima = semAcento(resto.at(-1));
+        const filtro = Object.hasOwn(FILTROS_BOOST, ultima) ? FILTROS_BOOST[ultima] : null;
+        return { texto: await secoes(['boost'], (filtro ? resto.slice(0, -1) : resto).join(' '), filtro) };
+      }
       if (Object.hasOwn(SECOES, cmd)) return { texto: await secoes([cmd], alvo) };
       if (cmd === 'buscar') return { texto: await buscar(resto) };
       if (cmd === 'historico') return { texto: await historico(resto) };

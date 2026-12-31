@@ -7,6 +7,7 @@ import { alternarUltraDoJogo, definirUltraDoJogo } from '../ultraJogo';
 import useRecargaAutomatica from '../useRecargaAutomatica';
 import './GameView.css';
 import { registrarEvento } from '../../jogo/jogoStore';
+import { limparBonus, registrarBonus } from '../../jogo/bonusStore';
 import { registrarEnviadorMercado, registrarMercado } from '../../mercado/mercadoStore';
 import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../../stream/adapters/kick';
 import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../../stream/adapters/twitch';
@@ -136,11 +137,14 @@ const GameView = forwardRef(function GameView({ slot, muted, volume, zoom, phone
       const ev = e.args[0];
       registrarEvento(slot, ev);
       registrarMercado(slot, ev);
+      if (ev?.tipo === 'preload') limparBonus(slot);
+      if (ev?.tipo === 'bonus') registrarBonus(slot, ev.dados);
       if (ev?.tipo === 'kickParceiros') atualizarParceirosKick(ev.dados);
       if (ev?.tipo === 'twitchParceiros') atualizarParceirosTwitch(ev.dados);
     };
     wv.addEventListener('ipc-message', onIpc);
     return () => {
+      limparBonus(slot);
       wv.removeEventListener('ipc-message', onIpc);
     };
   }, [slot, ativo, resetKey]);

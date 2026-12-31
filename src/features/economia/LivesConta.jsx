@@ -5,7 +5,7 @@ import { kick } from '../stream/adapters/kick';
 import StreamRecompensas from '../stream/StreamRecompensas/StreamRecompensas';
 import TwitchPontos from '../stream/panels/TwitchPontosPanel/TwitchPontosPanel.jsx';
 import KickPontos from '../stream/panels/KickPontosPanel/KickPontosPanel.jsx';
-import { PLATAFORMAS_BONUS, tiposDoBonus } from './bonus.js';
+import { PLATAFORMAS_BONUS, formatarResta, tiposDoBonus } from './bonus.js';
 
 const RECENTE_MS = 10 * 60 * 1000;
 const PLATAFORMAS = [
@@ -66,7 +66,7 @@ export default function LivesConta({ slot: slotFarm, nome, bonus }) {
           const info = bonus?.[p.id];
           const ativos = tiposDoBonus(info).filter((t) => t.resta > 0);
           let texto = 'aguardando o jogo';
-          if (ativos.length) texto = `ativado (${ativos.map((t) => t.nome).join(', ')})`;
+          if (ativos.length) texto = `ativado (${ativos.map((t) => `${t.nome} ${formatarResta(t.resta)}`).join(', ')})`;
           else if (info?.vinculado === false) texto = 'conta não vinculada';
           else if (info) texto = 'desativado';
           return <span key={p.id} className={ativos.length ? 'is-on' : ''}>Bônus {p.nome}: {texto}</span>;

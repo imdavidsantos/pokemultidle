@@ -517,10 +517,31 @@ function dentroDaPagina() {
     }
   }
 
+  // o jogo manda o fim dos bônus na hora do servidor: converte para o relógio do PC
+  let ajusteRelogio = 0;
+  function lerBonus(est, completo) {
+    if (Number(est.servidorAgora)) ajusteRelogio = Number(est.servidorAgora) - Date.now();
+    const dados = { completo };
+    for (const p of ['twitch', 'kick']) {
+      const info = est[p];
+      if (!info || typeof info !== 'object') continue;
+      dados[p] = {};
+      if ('vinculado' in info) dados[p].vinculado = info.vinculado === true;
+      if ('bonus' in info) {
+        dados[p].fim = {};
+        for (const tipo of ['xp', 'captura', 'shiny']) {
+          const fim = Number(info.bonus && info.bonus[tipo]) || 0;
+          if (fim > 0) dados[p].fim[tipo] = fim - ajusteRelogio;
+        }
+      }
+    }
+    if (completo || dados.twitch || dados.kick) emitir('bonus', dados);
+  }
+
   function processar(p) {
     const est = p.estado || (p.payload && p.payload.estado) || (p.t === 'estado' ? p : null);
 
-    if (est) lerInventario(est);
+    if (est) { lerInventario(est); lerBonus(est, p.t === 'welcome' || !!est.cheio); }
     const fonte = est || (typeof p.gold === 'number' ? p : null);
     if (fonte) {
       if (numero(fonte.level) > 0) nivelTreinador = fonte.level;

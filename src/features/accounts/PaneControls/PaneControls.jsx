@@ -10,6 +10,7 @@ import PaneActions from './components/PaneActions';
 import ConfigPanel from './components/ConfigPanel';
 import StatusDot from './components/StatusDot';
 import UsoConta from './components/UsoConta';
+import BoostTempo from './components/BoostTempo';
 import HelpMenu from './HelpMenu/HelpMenu';
 
 export default function PaneControls({
@@ -62,6 +63,8 @@ export default function PaneControls({
         onChange={onChange}
       />
       <ModeToggles phone={account.phone} onChange={onChange} />
+
+      <BoostTempo slot={account.slot} />
 
       <UsoConta slot={account.slot} />
 

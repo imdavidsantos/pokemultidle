@@ -164,3 +164,16 @@
 .controls__uso--critico { color: var(--danger); border-color: rgba(239, 83, 80, 0.5); }
 @container (max-width: 170px) { .controls__uso-cpu { display: none; } }
 @container (max-width: 90px) { .controls__uso { display: none; } }
+
+.controls__boost {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #4ade80;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}

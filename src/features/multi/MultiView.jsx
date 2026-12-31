@@ -10,6 +10,9 @@ import preloadJogo from '../../../electron/webview-preload.js?raw';
 import { registrarEvento } from '../jogo/jogoStore';
 import { registrarEnviadorMercado, registrarMercado } from '../mercado/mercadoStore';
 import { montarLeitor, slotMulti } from './rmtMulti';
+import { SCRIPT_BONUS } from './bonusMulti';
+import { lerBonus, limparBonus, registrarBonus } from '../jogo/bonusStore';
+import { resumoBonus } from '../economia/bonus';
 
 // Modo Multi: a página oficial do jogo, com sessão própria (o login fica salvo).
 // onBarra recebe o estado da barra do jogo (null enquanto ela não existir).
@@ -82,6 +85,26 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
     const timer = setInterval(sincronizar, 700);
     return () => { vivo = false; clearInterval(timer); onBarra(null); };
   }, [onBarra]);
+
+  useEffect(() => {
+    const wv = view.current;
+    const instalar = () => { rodar(SCRIPT_BONUS); };
+    wv.addEventListener('dom-ready', instalar);
+    const timer = setInterval(async () => {
+      await rodar(SCRIPT_BONUS);
+      for (const ev of (await rodar('window.__pmmBonus?.ler() ?? []')) || []) {
+        if (ev.novo) limparBonus(slotMulti(ev.n));
+        else registrarBonus(slotMulti(ev.n), ev.dados);
+      }
+      const barras = [1, 2, 3, 4].map((n) => [n, resumoBonus(lerBonus(slotMulti(n)))]);
+      rodar(`for (const [n, itens] of ${JSON.stringify(barras)}) window.__pmm?.boost(n, itens)`);
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      wv.removeEventListener('dom-ready', instalar);
+      [1, 2, 3, 4].forEach((n) => limparBonus(slotMulti(n)));
+    };
+  }, []);
 
   // Ligado e Ultra: esconde a tela, limita o fps e tira o som
   const escondido = eco === 'on' || eco === 'ultra';

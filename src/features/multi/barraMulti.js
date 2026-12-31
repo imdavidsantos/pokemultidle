@@ -63,6 +63,23 @@ export const SCRIPT_BARRA = `(() => {
 
   window.__pmm = {
     pedidos: () => pedidos.splice(0),
+    boost(n, itens) {
+      const h = [...document.querySelectorAll('header.mt-cabeca')].find((x) => numero(x) === n);
+      if (!h) return;
+      let caixa = h.querySelector('[data-pmmboost]');
+      if (!caixa) {
+        caixa = document.createElement('span');
+        caixa.dataset.pmmboost = '';
+        caixa.style.cssText = 'display:inline-flex;gap:6px;font-size:11px;white-space:nowrap;flex:none';
+        h.insertBefore(caixa, h.querySelector('.mt-mini'));
+      }
+      caixa.replaceChildren(...itens.map((i) => {
+        const s = document.createElement('span');
+        s.textContent = i.texto;
+        s.title = i.titulo;
+        return s;
+      }));
+    },
     avisar(n, acao, ok) {
       const b = botaoDe(n, acao);
       if (!b) return;
