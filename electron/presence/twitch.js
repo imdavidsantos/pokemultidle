@@ -547,7 +547,6 @@ function setupTwitchPresence({ app, ipcMain, shell, send, pastaExtra, obterToken
   return g;
 }
 
-// Mantido no export (usado por testes/ferramentas): procura a raiz deste miner.
 const acharRaiz = (base) => acharRaizEm(base, isRaiz);
 
 module.exports = { setupTwitchPresence, criarGerenciador, acharRaiz, limparLogsAntigos, lerSaldo, tokenValido, buscarPontos, buscarRecompensas, resgatarRecompensa };

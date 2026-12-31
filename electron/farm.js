@@ -96,7 +96,6 @@ function criarConta({ slot, sessao, dispositivo, restock: _restock, agente, avis
   let esperaHist = null, filaHist = Promise.resolve(), seqHist = 100;
   function lerHistorico(m, tipoPedido) {
     const linhas = (Array.isArray(m.linhas) ? m.linhas : []).map((l) => {
-      // const tipo = String(l.tipo || '');
       const compra = tipoPedido === 'compras';
       return {
         id: l.id, compra, descricao: String(l.descricao || ''), moeda: String(l.moeda || ''),

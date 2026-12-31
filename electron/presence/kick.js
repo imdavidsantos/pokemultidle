@@ -35,7 +35,7 @@ const isRaiz = (dir) => {
 
 
 // O miner só loga o saldo depois do primeiro ganho (2-3 min). Esta função acrescenta, uma vez, um log com o saldo
-// inicial em account_manager.py (o que antes era o arquivo de miner-patch/). Idempotente; se o trecho não for
+// inicial em account_manager.py. Idempotente; se o trecho não for
 // encontrado (miner de outra versão) não mexe em nada e o app só mostra o saldo depois do primeiro ganho.
 function aplicarPatchSaldo(raiz) {
   const arq = path.join(raiz, 'account_manager.py');
@@ -636,7 +636,6 @@ function setupKickPresence({ app, ipcMain, shell, send, pastaExtra, obterToken =
   return g;
 }
 
-// Mantido no export (usado por testes/ferramentas): procura a raiz deste miner.
 const acharRaiz = (base) => acharRaizEm(base, isRaiz);
 
 module.exports = { setupKickPresence, criarGerenciador, acharRaiz, limparLogsAntigos, lerLinha, aplicarPatchSaldo, tokenValido, buscarPontos, extrairPontos, buscarRecompensas, resgatarRecompensa, normalizarRecompensas };

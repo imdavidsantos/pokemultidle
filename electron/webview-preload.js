@@ -11,7 +11,7 @@ function dentroDaPagina() {
   const emitir = (tipo, dados) => window.postMessage({ source: 'PM_TAP', tipo, dados }, '*');
 
   // MODO DESCOBERTA: manda ao app o que o PRÓPRIO jogo envia ao servidor.
-  const CAPTURA = false;   // ativar para ativar o modo descoberta.
+  const CAPTURA = false;
   const tiposCapturados = {};
   let ultimaSaidaEm = 0;   // última mensagem enviada pelo jogo que não seja ping (abre uma janela para logar as respostas)
   const resumir = (bruto) => {
@@ -189,12 +189,7 @@ function dentroDaPagina() {
       contar(p);
       if (CAPTURA) {
         const tp = typeof p.t === 'string' ? p.t : '(sem t)';
-        // para qualquer pacote que cite twitch/kick/parceiro/streamer/canal:
-        // const interessa = /twitch|kick|parceir|partner|streamer|live|canal|canais|b[oô]nus|bonus/i.test(tp + ' ' + ev.data.slice(0, 6000))
-        //   && !/^market\./.test(tp);
-        // para loja:
-        // const interessa = /loja|shop|store|inv|bag|compr|buy/i.test(tp) && !/^market\./.test(tp);
-        const interessa = false;   // troque por uma das condições comentadas acima para filtrar o que capturar
+        const interessa = false;
         // além do 1º pacote de cada tipo: loga TUDO que chega até 1,5 s depois de o jogo mandar algo (menos ping/pong), que é a resposta do pedido
         const resposta = Date.now() - ultimaSaidaEm < 1500 && tp !== 'pong' && tp !== 'ping';
         if (!tiposCapturados[tp] || interessa || resposta) { tiposCapturados[tp] = true; capturar('entrada', ev.data); }

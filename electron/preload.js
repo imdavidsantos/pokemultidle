@@ -2,17 +2,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-// Caminho do preload que será injetado em cada <webview> (controle de volume)
 contextBridge.exposeInMainWorld('pokemultidle', {
   webviewPreload: pathToFileURL(path.join(__dirname, 'webview-preload.js')).href,
   copiarTexto: (texto) => ipcRenderer.invoke('clipboard:escrever', texto),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
-  limparDados: (slot) => ipcRenderer.invoke('conta:limpar-dados', slot),   // reset da sessão de uma conta
+  limparDados: (slot) => ipcRenderer.invoke('conta:limpar-dados', slot),
   memoriaWebview: (webContentsId) => ipcRenderer.invoke('memoria:webview', webContentsId),   // { ok, mb, cpu } do processo de um jogo
   memoriaTotal: () => ipcRenderer.invoke('memoria:total'),                                   // { ok, mb, cpu, processos } do app inteiro
 });
 
-// Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar
 contextBridge.exposeInMainWorld('farm', {
   preparar: () => ipcRenderer.invoke('farm:preparar'),
   conectar: () => ipcRenderer.invoke('farm:conectar'),
@@ -24,6 +22,7 @@ contextBridge.exposeInMainWorld('farm', {
   fecharApp: () => ipcRenderer.invoke('farm:fechar-app'),
 });
 
+// Modo ultra economia: o processo principal esconde a janela (ícone na bandeja) e avisa quando é para voltar
 contextBridge.exposeInMainWorld('economia', {
   ultra: (ligar) => ipcRenderer.invoke('economia:ultra', !!ligar),
   aoSair: (cb) => {
@@ -33,7 +32,6 @@ contextBridge.exposeInMainWorld('economia', {
   },
 });
 
-// Twitch Presence
 contextBridge.exposeInMainWorld('twitch', {
   checar: () => ipcRenderer.invoke('twitch:checar'),
   instalar: () => ipcRenderer.invoke('twitch:instalar'),
@@ -52,7 +50,6 @@ contextBridge.exposeInMainWorld('twitch', {
   },
 });
 
-// Kick Presence
 contextBridge.exposeInMainWorld('kick', {
   checar: () => ipcRenderer.invoke('kick:checar'),
   instalar: () => ipcRenderer.invoke('kick:instalar'),
