@@ -192,7 +192,7 @@ function CardEspecie({ e, moeda, onAbrir }) {
 }
 
 // Só consulta: mostra a ficha do anúncio, sem comprar nem agendar.
-function PopupFicha({ alvo, onFechar }) {
+function PopupFicha({ alvo, nivelTreinador, onFechar }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } };
     window.addEventListener('keydown', onKey, true);
@@ -217,7 +217,7 @@ function PopupFicha({ alvo, onFechar }) {
           <button type="button" className="sniper__fechar" onClick={onFechar} aria-label="Fechar">✕</button>
         </div>
         <div className="merc__menu-corpo">
-          <FichaPokemon f={alvo.ficha} />
+          <FichaPokemon f={alvo.ficha} nivelTreinador={nivelTreinador} />
         </div>
       </div>
     </>
@@ -942,7 +942,7 @@ export default function MercadoPanel({ accounts, onClose }) {
           </>
         )}
       </div>
-      {ficha && <PopupFicha alvo={ficha} onFechar={fecharFicha} />}
+      {ficha && <PopupFicha alvo={ficha} nivelTreinador={(ehMeus ? statusMeus : status).nivel} onFechar={fecharFicha} />}
     </>
   );
 }

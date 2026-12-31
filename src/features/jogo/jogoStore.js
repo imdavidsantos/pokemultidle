@@ -11,7 +11,11 @@ export const useStatusJogo = (slot) => useSyncExternalStore(assinar, () => statu
 export function registrarEvento(slot, ev) {
   const tipo = ev?.tipo;
   if (tipo === 'preload') status = { ...status, [slot]: {} };
-  else if (tipo === 'conectado' || tipo === 'saldo') status = { ...status, [slot]: { socket: true } };
+  else if (tipo === 'conectado' || tipo === 'saldo') {
+    // alguns avisos não trazem o nível: mantém o último lido
+    const nivel = Number(ev.dados?.nivelTreinador) || status[slot]?.nivel;
+    status = { ...status, [slot]: { socket: true, nivel } };
+  }
   else return;
   avisar();
 }

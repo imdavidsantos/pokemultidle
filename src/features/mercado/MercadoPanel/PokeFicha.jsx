@@ -20,24 +20,32 @@ export function Nota({ nota }) {
   );
 }
 
-function GradeStats({ stats, total }) {
+function GradeStats({ stats, total, nivel, treinador }) {
+  const num = (v) => v.toLocaleString('pt-BR');
   return (
     <div className={total ? 'merc__evo-grade merc__evo-grade--total' : 'merc__evo-grade'}>
       {stats.map((s) => {
-        const formas = total ? [...(s.evo ? [{ ...s.evo, extra: false }] : []), ...(s.megas || []).map((m) => ({ ...m, extra: true }))] : [];
+        // com só a forma atual e sem o nível do treinador não há o que comparar
+        const temDica = total && (s.formas.length > 1 || treinador);
         return (
-          <div key={s.chave} className={formas.length ? 'merc__evo-stat merc__evo-stat--hov' : 'merc__evo-stat'} tabIndex={formas.length ? 0 : undefined}>
+          <div key={s.chave} className={temDica ? 'merc__evo-stat merc__evo-stat--hov' : 'merc__evo-stat'} tabIndex={temDica ? 0 : undefined}>
             <i>{s.rot}</i>
-            <b>{s.valor.toLocaleString('pt-BR')}</b>
-            {formas.length > 0 && (
-              <div className="merc__evo-dica" role="tooltip">
-                <i>{s.rot}</i>
-                {formas.map((m) => (
-                  <div key={m.nome} className={m.extra ? 'merc__evo-dica-linha merc__evo-dica-linha--mega' : 'merc__evo-dica-linha'} title={m.nome}>
-                    <span>{m.curto || m.nome}</span>
-                    <b>{m.valor.toLocaleString('pt-BR')}</b>
+            <b>{num(s.valor)}</b>
+            {temDica && (
+              <div className={treinador ? 'merc__evo-dica merc__evo-dica--dupla' : 'merc__evo-dica'} role="tooltip">
+                <div className="merc__evo-dica-linha merc__evo-dica-topo">
+                  <span>{s.rot}</span>
+                  <span>Nv {num(nivel)}</span>
+                  {treinador && <span>Treinador {num(treinador)}</span>}
+                </div>
+                {s.formas.map((m) => (
+                  <div key={m.nome} className={m.mega ? 'merc__evo-dica-linha merc__evo-dica-linha--mega' : 'merc__evo-dica-linha'} title={m.nome}>
+                    <span>{m.curto}</span>
+                    <b>{num(m.valor)}</b>
+                    {treinador && <b>{num(m.valorTreinador)}</b>}
                   </div>
                 ))}
+                {!treinador && <small>Nível do treinador ainda não lido</small>}
               </div>
             )}
           </div>
@@ -111,8 +119,8 @@ function BlocoMega({ megas, largo }) {
   );
 }
 
-function EvoFinal({ f }) {
-  const evo = useMemo(() => evolucaoFinal(f), [f]);
+function EvoFinal({ f, nivelTreinador }) {
+  const evo = useMemo(() => evolucaoFinal(f, nivelTreinador), [f, nivelTreinador]);
   if (!evo) return null;
   return (
     <div className="merc__evo-blocos">
@@ -122,7 +130,7 @@ function EvoFinal({ f }) {
             <span className="merc__evo-titulo">Stats total</span>
             <small title="Stats reais do Pokémon no nível atual">Nv {evo.nivel.toLocaleString('pt-BR')}</small>
           </div>
-          <GradeStats stats={evo.atuais} total />
+          <GradeStats stats={evo.atuais} total nivel={evo.nivel} treinador={evo.treinador} />
         </div>
       )}
       {evo.atual && (
@@ -171,7 +179,7 @@ function CaixaStat({ rotulo, faixa, children }) {
   );
 }
 
-export default function FichaPokemon({ f }) {
+export default function FichaPokemon({ f, nivelTreinador }) {
   if (!f) return null;
   return (
     <div className="merc__ficha">
@@ -198,7 +206,7 @@ export default function FichaPokemon({ f }) {
           ))}
         </div>
       )}
-      <EvoFinal f={f} />
+      <EvoFinal f={f} nivelTreinador={nivelTreinador} />
     </div>
   );
 }

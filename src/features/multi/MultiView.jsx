@@ -57,7 +57,7 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
       for (const ev of eventos || []) {
         const slot = slotMulti(ev.n);
         if (ev.tipo === 'instalado') registrarEvento(slot, { tipo: 'preload' });
-        if (ev.tipo === 'conectado') registrarEvento(slot, ev);
+        if (ev.tipo === 'conectado' || ev.tipo === 'saldo') registrarEvento(slot, ev);
         registrarMercado(slot, ev);
       }
       ocupado = false;

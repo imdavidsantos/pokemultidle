@@ -51,6 +51,7 @@ function dentroDaPagina() {
   const doPacote = { gold: false, gemas: false, diamonds: false };   // o pacote já trouxe este saldo? (senão lê da tela)
   const catalogo = {};                  // itemId -> { id, name, cat, neg } (aprendido do jogo)
   let ultimoSaldo = '';
+  let nivelTreinador = 0;               // estado.level do jogo (usado pela ficha do painel RMT)
   let ultimoSaldoEm = 0;
   // Fila dos pedidos de leitura do mercado enviados ao jogo. O jogo responde com pacotes "market" sem dizer a qual pedido
   // pertencem, então guardamos QUEM pediu ('rmt' ou outra) e casamos cada resposta com o pedido mais antigo do mesmo tipo.
@@ -231,7 +232,7 @@ function dentroDaPagina() {
   let saldoPendente = 0;
   function avisarSaldo(huntSlug) {
     if (huntSlug !== undefined) huntAtual = huntSlug;
-    const resumo = JSON.stringify([saldo.gold, saldo.gemas, saldo.diamonds, huntAtual]);
+    const resumo = JSON.stringify([saldo.gold, saldo.gemas, saldo.diamonds, huntAtual, nivelTreinador]);
     if (resumo === ultimoSaldo) return;
     const espera = 2000 - (Date.now() - ultimoSaldoEm);
     if (espera > 0) {                       // no máximo 1 aviso a cada 2 s; a mudança sai quando a janela fecha
@@ -240,7 +241,7 @@ function dentroDaPagina() {
     }
     ultimoSaldo = resumo;
     ultimoSaldoEm = Date.now();
-    emitir('saldo', { gold: saldo.gold, gemas: saldo.gemas, diamonds: saldo.diamonds, huntSlug: huntAtual });
+    emitir('saldo', { gold: saldo.gold, gemas: saldo.gemas, diamonds: saldo.diamonds, huntSlug: huntAtual, nivelTreinador });
   }
   function lerTela(id) {
     try {
@@ -522,6 +523,7 @@ function dentroDaPagina() {
     if (est) lerInventario(est);
     const fonte = est || (typeof p.gold === 'number' ? p : null);
     if (fonte) {
+      if (numero(fonte.level) > 0) nivelTreinador = fonte.level;
       const ouro = numero(fonte.gold);
       const gemas = numero(fonte.gemas) !== null ? numero(fonte.gemas)
         : numero(fonte.orbs) !== null ? numero(fonte.orbs)

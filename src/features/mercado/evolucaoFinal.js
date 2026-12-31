@@ -51,7 +51,7 @@ function caminhos(origem) {
 // "Peso de cada stat" da calculadora do jogo, na forma final: (base + 2×IV) × qualidade^expoente × potência × shiny (×4 lendário).
 // É o stat base final já com os IVs/qualidade/potência/shiny, sem o nível, então dá para comparar Pokémon de níveis diferentes.
 // f = { speciesId?, nome, quality, pot, shiny, ivs: [[rotulo, valor]] }. Devolve null se faltar dado. Refino não vem no anúncio (conta 0).
-export function evolucaoFinal(f) {
+export function evolucaoFinal(f, nivelTreinador) {
   if (!f) return null;
   const esp = especieDoJogo(f.speciesId, f.nome);
   const q = Number(f.quality);
@@ -93,18 +93,27 @@ export function evolucaoFinal(f) {
   const escala = nivel / 100;
   let atuais = null;
   const jaFinal = final.id === esp.id;
+  const treinador = Number(nivelTreinador) > 0 ? Number(nivelTreinador) : null;
   if (nivel > 0) {
-    const emFinal = jaFinal ? null : calc(final.b, multDe(final.id), escala);
-    const emMegas = listaMegas.map((m) => ({ nome: m.nome, stats: calc(m.b, multDe(m.id), escala) }));
-    atuais = calc(esp.b, multDe(esp.id), escala).map((st, i) => ({
+    // cada forma calculada no nível do Pokémon e, se já lido, no nível do treinador
+    const noNivel = (id, base) => ({
+      poke: calc(base, multDe(id), escala),
+      trein: treinador ? calc(base, multDe(id), treinador / 100) : null,
+    });
+    const formas = [
+      { nome: esp.n, curto: 'Atual', ...noNivel(esp.id, esp.b) },
+      ...(jaFinal ? [] : [{ nome: final.n, curto: final.n, ...noNivel(final.id, final.b) }]),
+      ...listaMegas.map((m) => ({ nome: m.nome, curto: m.nome.replace(final.n, '').replace(/\s+/g, ' ').trim() || m.nome, mega: true, ...noNivel(m.id, m.b) })),
+    ];
+    atuais = formas[0].poke.map((st, i) => ({
       ...st,
-      evo: emFinal ? { nome: final.n, valor: emFinal[i].valor } : null,
-      megas: emMegas.map((m) => ({ nome: m.nome, curto: m.nome.replace(final.n, '').replace(/\s+/g, ' ').trim() || m.nome, valor: m.stats[i].valor })),
+      formas: formas.map((x) => ({ nome: x.nome, curto: x.curto, mega: x.mega, valor: x.poke[i].valor, valorTreinador: x.trein?.[i].valor ?? null })),
     }));
   }
   return {
     atuais,
     nivel: nivel > 0 ? nivel : null,
+    treinador,
     nomeFinal: final.n,
     jaFinal,
     caminho: passos.get(final.id) ?? [esp.n, final.n],
