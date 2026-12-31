@@ -1,5 +1,4 @@
-// RMT no Multi: o leitor do mercado só entra nos quadros quando o painel RMT é aberto, depois que o jogo já carregou.
-// Nada muda no carregamento da página. Roda pela página de fora, que alcança os quadros (mesma origem).
+// RMT no Multi: o leitor do mercado entra nos quadros assim que o jogo carrega. Roda pela página de fora, que alcança os quadros (mesma origem).
 
 // Chave própria para as contas do Multi, para não misturar com as do modo Contas nos painéis.
 export const slotMulti = (n) => `m${n}`;
@@ -16,7 +15,7 @@ export function montarLeitor(preload) {
       w: s.querySelector('iframe')?.contentWindow,
     })).filter((q) => q.n && q.w);
     const ligar = ({ n, w }) => {
-      if (w.__pmmLeitor || !w.location.pathname.startsWith('/app') || w.document.readyState !== 'complete') return;
+      if (w.__pmmLeitor || !w.location.pathname.startsWith('/app') || !w.document.documentElement) return;
       w.__pmmLeitor = true;
       w.addEventListener('message', (e) => {
         if (e.data?.source === 'PM_TAP') fila.push({ n, tipo: e.data.tipo, dados: e.data.dados });
@@ -26,6 +25,8 @@ export function montarLeitor(preload) {
         dentroDaPagina();
       })(w, w.document, w.location, w.fetch.bind(w));
     };
+    // procura quadros a cada 100 ms para pegar o primeiro pacote do jogo (catálogo e conexão)
+    setInterval(() => { for (const q of quadros()) { try { ligar(q); } catch { /* quadro carregando */ } } }, 100);
     window.__pmmRmt = {
       ler() {
         for (const q of quadros()) { try { ligar(q); } catch (e) { console.warn('RMT: quadro', q.n, e); } }

@@ -112,7 +112,7 @@ export default function App() {
         onToggleKick={() => { setKickOpen((v) => !v); setHuntOpen(false); setTwitchOpen(false); setRmtOpen(false); }}
       />}
 
-      {semJogo ? <SemJogo onSair={() => setEco('off')} /> : multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} rmt={rmtOpen} /> : (
+      {semJogo ? <SemJogo onSair={() => setEco('off')} /> : multi ? <MultiView ref={multiRef} onPainel={(tipo, slot) => setPontos({ tipo, slot })} eco={eco} onBarra={setBarraMulti} /> : (
         <main
           className="app__grid"
           style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}

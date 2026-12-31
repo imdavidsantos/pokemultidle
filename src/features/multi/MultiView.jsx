@@ -13,10 +13,14 @@ import { montarLeitor, slotMulti } from './rmtMulti';
 import { SCRIPT_BONUS } from './bonusMulti';
 import { lerBonus, limparBonus, registrarBonus } from '../jogo/bonusStore';
 import { resumoBonus } from '../economia/bonus';
+import { atualizarParceirosKick, definirAtualizadorParceirosKick } from '../stream/adapters/kick';
+import { atualizarParceirosTwitch, definirAtualizadorParceirosTwitch } from '../stream/adapters/twitch';
+
+const ATUALIZAR_PARCEIROS = { kick: atualizarParceirosKick, twitch: atualizarParceirosTwitch };
 
 // Modo Multi: a página oficial do jogo, com sessão própria (o login fica salvo).
 // onBarra recebe o estado da barra do jogo (null enquanto ela não existir).
-const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt }, ref) {
+const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco }, ref) {
   const view = useRef(null);
   const rodar = (codigo) => {
     try { return view.current.executeJavaScript(codigo).catch(() => null); } catch { return Promise.resolve(null); }
@@ -43,11 +47,8 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
   const executarRef = useRef(executar);
   useEffect(() => { executarRef.current = executar; });
 
-  // RMT: só liga o leitor nos quadros depois que o painel é aberto pela primeira vez
-  const [usarRmt, setUsarRmt] = useState(false);
-  useEffect(() => { if (rmt) setUsarRmt(true); }, [rmt]);
+  // RMT: liga o leitor nos quadros desde a abertura do jogo
   useEffect(() => {
-    if (!usarRmt) return undefined;
     const script = montarLeitor(preloadJogo);
     const remover = [1, 2, 3, 4].map((n) => registrarEnviadorMercado(slotMulti(n),
       (pedido) => rodar(`window.__pmmRmt?.pedir(${n}, ${JSON.stringify(pedido)})`)));
@@ -66,9 +67,15 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
       ocupado = false;
     };
     ler();
+    view.current?.addEventListener('dom-ready', ler);
+    const wv = view.current;
     const timer = setInterval(ler, 300);
-    return () => { clearInterval(timer); remover.forEach((r) => r()); };
-  }, [usarRmt]);
+    return () => { clearInterval(timer); wv?.removeEventListener('dom-ready', ler); remover.forEach((r) => r()); };
+  }, []);
+
+  // verificação diária de streamer novo: recarrega o jogo para ele mandar a lista de novo
+  useEffect(() => definirAtualizadorParceirosKick(() => { try { view.current?.reload(); } catch { } }), []);
+  useEffect(() => definirAtualizadorParceirosTwitch(() => { try { view.current?.reload(); } catch { } }), []);
 
   useImperativeHandle(ref, () => ({
     clicar: (id) => rodar(`window.__pmm?.clicar(${JSON.stringify(id)})`),
@@ -93,7 +100,8 @@ const MultiView = forwardRef(function MultiView({ onBarra, onPainel, eco, rmt },
     const timer = setInterval(async () => {
       await rodar(SCRIPT_BONUS);
       for (const ev of (await rodar('window.__pmmBonus?.ler() ?? []')) || []) {
-        if (ev.novo) limparBonus(slotMulti(ev.n));
+        if (ev.parceiros) ATUALIZAR_PARCEIROS[ev.parceiros.plat]({ oficiais: ev.parceiros.oficiais });
+        else if (ev.novo) limparBonus(slotMulti(ev.n));
         else registrarBonus(slotMulti(ev.n), ev.dados);
       }
       const barras = [1, 2, 3, 4].map((n) => [n, resumoBonus(lerBonus(slotMulti(n)))]);

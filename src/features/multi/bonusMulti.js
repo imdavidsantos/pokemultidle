@@ -14,6 +14,10 @@ export const SCRIPT_BONUS = `(() => {
       try { p = JSON.parse(ev.data); } catch { return; }
       const est = p?.estado || p?.payload?.estado || (p?.t === 'estado' ? p : null);
       if (!est) return;
+      for (const plat of ['twitch', 'kick']) {
+        const oficiais = est[plat]?.oficiais;
+        if (Array.isArray(oficiais) && oficiais.length) fila.push({ n: n(), parceiros: { plat, oficiais } });
+      }
       if (Number(est.servidorAgora)) ajuste = Number(est.servidorAgora) - Date.now();
       const dados = { completo: p.t === 'welcome' || !!est.cheio };
       for (const plat of ['twitch', 'kick']) {
@@ -42,5 +46,5 @@ export const SCRIPT_BONUS = `(() => {
   setInterval(() => {
     for (const q of document.querySelectorAll('section.mt-vaga iframe')) { try { ligar(q); } catch { /* quadro carregando */ } }
   }, 100);
-  window.__pmmBonus = { ler: () => fila.splice(0).filter((e) => e.n) };
+  window.__pmmBonus = { ler: () => fila.splice(0).filter((e) => e.n || e.parceiros) };
 })()`;

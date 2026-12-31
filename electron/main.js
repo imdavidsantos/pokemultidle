@@ -437,6 +437,8 @@ function createWindow() {
   });
 }
 
+// Mesma identificação em tudo (webviews, janelinha de login, quadros e workers), definida antes de qualquer página abrir.
+app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|pokemultidle)\/\S+/gi, '');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 // Também no modo ultra economia (janela oculta): sem o "throttling intensivo" (1 tick por minuto) dos timers escondidos

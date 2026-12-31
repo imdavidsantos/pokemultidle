@@ -219,7 +219,14 @@ function dentroDaPagina() {
     Object.assign(window.WebSocket, { CONNECTING: WS.CONNECTING, OPEN: WS.OPEN, CLOSING: WS.CLOSING, CLOSED: WS.CLOSED });
   } catch (_) { /* segue com o hook do send */ }
   // reserva: pega sockets que já existiam antes do hook
-  WS.prototype.send = function (...a) { observar(this); capturar('saida', a[0]); aprenderPedidoMeus(a[0]); return originalSend.apply(this, a); };
+  // o socket do jogo também é reconhecido pelo que ele envia (ex.: ping), sem esperar chegar um pacote "estado"
+  function adotar(sock, dado) {
+    if (jogoWs && jogoWs.readyState === 1) return;
+    if (typeof dado !== 'string' || dado.indexOf('{"t":') !== 0 || String(sock.url || '').indexOf('pokeidle.io') < 0) return;
+    jogoWs = sock;
+    emitir('conectado', { url: String(sock.url) });
+  }
+  WS.prototype.send = function (...a) { observar(this); adotar(this, a[0]); capturar('saida', a[0]); aprenderPedidoMeus(a[0]); return originalSend.apply(this, a); };
 
   // ---------- saldo ----------
   const numero = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
@@ -533,10 +540,18 @@ function dentroDaPagina() {
     if (completo || dados.twitch || dados.kick) emitir('bonus', dados);
   }
 
+  // Canais parceiros: o jogo manda a lista em estado.kick.oficiais e estado.twitch.oficiais
+  function lerParceiros(est) {
+    for (const p of ['twitch', 'kick']) {
+      const oficiais = est[p] && est[p].oficiais;
+      if (Array.isArray(oficiais) && oficiais.length) emitir(p + 'Parceiros', { oficiais });
+    }
+  }
+
   function processar(p) {
     const est = p.estado || (p.payload && p.payload.estado) || (p.t === 'estado' ? p : null);
 
-    if (est) { lerInventario(est); lerBonus(est, p.t === 'welcome' || !!est.cheio); }
+    if (est) { lerInventario(est); lerParceiros(est); lerBonus(est, p.t === 'welcome' || !!est.cheio); }
     const fonte = est || (typeof p.gold === 'number' ? p : null);
     if (fonte) {
       if (numero(fonte.level) > 0) nivelTreinador = fonte.level;
