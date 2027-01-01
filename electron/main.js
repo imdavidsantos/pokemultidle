@@ -321,10 +321,6 @@ const origemDe = (url) => { try { return new URL(url).origin; } catch { return '
 
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return;
-  // O Google recusa login quando o navegador se identifica como Electron.
-  const ua = contents.session.getUserAgent().replace(/ (Electron|pokemultidle)\/\S+/gi, '');
-  contents.session.setUserAgent(ua);
-  contents.setUserAgent(ua);
 
   contents.setWindowOpenHandler(({ url, disposition }) => {
     const doJogo = origemDe(contents.getURL()) === ORIGEM_JOGO;
@@ -437,8 +433,6 @@ function createWindow() {
   });
 }
 
-// Mesma identificação em tudo (webviews, janelinha de login, quadros e workers), definida antes de qualquer página abrir.
-app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|pokemultidle)\/\S+/gi, '');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 // Também no modo ultra economia (janela oculta): sem o "throttling intensivo" (1 tick por minuto) dos timers escondidos
